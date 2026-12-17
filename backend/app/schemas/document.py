@@ -25,6 +25,7 @@ class DocumentData(BaseModel):
     classification_label: str = Field(alias="classificationLabel", default="")
     fmt: str
     page_count: int | None = Field(alias="pageCount", default=None)
+    version_id: int | None = Field(alias="versionId", default=None)
     created_at: str = Field(alias="createdAt")
 
 

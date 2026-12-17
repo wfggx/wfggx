@@ -1,18 +1,21 @@
 import { useRef, useState } from 'react'
-import { Upload, FileText, RefreshCw } from 'lucide-react'
+import { Upload, FileText, RefreshCw, Settings2, Languages, Check } from 'lucide-react'
 import { PageHead, Loading, ErrorBox, Empty, useAsync, useToast } from '@/components/ui'
-import { documentsApi } from '@/lib/api'
-import type { DocumentItem, Paragraph } from '@/types/api'
+import { documentsApi, translationApi } from '@/lib/api'
+import type { DocumentItem } from '@/types/api'
 
 const CLASSIFICATIONS = [
   { v: 0, label: '公开' }, { v: 1, label: '内部' },
   { v: 2, label: '秘密' }, { v: 3, label: '机密' },
 ]
 
+type DocPanel = 'paragraphs' | 'attributes' | 'translation'
+
 export default function Documents() {
   const toast = useToast()
   const list = useAsync(() => documentsApi.list(), [])
   const [selected, setSelected] = useState<number | null>(null)
+  const [panel, setPanel] = useState<DocPanel>('paragraphs')
   const [title, setTitle] = useState('')
   const [classification, setClassification] = useState(1)
   const [file, setFile] = useState<File | null>(null)
@@ -21,8 +24,20 @@ export default function Documents() {
   const fileRef = useRef<HTMLInputElement>(null)
 
   const paras = useAsync(
-    () => selected ? documentsApi.paragraphs(selected) : Promise.resolve({ items: [] as Paragraph[] }),
-    [selected]
+    () => selected !== null && panel === 'paragraphs'
+      ? documentsApi.paragraphs(selected) as Promise<{ items: Record<string, unknown>[] }>
+      : Promise.resolve({ items: [] as Record<string, unknown>[] }),
+    [selected, panel]
+  )
+  const attrs = useAsync(
+    () => selected !== null && panel === 'attributes'
+      ? documentsApi.getAttributes(selected) : Promise.resolve(null),
+    [selected, panel]
+  )
+  const translations = useAsync(
+    () => selected !== null && panel === 'translation'
+      ? translationApi.list(selected) : Promise.resolve({ items: [] as Record<string, unknown>[] }),
+    [selected, panel]
   )
 
   async function doImport() {
@@ -41,10 +56,9 @@ export default function Documents() {
   async function doParse(doc: DocumentItem) {
     setParsing(true)
     try {
-      // 从详情/列表推断最新版本：优先用解析端点需要的 versionId（这里用文档详情接口返回的字段或默认 1）
       const detail = await documentsApi.get(doc.id) as DocumentItem & { versionId?: number }
-      const vid = detail.versionId || 1
-      await documentsApi.parse(doc.id, vid)
+      if (!detail.versionId) throw new Error('文档无版本，无法解析')
+      await documentsApi.parse(doc.id, detail.versionId)
       toast('解析完成')
       list.reload()
       if (selected === doc.id) paras.reload()
@@ -52,78 +66,173 @@ export default function Documents() {
     finally { setParsing(false) }
   }
 
-  if (list.error) return <><PageHead title="文档管理" /><ErrorBox message={list.error} onRetry={list.reload} /></>
+  async function saveAttr(key: string, value: unknown) {
+    if (selected === null) return
+    try {
+      await documentsApi.patchAttributes(selected, { [key]: value })
+      toast('管理属性已保存')
+      attrs.reload(); list.reload()
+    } catch (e) { toast((e as Error).message, 'error') }
+  }
 
+  async function genTranslation() {
+    if (selected === null) return
+    try {
+      const r = await translationApi.generate(selected, { targetLang: 'zh', method: 'rule', limit: 300 }) as { generated?: number }
+      toast(`已生成译文 ${r.generated ?? 0} 段（规则通道，待人工校对）`)
+      translations.reload()
+    } catch (e) { toast((e as Error).message, 'error') }
+  }
+
+  async function saveTranslation(tid: number, text: string) {
+    if (selected === null) return
+    try {
+      await translationApi.update(selected, tid, { translatedText: text, status: 'approved' })
+      toast('译文已保存并批准')
+      translations.reload()
+    } catch (e) { toast((e as Error).message, 'error') }
+  }
+
+  if (list.error) return <><PageHead title="文档管理" /><ErrorBox message={list.error} onRetry={list.reload} /></>
   const docs = list.data?.items || []
+  const a = attrs.data as Record<string, unknown> | null
 
   return (
     <div className="stack">
-      <PageHead title="文档管理" desc="导入条令原文、解析分段，作为知识加工链的起点" />
+      <PageHead title="文档管理" desc="导入条令原文、解析分段、管理文档属性，并在文档内完成文本翻译与译文管理" />
 
-      <div className="grid" style={{ gridTemplateColumns: 'minmax(320px, 1fr) minmax(320px, 1.2fr)' }}>
+      <div className="grid" style={{ gridTemplateColumns: 'minmax(300px, 0.9fr) minmax(320px, 1.1fr)' }}>
         <div className="card">
           <div className="card-title"><Upload size={14} style={{ verticalAlign: 'middle' }} /> 导入文档</div>
-          <div className="field">
-            <label className="field-label">标题</label>
-            <input className="input" value={title} onChange={e => setTitle(e.target.value)} placeholder="留空则使用文件名" />
-          </div>
-          <div className="field">
-            <label className="field-label">密级</label>
+          <div className="field"><label className="field-label">标题</label>
+            <input className="input" value={title} onChange={e => setTitle(e.target.value)} placeholder="留空则使用文件名" /></div>
+          <div className="field"><label className="field-label">密级</label>
             <select className="select" value={classification} onChange={e => setClassification(Number(e.target.value))}>
               {CLASSIFICATIONS.map(c => <option key={c.v} value={c.v}>{c.label}（{c.v}）</option>)}
-            </select>
-          </div>
-          <div className="field">
-            <label className="field-label">文件（TXT / PDF / DOCX）</label>
-            <input ref={fileRef} className="input" type="file" accept=".txt,.pdf,.docx,.doc"
-              onChange={e => setFile(e.target.files?.[0] || null)} />
-          </div>
-          <button className="btn btn-primary" onClick={doImport} disabled={importing}>
-            {importing ? '导入中…' : '导入'}
-          </button>
+            </select></div>
+          <div className="field"><label className="field-label">文件（TXT / PDF）</label>
+            <input ref={fileRef} className="input" type="file" accept=".txt,.pdf"
+              onChange={e => setFile(e.target.files?.[0] || null)} /></div>
+          <button className="btn btn-primary" onClick={doImport} disabled={importing}>{importing ? '导入中…' : '导入'}</button>
         </div>
 
         <div className="card">
           <div className="card-title"><FileText size={14} style={{ verticalAlign: 'middle' }} /> 文档列表（{docs.length}）</div>
           {list.loading ? <Loading /> : docs.length === 0 ? <Empty text="尚无文档，请先导入" /> : (
-            <table className="data-table">
-              <thead><tr><th>标题</th><th>密级</th><th>格式</th><th>页数</th><th>操作</th></tr></thead>
-              <tbody>
-                {docs.map(d => (
-                  <tr key={d.id} className={selected === d.id ? 'active' : ''} onClick={() => setSelected(d.id)} style={{ cursor: 'pointer' }}>
-                    <td>{d.title}</td>
+            <div style={{ maxHeight: 420, overflow: 'auto' }}>
+              <table className="data-table">
+                <thead><tr><th>标题</th><th>文号</th><th>密级</th><th>页数</th><th>操作</th></tr></thead>
+                <tbody>{docs.map(d => (
+                  <tr key={d.id} className={selected === d.id ? 'active' : ''}>
+                    <td><a onClick={() => { setSelected(d.id); setPanel('paragraphs') }} style={{ cursor: 'pointer' }}>{d.title}</a></td>
+                    <td className="mono">{d.docNo || '—'}</td>
                     <td><span className="badge badge-info">{d.classificationLabel}</span></td>
-                    <td className="mono">{d.fmt}</td>
                     <td className="num mono">{d.pageCount}</td>
-                    <td>
-                      <button className="btn btn-sm" disabled={parsing} onClick={e => { e.stopPropagation(); doParse(d) }}>
-                        <RefreshCw size={13} /> 解析
-                      </button>
-                    </td>
+                    <td><button className="btn btn-sm" disabled={parsing} onClick={() => doParse(d)}><RefreshCw size={13} /> 解析</button></td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                ))}</tbody>
+              </table>
+            </div>
           )}
         </div>
       </div>
 
       {selected !== null && (
         <div className="card">
-          <div className="card-title">段落浏览 · 文档 #{selected}</div>
-          {paras.loading ? <Loading /> : paras.error ? <ErrorBox message={paras.error} onRetry={paras.reload} /> :
-            (paras.data?.items || []).length === 0 ? <Empty text="暂无段落，请先解析文档" /> : (
-              <div className="stack">
-                {(paras.data?.items || []).map((p: Paragraph) => (
-                  <div key={p.id} className="spread text-sm" style={{ alignItems: 'flex-start', borderBottom: '1px solid var(--color-border-soft)', paddingBottom: 8 }}>
-                    <span className="code" style={{ color: 'var(--color-meta)', whiteSpace: 'nowrap', marginRight: 12 }}>P{p.page_no}·{p.seq}</span>
-                    <span style={{ flex: 1 }}>{p.text}</span>
+          <div className="card-title">
+            文档 #{selected} · {docs.find(d => d.id === selected)?.title}
+            <span className="row" style={{ float: 'right', gap: 8 }}>
+              <button className={`btn btn-sm ${panel === 'paragraphs' ? 'btn-primary' : ''}`} onClick={() => setPanel('paragraphs')}>段落浏览</button>
+              <button className={`btn btn-sm ${panel === 'attributes' ? 'btn-primary' : ''}`} onClick={() => setPanel('attributes')}><Settings2 size={13} /> 管理属性</button>
+              <button className={`btn btn-sm ${panel === 'translation' ? 'btn-primary' : ''}`} onClick={() => setPanel('translation')}><Languages size={13} /> 译文管理</button>
+            </span>
+          </div>
+
+          {panel === 'paragraphs' && (
+            paras.loading ? <Loading /> : paras.error ? <ErrorBox message={paras.error} onRetry={paras.reload} /> :
+              (paras.data?.items || []).length === 0 ? <Empty text="暂无段落，请先解析文档" /> : (
+                <div style={{ maxHeight: 520, overflow: 'auto' }}>
+                  {(paras.data?.items || []).map((p, i) => (
+                    <div key={i} className="spread text-sm" style={{ alignItems: 'flex-start', borderBottom: '1px solid var(--color-border-soft)', paddingBottom: 8 }}>
+                      <span className="code" style={{ color: 'var(--color-meta)', whiteSpace: 'nowrap', marginRight: 12 }}>
+                        P{String(p.pageNo ?? '—')}·{String(p.paraIndex ?? '')}</span>
+                      <span style={{ flex: 1 }}>{String(p.text ?? '')}</span>
+                    </div>
+                  ))}
+                </div>
+              )
+          )}
+
+          {panel === 'attributes' && (
+            attrs.loading ? <Loading /> : !a ? <Empty text="无属性数据" /> : (
+              <div className="grid grid-2">
+                {[
+                  ['标题', 'title'], ['文号(docNo)', 'docNo'], ['修订号', 'revisionNo'],
+                  ['发布机构', 'issuingOrg'], ['生效日期', 'effectiveFrom'], ['失效日期', 'effectiveTo'],
+                ].map(([label, key]) => (
+                  <div className="field" key={key}>
+                    <label className="field-label">{label}</label>
+                    <div className="row">
+                      <input className="input" defaultValue={String(a[key] ?? '')} id={`attr-${key}`} />
+                      <button className="btn btn-sm" onClick={() => saveAttr(key, (document.getElementById(`attr-${key}`) as HTMLInputElement).value)}>保存</button>
+                    </div>
                   </div>
                 ))}
+                <div className="field"><label className="field-label">密级</label>
+                  <select className="select" value={a.classification as number}
+                    onChange={e => saveAttr('classification', Number(e.target.value))}>
+                    {CLASSIFICATIONS.map(c => <option key={c.v} value={c.v}>{c.label}</option>)}
+                  </select></div>
+                <div className="field"><label className="field-label">语言</label>
+                  <select className="select" value={String(a.language || 'auto')}
+                    onChange={e => saveAttr('language', e.target.value)}>
+                    <option value="auto">自动</option><option value="en">英文</option><option value="zh">中文</option>
+                  </select></div>
               </div>
-            )}
+            )
+          )}
+
+          {panel === 'translation' && (
+            <div className="stack">
+              <div className="row">
+                <button className="btn btn-primary" onClick={genTranslation}><Languages size={14} /> 生成中文译文（规则通道）</button>
+                <span className="text-sm text-muted">译文按段落锚点并存，不改写原文；生成后可逐段校对批准</span>
+              </div>
+              {translations.loading ? <Loading /> : (translations.data?.items || []).length === 0 ?
+                <Empty text="暂无译文，点击上方按钮生成" /> : (
+                  <div style={{ maxHeight: 520, overflow: 'auto' }}>
+                    {(translations.data?.items || []).map((t, i) => (
+                      <TransRow key={i} t={t} onSave={saveTranslation} />
+                    ))}
+                  </div>
+                )}
+            </div>
+          )}
         </div>
       )}
+    </div>
+  )
+}
+
+function TransRow({ t, onSave }: { t: Record<string, unknown>; onSave: (id: number, text: string) => void }) {
+  const [text, setText] = useState(String(t.translatedText ?? ''))
+  const status = String(t.status ?? 'draft')
+  return (
+    <div className="stack" style={{ borderBottom: '1px solid var(--color-border-soft)', paddingBottom: 10, marginBottom: 10 }}>
+      <div className="spread text-sm">
+        <span className="code">P{String(t.pageNo ?? '—')} · 段{String(t.paraId ?? '—')}</span>
+        <span className="row" style={{ gap: 8 }}>
+          <span className="badge badge-info">{String(t.method)}</span>
+          <span className={`badge ${status === 'approved' ? 'badge-ok' : 'badge-warn'}`}>{status}</span>
+        </span>
+      </div>
+      <div className="text-sm text-muted">{String(t.sourceText ?? '')}</div>
+      <div className="row">
+        <textarea className="textarea" value={text} onChange={e => setText(e.target.value)} rows={2} style={{ flex: 1 }} />
+        <button className="btn btn-sm" disabled={status === 'approved'} onClick={() => onSave(Number(t.id), text)}>
+          <Check size={13} /> 保存并批准
+        </button>
+      </div>
     </div>
   )
 }

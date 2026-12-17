@@ -260,6 +260,18 @@ table.data-table { width: 100%; border-collapse: collapse; font-size: var(--text
 .login-tagline { color: var(--color-muted); font-size: var(--text-sm); margin: var(--space-2) 0 var(--space-8); }
 .login-card .btn { width: 100%; margin-top: var(--space-2); }
 
+/* 演示账号快捷填入 */
+.demo-account {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  width: 100%; text-align: left; cursor: pointer;
+  background: var(--color-surface-muted); border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md); padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-5); transition: border-color .15s, background .15s;
+}
+.demo-account:hover { border-color: var(--color-accent); background: var(--color-surface); }
+.demo-account-label { color: var(--color-muted); font-size: var(--text-xs); }
+.demo-account-value { color: var(--color-accent); font-family: var(--font-mono); font-size: var(--text-sm); }
+
 /* 进度条 */
 .progress-track { height: 6px; background: var(--color-surface-muted); border-radius: var(--radius-pill); overflow: hidden; }
 .progress-fill { height: 100%; background: var(--color-accent); border-radius: var(--radius-pill); transition: width .3s; }

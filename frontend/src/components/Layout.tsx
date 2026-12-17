@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, FileText, GitMerge, ScanSearch, ClipboardCheck,
   Boxes, Table2, GitBranch, Package, Activity, ShieldCheck, Moon, Sun, LogOut,
+  BookMarked, Network,
 } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import type { LucideIcon } from 'lucide-react'
@@ -22,6 +23,7 @@ const navGroups: NavGroup[] = [
     label: '知识加工链',
     items: [
       { to: '/documents', label: '文档管理', icon: FileText },
+      { to: '/terms', label: '术语与本体', icon: BookMarked },
       { to: '/alignment', label: '术语对齐', icon: GitMerge },
       { to: '/extraction', label: '要素抽取', icon: ScanSearch },
       { to: '/review', label: '复核队列', icon: ClipboardCheck },
@@ -32,6 +34,7 @@ const navGroups: NavGroup[] = [
     label: '组织与分发',
     items: [
       { to: '/views', label: '视图矩阵', icon: Table2 },
+      { to: '/graph', label: '全要素语义网', icon: Network },
       { to: '/impact', label: '影响分析', icon: GitBranch },
       { to: '/subsets', label: '裁剪包', icon: Package },
     ],
@@ -46,8 +49,8 @@ const navGroups: NavGroup[] = [
 
 const titles: Record<string, string> = {
   '/': '概览工作台', '/acceptance': '上线验收', '/documents': '文档管理',
-  '/alignment': '术语对齐', '/extraction': '要素抽取', '/review': '复核队列',
-  '/instances': '知识实例', '/views': '视图矩阵', '/impact': '影响分析',
+  '/terms': '术语与本体', '/alignment': '术语对齐', '/extraction': '要素抽取', '/review': '复核队列',
+  '/instances': '知识实例', '/views': '视图矩阵', '/graph': '全要素语义网', '/impact': '影响分析',
   '/subsets': '裁剪包', '/ops': '运维中心',
 }
 

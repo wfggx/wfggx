@@ -5,6 +5,13 @@ import type {
   DoDAFView, Metrics, AuditItem, AcceptanceReport, Paged, Subset,
 } from '@/types/api'
 
+/** 生成一次性幂等键（UUID v4，浏览器原生） */
+function idem(): string {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`
+}
+
 /** 认证 */
 export const authApi = {
   login: (username: string, password: string) =>
@@ -31,7 +38,8 @@ export interface ImportResult extends DocumentItem { versionId: number }
 export const documentsApi = {
   list: () => api.get<Paged<DocumentItem>>('/documents'),
   get: (id: number) => api.get<DocumentItem>(`/documents/${id}`),
-  paragraphs: (id: number) => api.get<Paged<Paragraph>>(`/documents/${id}/paragraphs`),
+  paragraphs: (id: number, params?: Record<string, string | number>) =>
+    api.get<Paged<Paragraph>>(`/documents/${id}/paragraphs`, params),
   importFile: (file: File, title: string, classification: number, docNo?: string) => {
     const form = new FormData()
     form.append('file', file)
@@ -44,6 +52,10 @@ export const documentsApi = {
     parseForm(`/documents/${id}/structure/parse`, versionId),
   getProfile: (id: number) => api.get<DocProfile>(`/documents/${id}/profile`),
   saveProfile: (id: number, body: DocProfile) => api.put<DocProfile>(`/documents/${id}/profile`, body),
+  /** 文档管理属性（读写 document 表自身的管理元数据） */
+  getAttributes: (id: number) => api.get<Record<string, unknown>>(`/documents/${id}/attributes`),
+  patchAttributes: (id: number, body: Record<string, unknown>) =>
+    api.patch<Record<string, unknown>>(`/documents/${id}/attributes`, body),
 }
 
 /** 解析端点是 form-data: version_id */
@@ -51,6 +63,18 @@ async function parseForm(path: string, versionId: number): Promise<unknown> {
   const form = new FormData()
   form.append('version_id', String(versionId))
   return upload<unknown>(path, form)
+}
+
+/** 译文管理 */
+export const translationApi = {
+  list: (docId: number, params?: Record<string, string | number>) =>
+    api.get<Paged<Record<string, unknown>>>(`/documents/${docId}/translations`, params),
+  generate: (docId: number, body: { versionId?: number; targetLang: string; method?: string; limit?: number }) =>
+    request<Paged<Record<string, unknown>>>(`/documents/${docId}/translations/generate`, {
+      method: 'POST', body,
+    }),
+  update: (docId: number, translationId: number, body: Record<string, unknown>) =>
+    api.put<Record<string, unknown>>(`/documents/${docId}/translations/${translationId}`, body),
 }
 
 /** 术语对齐 */
@@ -65,9 +89,51 @@ export const alignmentApi = {
 /** 要素抽取 */
 export const extractionApi = {
   createJob: (documentId: number, versionId: number) =>
-    api.post<ExtractionJob>('/extraction/jobs', { documentId, versionId }),
+    request<ExtractionJob>('/extraction/jobs', {
+      method: 'POST',
+      body: { documentId, versionId },
+      headers: { 'Idempotency-Key': idem() },
+    }),
   getJob: (id: number) => api.get<ExtractionJob>(`/extraction/jobs/${id}`),
-  results: (id: number) => api.get<Paged<ExtractionResult>>(`/extraction/jobs/${id}/results`),
+  results: (id: number, params?: Record<string, string | number>) =>
+    api.get<Paged<ExtractionResult>>(`/extraction/jobs/${id}/results`, params),
+  /** 抽取结果批量进入术语 */
+  toTerms: (jobId: number, body: { resultIds?: number[]; all?: boolean }) =>
+    request<Record<string, unknown>>(`/extraction/jobs/${jobId}/to-terms`, {
+      method: 'POST', body,
+    }),
+}
+
+/** 术语库与领域本体 */
+export const termsApi = {
+  list: (params?: Record<string, string | number>) =>
+    api.get<Paged<Record<string, unknown>>>('/terms', params),
+  create: (body: Record<string, unknown>) =>
+    api.post<Record<string, unknown>>('/terms', body),
+  toOntology: (termId: number, body?: Record<string, unknown>) =>
+    request<Record<string, unknown>>(`/terms/${termId}/to-ontology`, {
+      method: 'POST', body: body || {},
+    }),
+  batchToOntology: (body: { termIds?: number[]; all?: boolean }) =>
+    request<Record<string, unknown>>('/terms/batch-to-ontology', { method: 'POST', body }),
+  ontologyNodes: (params?: Record<string, string | number>) =>
+    api.get<Paged<Record<string, unknown>>>('/ontology/nodes', params),
+}
+
+/** 术语定向抽取（保存进知识实例） */
+export const termExtractionApi = {
+  create: (documentId: number, versionId: number, terms: string[]) =>
+    request<Record<string, unknown>>('/term-extraction/jobs', {
+      method: 'POST',
+      body: { documentId, versionId, terms },
+      headers: { 'Idempotency-Key': idem() },
+    }),
+  get: (id: number) => api.get<Record<string, unknown>>(`/term-extraction/jobs/${id}`),
+  results: (id: number) => api.get<Paged<Record<string, unknown>>>(`/term-extraction/jobs/${id}/results`),
+  saveInstances: (jobId: number, body: { resultIds?: number[]; all?: boolean }) =>
+    request<Record<string, unknown>>(`/term-extraction/jobs/${jobId}/to-instances`, {
+      method: 'POST', body,
+    }),
 }
 
 /** 冲突 */
@@ -99,9 +165,19 @@ export const instancesApi = {
 /** 视图矩阵 */
 export const viewsApi = {
   viewpoints: () => api.get<Viewpoint[]>('/viewpoints'),
-  views: () => api.get<DoDAFView[]>('/views'),
+  views: (params?: Record<string, string | number>) => api.get<DoDAFView[]>('/views', params),
   blueprint: (code: string) => api.get<Record<string, unknown>>(`/views/${code}/blueprint`),
   rows: (code: string) => api.get<Paged<Record<string, unknown>>>(`/views/${code}/rows`),
+  /** 严格按 mode 的结构化视图投影 */
+  projection: (code: string) => api.get<Record<string, unknown>>(`/views/${code}/projection`),
+}
+
+/** 全要素语义网（知识图谱） */
+export const graphApi = {
+  data: (params?: Record<string, string | number>) =>
+    api.get<Record<string, unknown>>('/graph', params),
+  node: (kind: string, id: number) =>
+    api.get<Record<string, unknown>>(`/graph/node/${kind}/${id}`),
 }
 
 /** 影响分析 */

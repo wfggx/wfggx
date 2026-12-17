@@ -71,6 +71,12 @@ def create_version(db: Session, document_id: int, version_no: int, version_type:
     return {"id": r.lastrowid}
 
 
+_LATEST_VERSION = (
+    "(SELECT id FROM document_version dv WHERE dv.document_id=document.id "
+    "ORDER BY dv.version_no DESC, dv.id DESC LIMIT 1) AS version_id"
+)
+
+
 def list_documents(db: Session, max_clearance: int, limit: int, offset: int) -> tuple[list[dict], int]:
     where = "deleted_at IS NULL AND classification <= :mc"
     total = db.execute(
@@ -78,7 +84,8 @@ def list_documents(db: Session, max_clearance: int, limit: int, offset: int) -> 
     ).scalar_one()
     rows = db.execute(
         text(
-            f"SELECT * FROM document WHERE {where} ORDER BY id DESC LIMIT :lim OFFSET :off"
+            f"SELECT *, {_LATEST_VERSION} FROM document WHERE {where} "
+            "ORDER BY id DESC LIMIT :lim OFFSET :off"
         ),
         {"mc": max_clearance, "lim": limit, "off": offset},
     ).mappings().all()
@@ -87,7 +94,8 @@ def list_documents(db: Session, max_clearance: int, limit: int, offset: int) -> 
 
 def get_document(db: Session, doc_id: int, max_clearance: int) -> dict | None:
     row = db.execute(
-        text("SELECT * FROM document WHERE id=:id AND deleted_at IS NULL AND classification <= :mc"),
+        text(f"SELECT *, {_LATEST_VERSION} FROM document "
+             "WHERE id=:id AND deleted_at IS NULL AND classification <= :mc"),
         {"id": doc_id, "mc": max_clearance},
     ).mappings().first()
     return dict(row) if row else None

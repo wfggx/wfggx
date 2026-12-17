@@ -1,0 +1,265 @@
+"""M9 能力扩展端点：文档属性 / 译文 / 术语↔本体 / 术语抽取 / 语义网。
+
+挂载在 documents prefix 下（属性/译文/术语对齐）与独立 prefix（术语/本体/语义网）。
+"""
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, Header, Query
+from sqlalchemy.orm import Session
+
+from app.api.deps import CurrentUser, get_current_user, require_role_at_least
+from app.core.errors import ok
+from app.db.session import get_db
+from app.domain.services import capabilities_service as svc
+from app.domain.services import projection_service, translation_service
+from app.infrastructure.repositories import capabilities_repo as repo
+from app.schemas.capabilities import (
+    AttributesPatch, BatchOntologyBody, TermCreate, TermExtractionCreate,
+    ToInstancesBody, ToTermsBody, TranslationGenerate, TranslationUpdate,
+)
+
+# ---------- 文档子资源（挂在 /documents 语义下，独立 router 聚合路径） ----------
+doc_router = APIRouter(prefix="/documents", tags=["capabilities-doc"])
+
+
+@doc_router.get("/{document_id}/attributes")
+def get_attributes(
+    document_id: int,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user),
+):
+    return ok(svc.get_attributes(db, document_id, user.max_clearance))
+
+
+@doc_router.patch("/{document_id}/attributes")
+def patch_attributes(
+    document_id: int,
+    body: AttributesPatch,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_role_at_least("engineer")),
+):
+    data = body.model_dump(by_alias=False, exclude_none=True)
+    return ok(svc.patch_attributes(db, document_id, data, user.id, user.username, user.max_clearance))
+
+
+@doc_router.get("/{document_id}/translations")
+def list_translations(
+    document_id: int,
+    targetLang: str | None = None,
+    page: int = 1, limit: int = 50,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user),
+):
+    limit = min(max(limit, 1), 200)
+    items, total = repo.list_translations(db, document_id, targetLang, limit, (page - 1) * limit,
+                                          user.max_clearance)
+    return ok({"items": items, "total": total, "page": page, "limit": limit})
+
+
+@doc_router.post("/{document_id}/translations/generate")
+def generate_translations(
+    document_id: int,
+    body: TranslationGenerate,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_role_at_least("engineer")),
+):
+    return ok(translation_service.generate(
+        db, document_id=document_id, version_id=body.version_id,
+        target_lang=body.target_lang, method=body.method, limit=body.limit,
+        user_id=user.id, user_name=user.username,
+    ))
+
+
+@doc_router.put("/{document_id}/translations/{translation_id}")
+def update_translation(
+    document_id: int,
+    translation_id: int,
+    body: TranslationUpdate,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_role_at_least("engineer")),
+):
+    t = repo.get_translation(db, translation_id, user.max_clearance)
+    if not t or t["documentId"] != document_id:
+        from app.core.errors import NotFoundError
+        raise NotFoundError("译文不存在")
+    updated = repo.update_translation(db, document_id, translation_id,
+                                      body.translated_text, body.status)
+    db.commit()
+    return ok(updated)
+
+
+# ---------- 抽取结果 → 术语 ----------
+@doc_router.post("/{document_id}/translations/{translation_id}/approve")
+def approve_translation(
+    document_id: int, translation_id: int,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_role_at_least("engineer")),
+):
+    t = repo.get_translation(db, translation_id, user.max_clearance)
+    if not t or t["documentId"] != document_id:
+        from app.core.errors import NotFoundError
+        raise NotFoundError("译文不存在")
+    updated = repo.update_translation(db, document_id, translation_id,
+                                      t["translatedText"], "approved")
+    db.commit()
+    return ok(updated)
+
+
+# 独立 prefix：术语 / 本体 / 语义网 / 投影
+router = APIRouter(tags=["capabilities"])
+
+
+@router.post("/extraction/jobs/{job_id}/to-terms")
+def extraction_to_terms(
+    job_id: int,
+    body: ToTermsBody,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_role_at_least("engineer")),
+):
+    return ok(svc.adopt_results_to_terms(
+        db, job_id, body.result_ids, body.all, user.id, user.username, user.max_clearance,
+    ))
+
+
+@router.get("/terms")
+def list_terms(
+    search: str | None = None, language: str | None = None,
+    page: int = 1, limit: int = 50,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user),
+):
+    limit = min(max(limit, 1), 200)
+    return ok(svc.list_terms(db, search, language, limit, (page - 1) * limit, user.max_clearance))
+
+
+@router.post("/terms", status_code=201)
+def create_term(
+    body: TermCreate,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_role_at_least("engineer")),
+):
+    return ok(svc.create_term(
+        db, canonical=body.canonical, language=body.language, definition=body.definition,
+        domain=body.domain, classification=body.classification, alts=body.alts,
+        user_id=user.id, user_name=user.username,
+    ))
+
+
+@router.post("/terms/{term_id}/to-ontology")
+def term_to_ontology(
+    term_id: int,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_role_at_least("engineer")),
+):
+    return ok(svc.to_ontology(db, term_id, user.id, user.username, user.max_clearance))
+
+
+@router.post("/terms/batch-to-ontology")
+def batch_to_ontology(
+    body: BatchOntologyBody,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_role_at_least("engineer")),
+):
+    return ok(svc.batch_to_ontology(
+        db, body.term_ids or [], body.all, user.id, user.username, user.max_clearance,
+    ))
+
+
+@router.get("/ontology/nodes")
+def ontology_nodes(
+    layer: str | None = None, search: str | None = None,
+    page: int = 1, limit: int = 100,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user),
+):
+    limit = min(max(limit, 1), 500)
+    return ok(svc.ontology_nodes(db, layer, search, limit, (page - 1) * limit))
+
+
+# ---------- 术语定向抽取 ----------
+@router.post("/term-extraction/jobs", status_code=202)
+def create_term_extraction(
+    body: TermExtractionCreate,
+    idempotency_key: str = Header(..., alias="Idempotency-Key"),
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_role_at_least("engineer")),
+):
+    return ok(svc.run_term_extraction(
+        db, document_id=body.document_id, version_id=body.version_id, terms=body.terms,
+        user_id=user.id, user_name=user.username, max_clearance=user.max_clearance,
+    ))
+
+
+@router.get("/term-extraction/jobs/{job_id}")
+def get_term_extraction_job(
+    job_id: int,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user),
+):
+    job = repo.get_term_job(db, job_id)
+    if not job:
+        from app.core.errors import NotFoundError
+        raise NotFoundError("任务不存在")
+    return ok(job)
+
+
+@router.get("/term-extraction/jobs/{job_id}/results")
+def term_extraction_results(
+    job_id: int,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user),
+):
+    ejob_id = repo.get_term_job_extraction_id(db, job_id)
+    if not ejob_id:
+        from app.core.errors import NotFoundError
+        raise NotFoundError("任务不存在")
+    return ok({"items": repo.list_term_results(db, ejob_id)})
+
+
+@router.post("/term-extraction/jobs/{job_id}/to-instances")
+def term_results_to_instances(
+    job_id: int,
+    body: ToInstancesBody,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_role_at_least("engineer")),
+):
+    return ok(svc.save_term_results_to_instances(
+        db, job_id, body.result_ids, body.all, body.classification,
+        user.id, user.username, user.max_clearance,
+    ))
+
+
+# ---------- 严格视图投影 ----------
+@router.get("/views/{view_code}/projection")
+def view_projection(
+    view_code: str,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user),
+):
+    return ok(projection_service.projection(db, view_code, user.max_clearance))
+
+
+# ---------- 全要素语义网 ----------
+@router.get("/graph")
+def graph_data(
+    domain: str | None = None,
+    viewCode: str | None = None,
+    layer: str | None = None,
+    keyword: str | None = None,
+    maxNodes: int = 400,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user),
+):
+    return ok(repo.graph_data(
+        db, max_clearance=user.max_clearance, domain=domain, view_code=viewCode,
+        layer=layer, keyword=keyword, max_nodes=min(max(1, maxNodes), 1000),
+    ))
+
+
+@router.get("/graph/node/{kind}/{ref_id}")
+def graph_node(
+    kind: str, ref_id: int,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user),
+):
+    return ok(repo.graph_neighbor(db, kind, ref_id, user.max_clearance))

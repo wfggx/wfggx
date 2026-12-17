@@ -32,6 +32,15 @@ export default function Login() {
         <div className="login-logo">条令知识工程</div>
         <div className="login-tagline">知识加工与体系工程管理平台</div>
         {error && <div className="error-box">{error}</div>}
+        <button
+          type="button"
+          className="demo-account"
+          onClick={() => { setUsername('admin'); setPassword('Admin@12345'); setError('') }}
+          title="点击自动填入演示账号"
+        >
+          <span className="demo-account-label">本地演示账号（点击填入）</span>
+          <span className="demo-account-value">admin / Admin@12345</span>
+        </button>
         <div className="field">
           <label className="field-label">用户名</label>
           <div style={{ position: 'relative' }}>

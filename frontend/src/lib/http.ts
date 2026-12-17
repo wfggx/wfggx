@@ -91,6 +91,7 @@ interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body?: unknown
   params?: Record<string, string | number | boolean | undefined>
+  headers?: Record<string, string>
   signal?: AbortSignal
   retry?: number
   skipAuth?: boolean
@@ -110,6 +111,7 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
     signal,
     retry = 2,
     skipAuth = false,
+    headers: extraHeaders,
   } = opts
 
   let url = `${API_BASE}${path}`
@@ -122,7 +124,7 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
     if (s) url += `?${s}`
   }
 
-  const headers: Record<string, string> = {}
+  const headers: Record<string, string> = { ...(extraHeaders || {}) }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (!skipAuth && tokenStore.access) headers['Authorization'] = `Bearer ${tokenStore.access}`
 

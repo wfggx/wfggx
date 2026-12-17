@@ -1,19 +1,28 @@
 import { useState } from 'react'
-import { ScanSearch, Play } from 'lucide-react'
+import { ScanSearch, Play, Tags, Database, CheckCircle2 } from 'lucide-react'
 import { PageHead, Loading, ErrorBox, Empty, useAsync, useToast } from '@/components/ui'
-import { documentsApi, extractionApi } from '@/lib/api'
+import { documentsApi, extractionApi, termsApi, termExtractionApi } from '@/lib/api'
 import type { ExtractionResult, DocumentItem } from '@/types/api'
 
 export default function Extraction() {
   const toast = useToast()
   const docs = useAsync(() => documentsApi.list(), [])
+  const terms = useAsync(() => termsApi.list({ limit: 200 }), [])
+  const [tab, setTab] = useState<'general' | 'term'>('general')
   const [docId, setDocId] = useState<number | null>(null)
   const [jobId, setJobId] = useState<number | null>(null)
   const [running, setRunning] = useState(false)
+  const [selected, setSelected] = useState<Set<number>>(new Set())
+  const [termSel, setTermSel] = useState<Set<string>>(new Set())
+  const [termJobId, setTermJobId] = useState<number | null>(null)
 
   const results = useAsync(
     () => jobId ? extractionApi.results(jobId) : Promise.resolve({ items: [] as ExtractionResult[] }),
     [jobId]
+  )
+  const termResults = useAsync(
+    () => termJobId ? termExtractionApi.results(termJobId) : Promise.resolve({ items: [] as Record<string, unknown>[] }),
+    [termJobId]
   )
 
   async function runJob() {
@@ -21,58 +30,162 @@ export default function Extraction() {
     setRunning(true)
     try {
       const detail = await documentsApi.get(docId) as DocumentItem & { versionId?: number }
-      const vid = detail.versionId || 1
-      const job = await extractionApi.createJob(docId, vid)
-      setJobId(job.id ?? (job as unknown as number))
-      toast('抽取任务已创建')
+      if (!detail.versionId) { toast('文档无版本，请先导入并解析', 'error'); return }
+      const job = await extractionApi.createJob(docId, detail.versionId)
+      setJobId(job.id)
+      setSelected(new Set())
+      toast('抽取任务已提交')
       results.reload()
     } catch (e) { toast((e as Error).message, 'error') }
     finally { setRunning(false) }
   }
 
+  async function doToTerms(all: boolean) {
+    if (jobId === null) return
+    try {
+      const r = await extractionApi.toTerms(jobId, all ? { all: true } : { resultIds: [...selected] })
+      toast(`已批量进入术语：${(r as { adopted?: number }).adopted ?? 0} 条`)
+    } catch (e) { toast((e as Error).message, 'error') }
+  }
+
+  const allTermSurfaces = (terms.data?.items || []).map((t: Record<string, unknown>) => String(t.canonical))
+
+  async function runTermExtraction() {
+    if (!docId) { toast('请先选择文档', 'error'); return }
+    setRunning(true)
+    try {
+      const detail = await documentsApi.get(docId) as DocumentItem & { versionId?: number }
+      if (!detail.versionId) { toast('文档无版本', 'error'); return }
+      const picked = termSel.size > 0 ? [...termSel] : allTermSurfaces.slice(0, 20)
+      if (picked.length === 0) { toast('请先维护术语库', 'error'); return }
+      const r = await termExtractionApi.create(docId, detail.versionId, picked) as { jobId: number; candidateCount: number }
+      setTermJobId(r.jobId)
+      toast(`术语抽取完成：${r.candidateCount} 个候选`)
+      termResults.reload()
+    } catch (e) { toast((e as Error).message, 'error') }
+    finally { setRunning(false) }
+  }
+
+  async function doSaveInstances() {
+    if (termJobId === null) return
+    try {
+      const r = await termExtractionApi.saveInstances(termJobId, { all: true }) as { promoted?: number }
+      toast(`已保存进知识实例：${r.promoted ?? 0} 条`)
+    } catch (e) { toast((e as Error).message, 'error') }
+  }
+
   const docList = docs.data?.items || []
   const resultList = results.data?.items || []
+  const tResults = termResults.data?.items || []
 
   return (
     <div className="stack">
-      <PageHead title="要素抽取" desc="AI 三通道抽取要素，经闸门校验后进入复核队列" />
+      <PageHead title="要素抽取" desc="通用要素抽取 + 针对术语的定向抽取，均可批量进入术语与知识实例" />
+
       <div className="card">
-        <div className="form-row">
+        <div className="tabs">
+          <button className={`tab ${selected !== undefined && tab === 'general' ? 'active' : ''}`} onClick={() => setTab('general')}>
+            <ScanSearch size={14} /> 通用要素抽取
+          </button>
+          <button className={`tab ${tab === 'term' ? 'active' : ''}`} onClick={() => setTab('term')}>
+            <Tags size={14} /> 术语定向抽取
+          </button>
+        </div>
+        <div className="form-row mt-4">
           <div className="field" style={{ minWidth: 260, flex: 1, margin: 0 }}>
             <label className="field-label">选择文档</label>
-            <select className="select" value={docId ?? ''} onChange={e => setDocId(Number(e.target.value) || null)}>
+            <select className="select" value={docId ?? ''} onChange={e => { setDocId(Number(e.target.value) || null); setJobId(null); setTermJobId(null) }}>
               <option value="">— 请选择 —</option>
               {docList.map(d => <option key={d.id} value={d.id}>{d.title}</option>)}
             </select>
           </div>
-          <button className="btn btn-primary" onClick={runJob} disabled={running || !docId}>
-            <Play size={14} /> {running ? '提交中…' : '启动抽取'}
-          </button>
+          {tab === 'general'
+            ? <button className="btn btn-primary" onClick={runJob} disabled={running || !docId}><Play size={14} /> {running ? '提交中…' : '启动抽取'}</button>
+            : <button className="btn btn-primary" onClick={runTermExtraction} disabled={running || !docId}><Tags size={14} /> {running ? '抽取中…' : '术语抽取'}</button>}
         </div>
-        {jobId !== null && <div className="text-sm text-muted mt-4">当前任务：<span className="mono">#{jobId}</span></div>}
       </div>
 
-      <div className="card">
-        <div className="card-title"><ScanSearch size={14} style={{ verticalAlign: 'middle' }} /> 抽取结果（{resultList.length}）</div>
-        {jobId === null ? <Empty text="启动抽取任务后查看结果" /> :
-          results.loading ? <Loading /> : results.error ? <ErrorBox message={results.error} onRetry={results.reload} /> :
-          resultList.length === 0 ? <Empty text="暂无抽取结果" /> : (
-            <table className="data-table">
-              <thead><tr><th>#</th><th>要素文本</th><th>来源通道</th><th>置信度</th><th>合规</th></tr></thead>
-              <tbody>
-                {resultList.map((r, i) => (
-                  <tr key={r.id ?? i}>
-                    <td className="mono text-muted">{i + 1}</td>
-                    <td>{r.label || r.text || '—'}</td>
-                    <td><span className="badge badge-info">{r.sourceChannel || '—'}</span></td>
-                    <td className="mono">{r.confidence != null ? `${(r.confidence * 100).toFixed(0)}%` : '—'}</td>
-                    <td>{r.conforms === 1 ? <span className="badge badge-ok">合规</span> : <span className="badge badge-warn">待核</span>}</td>
-                  </tr>
+      {tab === 'general' ? (
+        <div className="card">
+          <div className="card-title">
+            <ScanSearch size={14} style={{ verticalAlign: 'middle' }} /> 抽取结果（{resultList.length}）
+            <span className="row" style={{ float: 'right', gap: 8 }}>
+              <button className="btn btn-sm" disabled={jobId === null || selected.size === 0} onClick={() => doToTerms(false)}>
+                <Tags size={13} /> 选中进术语（{selected.size}）
+              </button>
+              <button className="btn btn-sm btn-primary" disabled={jobId === null} onClick={() => doToTerms(true)}>
+                <Database size={13} /> 全部进术语
+              </button>
+            </span>
+          </div>
+          {jobId === null ? <Empty text="启动抽取任务后查看结果" /> :
+            results.loading ? <Loading /> : results.error ? <ErrorBox message={results.error} onRetry={results.reload} /> :
+            resultList.length === 0 ? <Empty text="暂无抽取结果" /> : (
+              <div style={{ maxHeight: 560, overflow: 'auto' }}>
+                <table className="data-table">
+                  <thead><tr>
+                    <th></th><th>#</th><th>要素文本</th><th>通道</th><th>置信度</th><th>合规</th>
+                  </tr></thead>
+                  <tbody>{resultList.map((r, i) => (
+                    <tr key={r.id ?? i}>
+                      <td><input type="checkbox" checked={selected.has(r.id)} onChange={e => {
+                        const s = new Set(selected); e.target.checked ? s.add(r.id) : s.delete(r.id); setSelected(s)
+                      }} /></td>
+                      <td className="mono text-muted">{i + 1}</td>
+                      <td>{r.label || r.text || '—'}</td>
+                      <td><span className="badge badge-info">{r.sourceChannel || '—'}</span></td>
+                      <td className="mono">{r.confidence != null ? `${(r.confidence * 100).toFixed(0)}%` : '—'}</td>
+                      <td>{r.conforms ? <span className="badge badge-ok">合规</span> : <span className="badge badge-warn">待核</span>}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            )}
+        </div>
+      ) : (
+        <>
+          <div className="card">
+            <div className="card-title"><Tags size={14} style={{ verticalAlign: 'middle' }} /> 参与抽取的术语（勾选；不选则用术语库前 20）</div>
+            {terms.loading ? <Loading /> : allTermSurfaces.length === 0 ? <Empty text="术语库为空，请先在术语对齐中采纳术语" /> : (
+              <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
+                {allTermSurfaces.map((t, i) => (
+                  <button key={i} className={`btn btn-sm ${termSel.has(t) ? 'btn-primary' : ''}`}
+                    onClick={() => { const s = new Set(termSel); s.has(t) ? s.delete(t) : s.add(t); setTermSel(s) }}>
+                    {t}
+                  </button>
                 ))}
-              </tbody>
-            </table>
-          )}
-      </div>
+              </div>
+            )}
+          </div>
+          <div className="card">
+            <div className="card-title">
+              <Database size={14} style={{ verticalAlign: 'middle' }} /> 术语抽取候选（{tResults.length}）
+              <button className="btn btn-sm btn-primary" style={{ float: 'right' }}
+                disabled={termJobId === null || tResults.length === 0} onClick={doSaveInstances}>
+                <CheckCircle2 size={13} /> 全部保存进知识实例
+              </button>
+            </div>
+            {termJobId === null ? <Empty text="运行术语抽取后查看候选" /> :
+              termResults.loading ? <Loading /> : tResults.length === 0 ? <Empty text="未命中术语" /> : (
+                <div style={{ maxHeight: 520, overflow: 'auto' }}>
+                  <table className="data-table">
+                    <thead><tr><th>#</th><th>术语</th><th>命中标签</th><th>页</th><th>置信度</th><th>证据</th></tr></thead>
+                    <tbody>{tResults.map((r, i) => (
+                      <tr key={i}>
+                        <td className="mono text-muted">{i + 1}</td>
+                        <td>{String(r.label ?? '—')}</td>
+                        <td className="text-sm">{String(r.term ?? '—')}</td>
+                        <td className="mono">{String(r.pageNo ?? '—')}</td>
+                        <td className="mono">{r.confidence != null ? `${(Number(r.confidence) * 100).toFixed(0)}%` : '—'}</td>
+                        <td><span className="badge badge-info">锚点 {String(r.evidenceCount ?? 0)}</span></td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+              )}
+          </div>
+        </>
+      )}
     </div>
   )
 }

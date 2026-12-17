@@ -23,7 +23,8 @@ def _doc_dto(row: dict) -> dict:
         id=row["id"], title=row["title"], docNo=row.get("doc_no"),
         classification=row["classification"],
         classificationLabel=CLEARANCE_LABELS.get(row["classification"], ""),
-        fmt=row["fmt"], pageCount=row.get("page_count"), createdAt=row["created_at"],
+        fmt=row["fmt"], pageCount=row.get("page_count"),
+        versionId=row.get("version_id"), createdAt=row["created_at"],
     ).model_dump(by_alias=True)
 
 

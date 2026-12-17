@@ -3,11 +3,14 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from app.api.v1 import (acceptance, alignment, auth, documents, extraction, impact,
-                        instances, lifecycle, ops, review, subsets, system, views)
+from app.api.v1 import (acceptance, alignment, auth, capabilities, documents, extraction,
+                        impact, instances, lifecycle, ops, review, subsets, system, views)
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
+# M9 能力扩展：必须先于 documents.router，避免 /{document_id} 通配吞掉子资源
+api_router.include_router(capabilities.doc_router)
+api_router.include_router(capabilities.router)
 api_router.include_router(documents.router)
 api_router.include_router(alignment.router)
 api_router.include_router(alignment.decision_router)

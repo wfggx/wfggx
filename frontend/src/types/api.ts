@@ -44,11 +44,17 @@ export interface DocumentItem {
 
 export interface Paragraph {
   id: number
+  paraId?: number
   doc_version_id?: number
-  page_no: number
-  seq: number
+  page_no?: number
+  pageNo?: number
+  seq?: number
+  paraIndex?: number
   text: string
+  charStart?: number
+  charEnd?: number
   classification?: number
+  [key: string]: unknown
 }
 
 export interface DocProfile {
