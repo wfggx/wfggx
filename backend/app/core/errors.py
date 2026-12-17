@@ -85,8 +85,12 @@ def fail(code: int, message: str, data: Any = None) -> dict:
 async def app_error_handler(_: Request, exc: AppError) -> JSONResponse:
     payload: dict[str, Any] = {"code": exc.code, "data": None, "message": exc.message}
     if isinstance(exc, ContractViolationError):
+        # violations 可能是 Violation dataclass，也可能是调用方直接给的 dict
         payload["data"] = {
-            "violations": [v.__dict__ for v in exc.violations],
+            "violations": [
+                v.__dict__ if hasattr(v, "__dict__") else dict(v)
+                for v in exc.violations
+            ],
         }
     payload.update(exc.extra)
     return JSONResponse(status_code=exc.http_status, content=payload)

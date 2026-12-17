@@ -2,7 +2,7 @@
 
 > 把条令文档经**可追溯的半自动流水线**转化为 DoDAF 结构化知识，供分析员在内网做本体浏览、要素抽取、四维归属、视图投影、影响分析与按需裁剪；每条结论都能回溯到原文页码与段落。
 
-**状态：M0 + M1 + M2 + M3 交付**（主链已打通至「抽取→闸门」，可启动、可验证、可运维，非完整系统）。
+**状态：M0 + M1 + M2 + M3 + M4 + M5 交付**（主链已完整打通「入库→抽取→闸门→复核→提升实例→生命周期→发布→视图投影」，可启动、可验证、可运维，非完整系统）。
 
 ## 技术栈
 
@@ -78,12 +78,13 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8765
 ## 验证
 
 ```bash
-# 单元测试（安全/解析器/闸门C1~C9/三级降级熔断，27 项）
-python -m pytest tests/test_security.py tests/test_parser.py tests/test_validator.py tests/test_ai_provider.py -q
+# 单元测试（安全/解析器/闸门C1~C9/三级降级熔断/七态迁移/一致性，44 项）
+python -m pytest tests/ -q
 
 # 端到端冒烟（需服务已启动）
 python tests/smoke_test.py          # M0/M1 主链 22 项断言
 python tests/smoke_m2m3.py          # M2/M3 主链 18 项断言（对齐→裁决→抽取→闸门）
+python tests/smoke_m4m5.py          # M4/M5 主链 38 项断言（复核→提升实例→生命周期→发布→视图→密级）
 ```
 
 ## 核心接口（本期已实现）
@@ -107,6 +108,16 @@ python tests/smoke_m2m3.py          # M2/M3 主链 18 项断言（对齐→裁�
 | POST | `/api/v1/extraction/jobs` | 创建抽取任务（段5-6，三级降级+闸门，202，幂等） |
 | GET | `/api/v1/extraction/jobs/{id}` | 任务状态/进度/通道轨迹 |
 | GET | `/api/v1/extraction/jobs/{id}/results` | 候选结果（conforms/置信度/证据/闸门违规） |
+| GET | `/api/v1/review/queue` | 复核队列（优先级排序+密级过滤） |
+| POST | `/api/v1/review/{type}/{id}/decision` | 复核决策（approved 提升正式实例，写审计） |
+| GET | `/api/v1/conflicts` · POST `/api/v1/conflicts/{id}/decision` | 冲突报告列表/裁决 |
+| PUT · GET | `/api/v1/lifecycle` | 七态生命周期 upsert / 查询 |
+| POST | `/api/v1/lifecycle/publish` | 版本发布（一致性五项门禁+审计） |
+| GET · PATCH | `/api/v1/instances` `/api/v1/instances/{id}` | 实例四维交叉检索 / 详情 / 归属校正 |
+| GET | `/api/v1/instances/{id}/evidence` | 证据链（原文回溯高亮） |
+| GET | `/api/v1/viewpoints` `/api/v1/views` | 8 视角 / 52 视图（coverage/gap 筛选） |
+| GET | `/api/v1/views/{code}/rows` | 视图投影（密级过滤；gap 返回三件套） |
+| GET · PUT | `/api/v1/views/{code}/blueprint` | 视图蓝图读写 |
 | GET | `/api/v1/health` `/ready` `/me/stats` | 健康/就绪/统计 |
 
 统一信封 `{code, data, message}`，`code=0` 成功。错误码见设计文档第七篇。
@@ -119,8 +130,9 @@ python tests/smoke_m2m3.py          # M2/M3 主链 18 项断言（对齐→裁�
 - **密码加盐哈希**：PBKDF2-SHA256 20 万次迭代。
 - **幻觉防护硬门禁**：AI 输出一律为候选；闸门 C1~C9 中任一 error 违规即 `conforms=false`，无证据（C8）必拦；违规进 pending 不进正式图谱。
 - **AI 三级降级**：cloud(OpenAI兼容,仅配置完整) → ollama(回环) → rule(常驻离线兜底)；按级独立熔断（3 次/600s）、重试≤2、并发≤2；密钥仅环境变量注入，不入库/不进日志。
+- **复核发布闭环**：conforming 候选自动入复核队列；仅 approved 提升正式实例（本体/证据/视图/任务四维归属）；七态生命周期禁 retracted/deprecated 直跳 approved；发布前一致性五项（无证据/conflicted/跨密级/越界视图/缺失节点）门禁，失败返回 C10 违规阻止发布。
 
 ## 后续里程碑
 
-M4 归属与视图 → M5 复核发布 → M6 查询裁剪 → M7 可运维 → M8 灌数与验收。详见设计文档第 13 节实施路线。
-（已完成 M0 地基、M1 入库解析、M2 术语对齐、M3 要素抽取+闸门。）
+M6 查询裁剪（检索+影响分析+裁剪包12项） → M7 可运维 → M8 灌数与验收。详见设计文档第 13 节实施路线。
+（已完成 M0 地基、M1 入库解析、M2 术语对齐、M3 要素抽取+闸门、M4 四维归属与视图投影、M5 复核队列+七态生命周期+版本发布。）

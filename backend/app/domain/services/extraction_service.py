@@ -21,7 +21,7 @@ from app.domain.services.validator import ValidationContext, validate_candidate
 from app.infrastructure.ai.provider import DegradedProvider
 from app.infrastructure.ai.prompts import CANDIDATE_SCHEMA, render_extraction_system
 from app.infrastructure.ai import rule_extractor
-from app.infrastructure.repositories import document_repo, extraction_repo
+from app.infrastructure.repositories import document_repo, extraction_repo, review_repo
 
 # 单例降级编排器（熔断状态跨请求保持）
 _provider: DegradedProvider | None = None
@@ -61,6 +61,7 @@ def create_job(db: Session, *, document_id: int, version_id: int, idempotency_ke
     profile = document_repo.get_profile(db, version_id)
     if not profile or profile.get("profile_status") != "confirmed":
         raise BadRequestError("画像未确认，禁止抽取")
+    doc_classification = int(profile.get("classification") or 0)
     ver = document_repo.get_version(db, version_id)
     if not ver or ver["document_id"] != document_id:
         raise BadRequestError("版本不属于该文档")
@@ -117,11 +118,18 @@ def create_job(db: Session, *, document_id: int, version_id: int, idempotency_ke
                     violations=[v.__dict__ for v in r.violations],
                 )
                 ev = item.get("evidence") or {}
-                if ev.get("quote"):
+                has_evidence = bool(ev.get("quote"))
+                if has_evidence:
                     extraction_repo.insert_evidence(
                         db, result_id=result_id, para_id=p["id"], quote=ev["quote"],
                         char_start=ev.get("char_start", 0), char_end=ev.get("char_end", 0),
                         page_no=ev.get("page_no", p["page_no"]), source_hash="",
+                    )
+                # 段6->段7 衔接：conforming 且有证据的候选自动入复核队列
+                if conforms and has_evidence:
+                    review_repo.upsert_queue(
+                        db, target_type="extraction_result", target_id=result_id,
+                        classification=doc_classification, priority=1,
                     )
                 conform_count += int(conforms)
             done += 1
