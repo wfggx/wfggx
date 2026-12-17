@@ -115,6 +115,25 @@ def parse_structure(
         if cached:
             return json.loads(cached["result_json"])
 
+    # 下游数据守卫：该版本已有证据/对齐候选时禁止重解析（重解析会删除段落导致证据悬空/外键失败）。
+    # 若以相同幂等键请求，上面已返回缓存；此处仅拦截"不同键的重复解析"。
+    downstream = db.execute(
+        text(
+            "SELECT (SELECT COUNT(*) FROM evidence e JOIN paragraph p ON p.id=e.paragraph_id "
+            "WHERE p.version_id=:v) + (SELECT COUNT(*) FROM term_alignment_candidate "
+            "WHERE version_id=:v) AS n"
+        ),
+        {"v": version_id},
+    ).scalar_one()
+    if downstream:
+        pc, _ = document_repo.count_paragraphs(db, version_id)
+        return {
+            "version_id": version_id, "paragraph_count": pc,
+            "structure_node_count": 0, "pages_covered": doc.get("page_count") or 0,
+            "warnings": ["该版本已有下游证据/对齐数据，跳过重解析以保护证据锚点（幂等返回）"],
+            "idempotent": True,
+        }
+
     src_path = Path(doc["source_path"])
     if not src_path.exists() or src_path.suffix.lower() != ".txt":
         raise BadRequestError("仅支持对已导入的 txt 原文解析分段")

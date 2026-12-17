@@ -2,7 +2,7 @@
 
 > 把条令文档经**可追溯的半自动流水线**转化为 DoDAF 结构化知识，供分析员在内网做本体浏览、要素抽取、四维归属、视图投影、影响分析与按需裁剪；每条结论都能回溯到原文页码与段落。
 
-**状态：M0 + M1 + M2 + M3 + M4 + M5 交付**（主链已完整打通「入库→抽取→闸门→复核→提升实例→生命周期→发布→视图投影」，可启动、可验证、可运维，非完整系统）。
+**状态：M0 ~ M8 全里程碑交付**（主链「入库→抽取→闸门→复核→发布→视图投影」已打通；补齐查询裁剪/影响分析、可运维、灌数与上线门禁。全新库上走完八段流水线验收为 **GO 7/7**）。
 
 ## 技术栈
 
@@ -132,7 +132,35 @@ python tests/smoke_m4m5.py          # M4/M5 主链 38 项断言（复核→提�
 - **AI 三级降级**：cloud(OpenAI兼容,仅配置完整) → ollama(回环) → rule(常驻离线兜底)；按级独立熔断（3 次/600s）、重试≤2、并发≤2；密钥仅环境变量注入，不入库/不进日志。
 - **复核发布闭环**：conforming 候选自动入复核队列；仅 approved 提升正式实例（本体/证据/视图/任务四维归属）；七态生命周期禁 retracted/deprecated 直跳 approved；发布前一致性五项（无证据/conflicted/跨密级/越界视图/缺失节点）门禁，失败返回 C10 违规阻止发布。
 
-## 后续里程碑
+## M6 查询裁剪与影响分析（已交付）
 
-M6 查询裁剪（检索+影响分析+裁剪包12项） → M7 可运维 → M8 灌数与验收。详见设计文档第 13 节实施路线。
-（已完成 M0 地基、M1 入库解析、M2 术语对齐、M3 要素抽取+闸门、M4 四维归属与视图投影、M5 复核队列+七态生命周期+版本发布。）
+- `POST /api/v1/subsets/preview` 裁剪预览（不落库）；`POST /api/v1/subsets` 生成裁剪包；`GET /api/v1/subsets` 列表；`GET /api/v1/subsets/{id}/export?maxClearance=N` 导出。
+- 六步算法：硬过滤→标签命中→视图投影→证据强度→闭包补全→一致性报告；manifest **12 项齐全才可 publish**，否则 422（S10）；scope 恒为 `local_view`；导出按接收方密级二次裁剪并写审计。
+- `POST /api/v1/impact/analyze`：沿本体闭包遍历祖先/后代到 depth(1~5) + 实例关联 + 视图投影，密级贯穿全程，越界 depth 返回 400。
+- 种子新增 17 条本体边 / 37 条传递闭包 / 52 条视图显示配置（由 implemented 契约与视图种子派生，幂等）。
+
+## M7 可运维（已交付）
+
+- `GET /api/v1/ops/audit`：审计查询（按 action/actor/资源/时间过滤，密级过滤，admin 全量）；`GET /api/v1/ops/metrics`：指标树（北极星=可追溯已发布知识条数）；`POST/GET /api/v1/ops/metrics/snapshot|snapshots` 快照；`POST /api/v1/ops/backup` 在线备份（admin）；`GET /api/v1/ops/backups` 备份清单。
+- `deploy/backup.py` SQLite 在线备份（WAL 一致性，保留 30 天）+ `deploy/条令平台.service` systemd 守护。
+
+## M8 灌数与验收（已交付）
+
+- `scripts/ingest_doctrine.py`：把一份条令文本走完八段主链路（含四维归属校正），幂等批次键；`scripts/verify_clean_db.py`：上线门禁 Go/No-Go 只读核验。
+- `GET /api/v1/acceptance/report`：7 项门禁判定（种子断言/八段真实数据/证据 100% 可定位/四维完整率≥95%/验证数据零残留/备份可恢复/密级与审计）+ `GET /api/v1/acceptance/stages` 八段进度。
+- 全新库端到端验收实测 **GO 7/7**（北极星=7）。**生产上线须用全新库**（§6.4 验证数据零残留），并执行 UAT 签字与越权矩阵/恢复演练。
+
+## 测试
+
+```bash
+cd backend
+python -m pytest -q          # 60 单测全绿
+python tests/smoke_test.py  # M0/M1（需先启动服务）
+python tests/smoke_m2m3.py  # M2/M3
+python tests/smoke_m4m5.py  # M4/M5
+python tests/smoke_m6.py    # M6
+python tests/smoke_m7.py    # M7
+python tests/smoke_m8.py    # M8
+```
+
+**说明**：M0 地基、M1 入库解析、M2 术语对齐、M3 要素抽取+闸门、M4 四维归属与视图投影、M5 复核队列+七态生命周期+版本发布、M6 查询裁剪、M7 可运维、M8 灌数与验收，均已交付。详见设计文档第 13 节。
