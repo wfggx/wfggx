@@ -164,3 +164,41 @@ python tests/smoke_m8.py    # M8
 ```
 
 **说明**：M0 地基、M1 入库解析、M2 术语对齐、M3 要素抽取+闸门、M4 四维归属与视图投影、M5 复核队列+七态生命周期+版本发布、M6 查询裁剪、M7 可运维、M8 灌数与验收，均已交付。详见设计文档第 13 节。
+
+## 前端管理台（已交付）
+
+`frontend/` — React 18 + TypeScript + Vite 6 + react-router + Lucide，严格对接后端实际 43 个端点（以 `/openapi.json` 为准）。深色战术数据台默认主题，复用 `design-tokens.css`（147 变量）。
+
+- 页面：登录、概览工作台、上线验收、文档管理、术语对齐、要素抽取、复核队列、知识实例、视图矩阵、影响分析、裁剪包、运维中心。
+- 认证：JWT 自动附加、401 自动刷新重试、5xx 有限重试、4xx 不重试；token 存 sessionStorage。
+- 运行：
+
+```bash
+# 后端（项目专属 venv）
+cd backend && ../.venv/Scripts/python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8765
+# 前端（Vite 代理 /api → 8765）
+cd frontend && npm install && npm run dev        # http://127.0.0.1:5173
+```
+
+## 真实条令灌数（已验证）
+
+以公开条令 **ADRP 1-03《The Army Universal Task List》**（美国陆军通用任务清单，首页标注 public release）为真实样本完成灌数：
+
+- `scripts/convert_to_doctrine_txt.py`：PDF/DOCX → 带 `===== PAGE n =====` 标记的 TXT（修复字体字母间距，证据锚点精确）。支持 `--pages 17-70` 按物理页截取章节。
+- 规则抽取器新增英文触发词与 `ART x.x.x` 任务实体识别（cloud/ollama 未配置时纯 rule 通道也能处理外军英文条令）。
+- Chapter 1（ART 1.0 机动与机动战，54 页 / 2351 段 / 85 个任务标题）灌入全新库，八段闭环实测 **GO 7/7**，产出 50 个真实任务实例（如 `ART 1.1.1 CONDUCT MOBILIZATION OF TACTICAL UNITS`），证据引文 100% 可回溯，四维归属 100%。
+
+复现（需先提供真实 PDF 并定密级；原文不入仓）：
+
+```bash
+# 1) 转换（按章节截取 / 全文均可）
+.venv/Scripts/python.exe scripts/convert_to_doctrine_txt.py \
+  --input <真实条令.pdf> --output backend/data/ch1.txt --pages 17-70
+# 2) 全新库（生产验收必须用全新库）
+cd backend && rm -f data/kg.db && DB_PATH="$(pwd)/data/kg.db" ../.venv/Scripts/python.exe init_db.py
+# 3) 启动服务并灌数
+cd .. && .venv/Scripts/python.exe scripts/ingest_doctrine.py \
+  --file backend/data/ch1.txt --title "<条令标题>" --classification 0 --key real-ch1
+```
+
+> 密级按原文公开级别设定（ADRP 1-03 为 0 公开）；真实条令原文与转换产物已在 `.gitignore` 排除，避免受版权/密级约束的内容进入公开仓库。

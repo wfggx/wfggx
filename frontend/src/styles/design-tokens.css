@@ -1,0 +1,223 @@
+/*
+ * 美军条令知识工程系统 · Design Tokens (CSS Variables)
+ * 由 docs/design-tokens.json 生成，二者必须保持一致
+ * 深色战术数据台为默认主题；浅色主题供长文阅读 / 打印 / 投影
+ * 组件内禁止裸 hex，一律引用本文件变量
+ */
+
+:root {
+  /* ---------- Color: A1 identity ---------- */
+  --color-bg: #070B12;
+  --color-surface: #0C1320;
+  --color-fg: #E8EFF7;
+  --color-muted: #8898AC;
+  --color-border: #1E2C42;
+  --color-accent: #38BDF8;
+  --color-signal: #F5B642;
+  --font-display: 'Barlow', 'Noto Sans SC', sans-serif;
+  --font-body: 'Inter', 'Noto Sans SC', sans-serif;
+
+  /* ---------- Color: A2 / B-slot ---------- */
+  --color-surface-muted: #0A101C;
+  --color-surface-raised: #131C2E;
+  --color-surface-overlay: #1A2438;
+  --color-fg-2: #B6C4D4;
+  --color-meta: #778AA3;
+  --color-border-strong: #2E4059;
+  --color-border-soft: #162134;
+  --color-accent-hover: #7DD3FC;
+  --color-accent-active: #0EA5E9;
+  --color-accent-on: #04121C;
+  --color-accent-soft: #0E2A3D;
+  --color-signal-soft: #33280F;
+  --color-success: #34D399;
+  --color-warn: #F5B642;
+  --color-danger: #F87171;
+  --color-info: #38BDF8;
+  --color-data-primary: #E8EFF7;
+  --color-data-secondary: #B6C4D4;
+
+  /* ---------- Font ---------- */
+  --font-mono: 'JetBrains Mono', 'Roboto Mono', monospace;
+  --text-xs: 0.75rem;       /* 12px */
+  --text-sm: 0.8125rem;     /* 13px */
+  --text-base: 0.875rem;    /* 14px 密集数据 UI */
+  --text-md: 1rem;          /* 16px 阅读正文 */
+  --text-lg: 1.125rem;      /* 18px */
+  --text-xl: 1.25rem;       /* 20px */
+  --text-2xl: 1.5rem;       /* 24px */
+  --text-3xl: 2rem;         /* 32px */
+  --text-4xl: 2.5rem;       /* 40px */
+  --weight-regular: 400;
+  --weight-medium: 510;
+  --weight-semibold: 590;
+  --leading-body: 1.6;
+  --leading-tight: 1.25;
+  --tracking-body: 0.01em;
+  --tracking-caps: 0.08em;
+  --tracking-display: -0.015em;
+
+  /* ---------- Space: 4px grid ---------- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* ---------- Radius ---------- */
+  --radius-none: 0;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 9999px;
+
+  /* ---------- Shadow / Elevation ---------- */
+  --shadow-flat: none;
+  --shadow-ring: 0 0 0 1px #1E2C42;
+  --shadow-raised: 0 8px 24px rgba(2, 6, 16, 0.55);
+  --shadow-focus: 0 0 0 2px #070B12, 0 0 0 4px rgba(56, 189, 248, 0.55);
+
+  /* ---------- Motion ---------- */
+  --motion-instant: 80ms;
+  --motion-fast: 150ms;
+  --motion-base: 220ms;
+  --motion-slow: 320ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* ---------- z-index ---------- */
+  --z-base: 0;
+  --z-sticky: 100;
+  --z-dropdown: 1000;
+  --z-modal: 1200;
+  --z-toast: 1300;
+
+  /* ---------- Graph: node semantics ---------- */
+  --graph-node-base-group: #38BDF8;
+  --graph-node-base-relation: #7DD3FC;
+  --graph-node-domain-template: #F5B642;
+  --graph-node-instance: #5EEAD4;
+  --graph-node-evidence: #A5B4C8;
+  --graph-node-generic: #6E8199;
+
+  /* ---------- Graph: edge semantics ---------- */
+  --graph-edge-inherit: #F5B642;
+  --graph-edge-extend: #FCD34D;
+  --graph-edge-membership: #4A6FA5;
+  --graph-edge-semantic: #4A6FA5;
+  --graph-edge-instance: #5478A3;
+  --graph-edge-trace: #778AA3;
+  --graph-edge-inferred: #6E8199;
+  --graph-edge-focus: #E8EFF7;
+
+  /* ---------- Graph: geometry & focus ---------- */
+  --graph-width-thin: 1px;
+  --graph-width-normal: 1.5px;
+  --graph-width-strong: 2.5px;
+  --graph-width-flow: 4px;
+  --graph-opacity-focused: 1;
+  --graph-opacity-related: 0.85;
+  --graph-opacity-dimmed: 0.14;
+  --graph-grid: #101A2B;
+  --graph-halo: rgba(56, 189, 248, 0.18);
+
+  /* ---------- Base element defaults ---------- */
+  color-scheme: dark;
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  line-height: var(--leading-body);
+  letter-spacing: var(--tracking-body);
+  background-color: var(--color-bg);
+  color: var(--color-fg);
+}
+
+/* ---------- 数字可读性：所有数字/代号/计数共用 ---------- */
+.numeric,
+[data-numeric] {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-data-primary);
+}
+
+/* ---------- 焦点环：禁止移除 ---------- */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+/* ---------- 浅色主题：独立语义映射，非反色 ---------- */
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --color-bg: #F7F9FC;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #F1F5F9;
+  --color-surface-raised: #FFFFFF;
+  --color-surface-overlay: #FFFFFF;
+  --color-fg: #16202E;
+  --color-fg-2: #3B4A5E;
+  --color-muted: #5C6B7F;
+  --color-meta: #718096;
+  --color-border: #DCE3EC;
+  --color-border-strong: #B9C5D3;
+  --color-border-soft: #EEF2F6;
+  --color-accent: #0369A1;
+  --color-accent-hover: #075985;
+  --color-accent-active: #0C4A6E;
+  --color-accent-on: #FFFFFF;
+  --color-accent-soft: #E0F2FE;
+  --color-signal: #92610B;
+  --color-signal-soft: #FEF3C7;
+  --color-success: #047857;
+  --color-warn: #B45309;
+  --color-danger: #B91C1C;
+  --color-info: #0369A1;
+  --color-data-primary: #111C2B;
+  --color-data-secondary: #334155;
+
+  --shadow-ring: 0 0 0 1px #DCE3EC;
+  --shadow-raised: 0 8px 24px rgba(15, 23, 42, 0.12);
+  --shadow-focus: 0 0 0 2px #F7F9FC, 0 0 0 4px rgba(3, 105, 161, 0.5);
+  --leading-body: 1.5;
+
+  --graph-node-base-group: #0369A1;
+  --graph-node-base-relation: #0E7490;
+  --graph-node-domain-template: #92610B;
+  --graph-node-instance: #0F766E;
+  --graph-node-evidence: #475569;
+  --graph-node-generic: #64748B;
+  --graph-edge-inherit: #92610B;
+  --graph-edge-extend: #A16207;
+  --graph-edge-membership: #64748B;
+  --graph-edge-semantic: #475569;
+  --graph-edge-instance: #0369A1;
+  --graph-edge-trace: #64748B;
+  --graph-edge-inferred: #94A3B8;
+  --graph-edge-focus: #0F172A;
+  --graph-grid: #E2E8F0;
+  --graph-halo: rgba(3, 105, 161, 0.14);
+}
+
+/* ---------- 减少动效：尊重系统设置 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-instant: 0.01ms;
+    --motion-fast: 0.01ms;
+    --motion-base: 0.01ms;
+    --motion-slow: 0.01ms;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

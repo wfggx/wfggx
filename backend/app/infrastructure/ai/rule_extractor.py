@@ -10,19 +10,29 @@ import json
 import re
 from typing import Any
 
-# 七要素触发词 → semantic_role
+# 七要素触发词 → semantic_role（中文 + 英文，英文用于真实外军条令如 ADRP 1-03）
 _TRIGGERS: list[tuple[str, str]] = [
-    (r"职责|负责|遂行|承担|任务", "SR-02"),
-    (r"应当|必须|禁止|不得|规则|原则", "SR-03"),
-    (r"条件|环境|态势|地域|空域", "SR-04"),
-    (r"目标|目的|旨在", "SR-05"),
-    (r"效果|效能|结果|达成", "SR-06"),
-    (r"协调|协同|配合|支援|隶属|指挥", "SR-07"),
+    (r"职责|负责|遂行|承担|任务|\b(?:tasks?|perform(?:s|ed|ance)?|execut(?:e|es|ed|ion)|conduct(?:s|ed)?|mission|responsib(?:le|ility)|dut(?:y|ies))\b", "SR-02"),
+    (r"应当|必须|禁止|不得|规则|原则|\b(?:shall|must|principles?|prohibit(?:ed|s|ion)?|will\s+not|rules?\s+of\s+engagement)\b", "SR-03"),
+    (r"条件|环境|态势|地域|空域|\b(?:conditions?|environment(?:al)?|terrain|weather|situations?|locations?)\b", "SR-04"),
+    (r"目标|目的|旨在|\b(?:objectives?|purposes?|aim|goals?|end\s+state)\b", "SR-05"),
+    (r"效果|效能|结果|达成|\b(?:effects?|effectiveness|results?|achiev(?:e|es|ed)|outcomes?)\b", "SR-06"),
+    (r"协调|协同|配合|支援|隶属|指挥|\b(?:coordinat(?:e|es|ed|ion)|synchroniz(?:e|es|ed|ation)|support(?:s|ed|ive)?|command(?:s|ed)?|control(?:s|ed)?|integrat(?:e|es|ed|ion)|collaborat(?:e|es|ed|ion))\b", "SR-07"),
 ]
 _REL_RE = re.compile(
     r"([\u4e00-\u9fffA-Za-z]{2,12})\s*(协调|协同|支援|配合|指挥|隶属|控制|保障)\s*([\u4e00-\u9fffA-Za-z]{2,12})"
 )
+# 英文关系：如 "commanders conduct necessary training" / "units move through a site"
+_REL_EN_RE = re.compile(
+    r"\b([A-Za-z][A-Za-z\-]{2,20}(?:\s+[A-Za-z][A-Za-z\-]{2,20}){0,2})\s+"
+    r"(coordinat(?:e|es|ed|ion)|synchroniz(?:e|es|ed|ation)|support(?:s|ed|ive)?|"
+    r"command(?:s|ed)?|control(?:s|ed)?|direct(?:s|ed)?|integrat(?:e|es|ed|ion)|"
+    r"collaborat(?:e|es|ed|ion))\s+"
+    r"([A-Za-z][A-Za-z\-]{2,20}(?:\s+[A-Za-z][A-Za-z\-]{2,20}){0,2})\b"
+)
 _ENT_RE = re.compile(r"[\u4e00-\u9fff]{2,10}(?:部队|机构|中心|指挥官|区域|系统|力量)")
+# 英文任务实体：ADRP 1-03 的 "ART 1.1.1.3 CONDUCT MOBILIZATION STATION ACTIVITIES"
+_ENT_ART_RE = re.compile(r"\bART\s+\d+(?:\.\d+){1,4}\s+[A-Z][A-Z0-9 ,\-']{2,90}")
 
 
 def _role_for(text: str) -> list[str]:
@@ -65,7 +75,7 @@ def extract(messages: list[dict], json_schema: dict) -> dict:
     node_codes = set(ctx.get("node_codes", []))
     items: list[dict[str, Any]] = []
 
-    # 关系候选（优先，语义更丰富）
+    # 关系候选（中文，优先，语义更丰富）
     for m in _REL_RE.finditer(text):
         quote = m.group(0)
         ev = _evidence(text, para_id, page_no, quote, m.start(), m.end())
@@ -73,6 +83,20 @@ def extract(messages: list[dict], json_schema: dict) -> dict:
             continue
         items.append({
             "layer": "relation", "label": f"{m.group(1)} {m.group(2)} {m.group(3)}",
+            "semantic_roles": ["SR-07"], "source_channel": "llm",
+            "confidence": 0.55, "needs_review": True,
+            "relation": {"type": m.group(2), "domain_node_id": None, "range_node_id": None},
+            "evidence": ev,
+        })
+
+    # 关系候选（英文外军条令）
+    for m in _REL_EN_RE.finditer(text):
+        quote = m.group(0)
+        ev = _evidence(text, para_id, page_no, quote, m.start(), m.end())
+        if not ev:
+            continue
+        items.append({
+            "layer": "relation", "label": quote,
             "semantic_roles": ["SR-07"], "source_channel": "llm",
             "confidence": 0.55, "needs_review": True,
             "relation": {"type": m.group(2), "domain_node_id": None, "range_node_id": None},
@@ -95,6 +119,24 @@ def extract(messages: list[dict], json_schema: dict) -> dict:
             "semantic_roles": _role_for(text), "source_channel": "llm",
             "ontology_node_id": matched,
             "confidence": 0.62 if matched else 0.5,
+            "needs_review": True, "evidence": ev,
+        })
+
+    # 英文任务实体（ART 任务标题）：绑定 Task/Activity 本体节点，提升归属完整率
+    seen_quotes = {it["evidence"]["quote"] for it in items}
+    for m in _ENT_ART_RE.finditer(text):
+        quote = m.group(0).strip()
+        ev = _evidence(text, para_id, page_no, quote, m.start(), m.end())
+        if not ev or quote in seen_quotes:
+            continue
+        seen_quotes.add(quote)
+        matched = next((c for c in node_codes if c.startswith("L0-000")), None) \
+            or next((c for c in node_codes if c.startswith("L0-001")), None)
+        items.append({
+            "layer": "entity", "label": quote,
+            "semantic_roles": ["SR-01", "SR-02"], "source_channel": "llm",
+            "ontology_node_id": matched,
+            "confidence": 0.68 if matched else 0.55,
             "needs_review": True, "evidence": ev,
         })
 

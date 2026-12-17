@@ -1,0 +1,179 @@
+/** 统一返回信封（后端所有端点一致） */
+export interface Envelope<T> {
+  code: number
+  data: T
+  message: string
+}
+
+/** 列表型响应 */
+export interface Paged<T> {
+  items: T[]
+  total?: number
+  page?: number
+  pageSize?: number
+}
+
+/** 登录 */
+export interface LoginData {
+  access_token: string
+  refresh_token: string
+  token_type: string
+  expires_in: number
+  user: User
+}
+
+export interface User {
+  id: number
+  username: string
+  role: string
+  maxClearance: number
+  clearanceLabel: string
+}
+
+/** 文档 */
+export interface DocumentItem {
+  id: number
+  title: string
+  docNo: string | null
+  classification: number
+  classificationLabel: string
+  fmt: string
+  pageCount: number
+  createdAt: string
+}
+
+export interface Paragraph {
+  id: number
+  doc_version_id?: number
+  page_no: number
+  seq: number
+  text: string
+  classification?: number
+}
+
+export interface DocProfile {
+  id?: number
+  document_id?: number
+  [key: string]: unknown
+}
+
+/** 术语对齐 */
+export interface AlignmentItem {
+  id: number
+  term_id?: number
+  term?: string
+  candidate?: string
+  decision?: string | null
+  confidence?: number
+  [key: string]: unknown
+}
+
+/** 抽取 */
+export interface ExtractionJob {
+  id: number
+  document_id: number
+  status: string
+  createdAt?: string
+  [key: string]: unknown
+}
+
+export interface ExtractionResult {
+  id: number
+  job_id?: number
+  label?: string
+  text?: string
+  conforms?: number
+  confidence?: number
+  sourceChannel?: string
+  [key: string]: unknown
+}
+
+/** 复核队列 */
+export interface ReviewItem {
+  id: number
+  targetType: string
+  targetId: number
+  priority: number
+  status: string
+  classification: number
+  createdAt: string
+  [key: string]: unknown
+}
+
+/** 实例 */
+export interface Instance {
+  id: number
+  label: string
+  ontologyNodeId: number | null
+  layer: string | null
+  sourceChannel: string
+  confidence: number
+  reviewStatus: string
+  classification: number
+  lifecycleState: string
+  [key: string]: unknown
+}
+
+/** 视图 */
+export interface Viewpoint {
+  id: number
+  code: string
+  nameZh: string
+  nameEn: string
+}
+
+export interface DoDAFView {
+  code: string
+  viewpointId: number
+  nameZh: string
+  definition: string
+  questionZh: string
+  coverage: string
+  coverageLabel: string
+  [key: string]: unknown
+}
+
+/** 运维 */
+export interface Metrics {
+  northStar: number
+  northStarLabel: string
+  scale: Record<string, number>
+  quality: Record<string, number>
+  [key: string]: unknown
+}
+
+export interface AuditItem {
+  id: number
+  actorName: string
+  action: string
+  resourceType: string
+  resourceId: string
+  clearance: number
+  ip: string
+  createdAt: string
+  [key: string]: unknown
+}
+
+export interface AcceptanceCheck {
+  name: string
+  passed: boolean
+  detail: string
+}
+
+export interface AcceptanceReport {
+  goNoGo: 'GO' | 'NO-GO'
+  passed: number
+  total: number
+  checks: AcceptanceCheck[]
+}
+
+/** 裁剪包 */
+export interface Subset {
+  id: number
+  name?: string
+  scope?: string
+  classification: number
+  published?: number
+  createdAt?: string
+  [key: string]: unknown
+}
