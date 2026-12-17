@@ -1,0 +1,18 @@
+[Unit]
+Description=条令知识工程平台 (FastAPI)
+After=network.target
+
+[Service]
+Type=simple
+User=kgapp
+Group=kgapp
+WorkingDirectory=/opt/doctrine-kg/backend
+EnvironmentFile=/opt/doctrine-kg/.env
+ExecStart=/opt/doctrine-kg/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8765
+Restart=on-failure
+RestartSec=5
+StandardOutput=append:/var/log/kg/app.log
+StandardError=append:/var/log/kg/app.err.log
+
+[Install]
+WantedBy=multi-user.target

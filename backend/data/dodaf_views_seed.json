@@ -1,0 +1,1036 @@
+{
+  "source": "kg_system/viewpoints.py — 全字段真实导出（零臆造）",
+  "note": "唯一数据源。字段经 FM 映射对齐 DDL；缺失字段表示该视图在旧系统中本就无此属性，非数据丢失。",
+  "coverage_labels": {
+    "data": "严格对应",
+    "derived": "换角推导",
+    "approx": "近似映射",
+    "gap": "数据缺口"
+  },
+  "viewpoints": [
+    {
+      "id": "AV",
+      "name_zh": "全景视角",
+      "name_en": "All Viewpoint",
+      "views": [
+        {
+          "sort_order": 1,
+          "code": "AV-1",
+          "name_zh": "概述与摘要信息",
+          "name_en": "Overview and Summary Information",
+          "definition": "描述项目的愿景、目标、活动、事件、条件、效果及产出物，是体系架构的高层摘要。",
+          "desc_zh": "实体类型分布、关系类型频次、七要素覆盖度一览。",
+          "question_zh": "条令抽取了多少实体、关系？七要素覆盖如何？",
+          "coverage": "data",
+          "coverage_label": "严格对应",
+          "kind": "stats",
+          "mode": "stats"
+        },
+        {
+          "sort_order": 2,
+          "code": "AV-2",
+          "name_zh": "集成字典",
+          "name_en": "Integrated Dictionary",
+          "definition": "架构数据仓库，收录架构描述中出现的所有术语定义，用于统一词汇与治理。",
+          "desc_zh": "已确认与待确认的中英对照术语，原文证据保持英文以可溯源。",
+          "question_zh": "条令里的英文缩写/术语规范中文是什么？",
+          "coverage": "data",
+          "coverage_label": "严格对应",
+          "kind": "table",
+          "mode": "table"
+        }
+      ]
+    },
+    {
+      "id": "CV",
+      "name_zh": "能力视角",
+      "name_en": "Capability Viewpoint",
+      "views": [
+        {
+          "sort_order": 3,
+          "code": "CV-1",
+          "name_zh": "愿景",
+          "name_en": "Vision",
+          "definition": "转型工作的整体愿景，为所述能力提供战略背景与高层范围。",
+          "desc_zh": "条令无独立'转型愿景'章节，此处以效果/目标类要素作近似呈现。",
+          "question_zh": "条令要达成的作战目标与效果是什么？",
+          "coverage": "approx",
+          "coverage_label": "近似映射",
+          "kind": "graph",
+          "mode": "radial",
+          "approx_note": "条令是作战条令而非转型规划，'愿景'以效果/目标要素近似，非 DoDAF 严格愿景。",
+          "entity_types": [
+            "E-07",
+            "E-05"
+          ],
+          "cap": 40
+        },
+        {
+          "sort_order": 4,
+          "code": "CV-2",
+          "name_zh": "能力分类",
+          "name_en": "Capability Taxonomy",
+          "definition": "能力的层次化分类，列明架构描述中引用的全部能力。",
+          "desc_zh": "保障能力/系统要素及其直接关联，按放射布局看核心能力。",
+          "question_zh": "条令涉及哪些保障能力与系统？",
+          "coverage": "data",
+          "coverage_label": "严格对应",
+          "kind": "graph",
+          "mode": "radial",
+          "entity_types": [
+            "E-07"
+          ],
+          "rel_codes": [
+            "R-06",
+            "R-07"
+          ],
+          "cap": 40
+        },
+        {
+          "sort_order": 5,
+          "code": "CV-3",
+          "name_zh": "能力分段",
+          "name_en": "Capability Phasing",
+          "definition": "按时间点或时段规划能力的分阶段达成，展示活动、条件、效果与规则。",
+          "desc_zh": "由时序/阶段关系推导能力分段，看六阶段转换与生效周期。",
+          "question_zh": "条令规定的阶段如何演进、何时生效？",
+          "coverage": "derived",
+          "coverage_label": "换角推导",
+          "kind": "graph",
+          "mode": "chain",
+          "rel_codes": [
+            "R-09"
+          ],
+          "cap": 40
+        },
+        {
+          "sort_order": 6,
+          "code": "CV-4",
+          "name_zh": "能力依赖",
+          "name_en": "Capability Dependencies",
+          "definition": "规划能力之间的依赖关系及能力的逻辑分组。",
+          "desc_zh": "保障/支撑关系网络，看通信、PNT、频谱、情报的依赖链。",
+          "question_zh": "哪些能力支撑哪些对象、彼此如何依赖？",
+          "coverage": "data",
+          "coverage_label": "严格对应",
+          "kind": "graph",
+          "mode": "network",
+          "rel_codes": [
+            "R-06"
+          ],
+          "cap": 60
+        },
+        {
+          "sort_order": 7,
+          "code": "CV-5",
+          "name_zh": "能力-组织发展映射",
+          "name_en": "Capability to Organizational Development Mapping",
+          "definition": "特定能力阶段的能力部署与互联，以执行者和位置表示规划方案。",
+          "desc_zh": "能力要素与指挥机构/组织要素的关联，近似组织发展映射。",
+          "question_zh": "哪些组织被赋予能力、如何部署？",
+          "coverage": "approx",
+          "coverage_label": "近似映射",
+          "kind": "graph",
+          "mode": "network",
+          "approx_note": "条令不含'组织发展计划'，此处以能力-组织关联近似，非按能力阶段的部署方案。",
+          "entity_types": [
+            "E-07",
+            "E-01",
+            "E-02"
+          ],
+          "rel_codes": [
+            "R-06",
+            "R-08"
+          ],
+          "cap": 50
+        },
+        {
+          "sort_order": 8,
+          "code": "CV-6",
+          "name_zh": "能力-作战活动映射",
+          "name_en": "Capability to Operational Activities Mapping",
+          "definition": "所需能力与这些能力支撑的作战活动之间的映射。",
+          "desc_zh": "由支撑关系与行动要素推导能力-活动映射。",
+          "question_zh": "哪些能力支撑哪些作战行动？",
+          "coverage": "derived",
+          "coverage_label": "换角推导",
+          "kind": "graph",
+          "mode": "network",
+          "rel_codes": [
+            "R-06",
+            "R-04"
+          ],
+          "cap": 60
+        },
+        {
+          "sort_order": 9,
+          "code": "CV-7",
+          "name_zh": "能力-服务映射",
+          "name_en": "Capability to Services Mapping",
+          "definition": "能力与该能力所使能的服务之间的映射。",
+          "desc_zh": "条令不含服务架构，无法建立能力-服务映射。",
+          "question_zh": "能力对应哪些服务？",
+          "coverage": "gap",
+          "coverage_label": "数据缺口",
+          "kind": "gap",
+          "why_gap": "DoDAF 能力-服务映射要求架构中存在明确的'服务'资产。条令是作战规则文档，不描述 IT/业务服务架构。",
+          "need_source": "需补充：服务目录、能力-服务对应表、SOA 架构描述。",
+          "related": [
+            "CV-2",
+            "CV-4"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "DIV",
+      "name_zh": "数据与信息视角",
+      "name_en": "Data & Information Viewpoint",
+      "views": [
+        {
+          "sort_order": 10,
+          "code": "DIV-1",
+          "name_zh": "概念数据模型",
+          "name_en": "Conceptual Data Model",
+          "definition": "所需的高层数据概念及其关系，面向非技术干系人。",
+          "desc_zh": "由实体类型与七要素语义角色推导概念数据模型。",
+          "question_zh": "条令抽取涉及哪些高层数据概念？",
+          "coverage": "derived",
+          "coverage_label": "换角推导",
+          "kind": "graph",
+          "mode": "semantic",
+          "cap": 40
+        },
+        {
+          "sort_order": 11,
+          "code": "DIV-2",
+          "name_zh": "逻辑数据模型",
+          "name_en": "Logical Data Model",
+          "definition": "数据需求与结构化的业务过程规则，桥接概念层与物理层。",
+          "desc_zh": "以 DM2 基础关系→领域模板→实例的继承链近似逻辑数据模型。",
+          "question_zh": "知识的逻辑结构与继承关系如何组织？",
+          "coverage": "approx",
+          "coverage_label": "近似映射",
+          "kind": "graph",
+          "mode": "lineage",
+          "approx_note": "条令无正式逻辑数据模型，此处以本体继承链近似，非数据建模产物。"
+        },
+        {
+          "sort_order": 12,
+          "code": "DIV-3",
+          "name_zh": "物理数据模型",
+          "name_en": "Physical Data Model",
+          "definition": "逻辑数据模型的物理实现格式，如消息格式、文件结构、物理模式。",
+          "desc_zh": "条令不规定数据物理实现，无法建立物理数据模型。",
+          "question_zh": "信息的物理存储与消息格式是什么？",
+          "coverage": "gap",
+          "coverage_label": "数据缺口",
+          "kind": "gap",
+          "why_gap": "物理数据模型描述数据库表、消息格式、文件结构等实现细节，条令不含此类技术实现信息。",
+          "need_source": "需补充：数据字典、接口控制文档（ICD）、消息/报文格式规范、数据库模式。",
+          "related": [
+            "DIV-1",
+            "DIV-2"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "OV",
+      "name_zh": "作战视角",
+      "name_en": "Operational Viewpoint",
+      "views": [
+        {
+          "sort_order": 13,
+          "code": "OV-1",
+          "name_zh": "高级作战概念图",
+          "name_en": "High-Level Operational Concept Graphic",
+          "definition": "作战概念的高层图形/文字描述，含作战节点、执行者与位置。",
+          "desc_zh": "空域用户/平台/行动及其执行、协同链路。",
+          "question_zh": "哪些平台/行动在执行空域作战任务？",
+          "coverage": "data",
+          "coverage_label": "严格对应",
+          "kind": "graph",
+          "mode": "chain",
+          "entity_types": [
+            "E-05",
+            "E-01",
+            "E-02"
+          ],
+          "rel_codes": [
+            "R-04",
+            "R-02"
+          ],
+          "cap": 40
+        },
+        {
+          "sort_order": 14,
+          "code": "OV-2",
+          "name_zh": "作战资源流描述",
+          "name_en": "Operational Resource Flow Description",
+          "definition": "作战活动之间交换的资源流描述。",
+          "desc_zh": "指挥/授权关系，看 JFC→ACA→下级机构的委托与作战控制。",
+          "question_zh": "指挥权如何委托、授权与指派？",
+          "coverage": "data",
+          "coverage_label": "严格对应",
+          "kind": "graph",
+          "mode": "layer",
+          "rel_codes": [
+            "R-01"
+          ],
+          "cap": 60
+        },
+        {
+          "sort_order": 15,
+          "code": "OV-3",
+          "name_zh": "作战资源流矩阵",
+          "name_en": "Operational Resource Flow Matrix",
+          "definition": "作战节点间交换的资源及相关属性的矩阵描述。",
+          "desc_zh": "由指挥授权与保障支撑关系推导资源流矩阵。",
+          "question_zh": "资源在节点间如何流转、有哪些属性？",
+          "coverage": "derived",
+          "coverage_label": "换角推导",
+          "kind": "graph",
+          "mode": "network",
+          "rel_codes": [
+            "R-01",
+            "R-06"
+          ],
+          "cap": 50
+        },
+        {
+          "sort_order": 16,
+          "code": "OV-4",
+          "name_zh": "组织关系图",
+          "name_en": "Organizational Relationships Chart",
+          "definition": "组织之间的上下文、角色及其他关系。",
+          "desc_zh": "组成/隶属关系展开的组织树。",
+          "question_zh": "ACS/TACS/TAGS 由哪些单位组成、如何隶属？",
+          "coverage": "data",
+          "coverage_label": "严格对应",
+          "kind": "graph",
+          "mode": "org",
+          "rel_codes": [
+            "R-08"
+          ],
+          "cap": 60
+        },
+        {
+          "sort_order": 17,
+          "code": "OV-5a",
+          "name_zh": "作战活动分解树",
+          "name_en": "Operational Activity Decomposition Tree",
+          "definition": "能力与作战活动按层次结构组织的分解树。",
+          "desc_zh": "由任务要素与执行关系推导活动分解层次。",
+          "question_zh": "作战活动如何分层分解？",
+          "coverage": "derived",
+          "coverage_label": "换角推导",
+          "kind": "graph",
+          "mode": "layer",
+          "entity_types": [
+            "E-05"
+          ],
+          "rel_codes": [
+            "R-04"
+          ],
+          "cap": 40
+        },
+        {
+          "sort_order": 18,
+          "code": "OV-5b",
+          "name_zh": "作战活动模型",
+          "name_en": "Operational Activity Model",
+          "definition": "作战活动的上下文及活动与输入、输出、能力之间的关系。",
+          "desc_zh": "执行关系与任务要素构成的活动模型。",
+          "question_zh": "作战活动如何执行、输入输出是什么？",
+          "coverage": "data",
+          "coverage_label": "严格对应",
+          "kind": "graph",
+          "mode": "chain",
+          "rel_codes": [
+            "R-04"
+          ],
+          "cap": 50
+        },
+        {
+          "sort_order": 19,
+          "code": "OV-6a",
+          "name_zh": "作战规则模型",
+          "name_en": "Operational Rules Model",
+          "definition": "识别约束作战活动的业务规则，是活动描述的三种模型之一。",
+          "desc_zh": "规则与控制措施要素及其组成/时序/规控关系。",
+          "question_zh": "条令、规则、控制措施有哪些、彼此如何关联？",
+          "coverage": "data",
+          "coverage_label": "严格对应",
+          "kind": "graph",
+          "mode": "layer",
+          "entity_types": [
+            "E-03",
+            "E-04"
+          ],
+          "rel_codes": [
+            "R-08",
+            "R-09",
+            "R-05"
+          ],
+          "cap": 40
+        },
+        {
+          "sort_order": 20,
+          "code": "OV-6b",
+          "name_zh": "状态转换描述",
+          "name_en": "State Transition Description",
+          "definition": "识别活动对事件的响应（通常为短活动），描述状态如何转换。",
+          "desc_zh": "时序/阶段关系，看六阶段转换与生效周期。",
+          "question_zh": "条令规定的阶段如何转换、何时生效？",
+          "coverage": "data",
+          "coverage_label": "严格对应",
+          "kind": "graph",
+          "mode": "chain",
+          "rel_codes": [
+            "R-09"
+          ],
+          "cap": 40
+        },
+        {
+          "sort_order": 21,
+          "code": "OV-6c",
+          "name_zh": "事件追踪描述",
+          "name_en": "Event-Trace Description",
+          "definition": "追踪某场景或事件序列中的动作，描述事件时序。",
+          "desc_zh": "由时序与去冲突关系推导事件追踪链。",
+          "question_zh": "关键事件按什么时序展开？",
+          "coverage": "derived",
+          "coverage_label": "换角推导",
+          "kind": "graph",
+          "mode": "step",
+          "rel_codes": [
+            "R-09",
+            "R-10"
+          ],
+          "cap": 50
+        }
+      ]
+    },
+    {
+      "id": "PV",
+      "name_zh": "项目视角",
+      "name_en": "Project Viewpoint",
+      "views": [
+        {
+          "sort_order": 22,
+          "code": "PV-1",
+          "name_zh": "项目组合关系",
+          "name_en": "Project Portfolio Relationships",
+          "definition": "组织与项目间的依赖关系及管理项目组合所需的组织结构。",
+          "desc_zh": "条令不含采办项目与项目组合数据。",
+          "question_zh": "哪些项目构成组合、如何管理？",
+          "coverage": "gap",
+          "coverage_label": "数据缺口",
+          "kind": "gap",
+          "why_gap": "项目组合是采办管理范畴（PPBE），条令作为作战规则文档不含项目、预算与采办组织数据。",
+          "need_source": "需补充：采办项目清单、项目组合管理计划、PPBE 预算文件。",
+          "related": [
+            "CV-4",
+            "OV-4"
+          ]
+        },
+        {
+          "sort_order": 23,
+          "code": "PV-2",
+          "name_zh": "项目时间进度",
+          "name_en": "Project Timelines",
+          "definition": "项目/计划的时间线视角，含关键里程碑与相互依赖。",
+          "desc_zh": "以六阶段时序关系近似时间线，非项目里程碑进度。",
+          "question_zh": "条令中的阶段/里程碑时间线如何安排？",
+          "coverage": "approx",
+          "coverage_label": "近似映射",
+          "kind": "graph",
+          "mode": "chain",
+          "approx_note": "条令阶段是作战时序而非项目里程碑，此处仅作时间维度参考。",
+          "rel_codes": [
+            "R-09"
+          ],
+          "cap": 40
+        },
+        {
+          "sort_order": 24,
+          "code": "PV-3",
+          "name_zh": "项目-能力映射",
+          "name_en": "Project to Capability Mapping",
+          "definition": "项目与能力的映射，展示项目如何帮助达成能力。",
+          "desc_zh": "条令无项目数据，无法建立项目-能力映射。",
+          "question_zh": "哪些项目支撑哪些能力？",
+          "coverage": "gap",
+          "coverage_label": "数据缺口",
+          "kind": "gap",
+          "why_gap": "建立项目-能力映射需采办项目与能力需求的对应数据，条令不含项目标识。",
+          "need_source": "需补充：项目-能力对应矩阵、JCIDS 能力需求文档、采办计划。",
+          "related": [
+            "CV-2",
+            "CV-6"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "SvcV",
+      "name_zh": "服务视角",
+      "name_en": "Services Viewpoint",
+      "views": [
+        {
+          "sort_order": 25,
+          "code": "SvcV-1",
+          "name_zh": "服务上下文描述",
+          "name_en": "Services Context Description",
+          "definition": "识别服务、服务项及其互连关系。",
+          "desc_zh": "条令不含服务架构。",
+          "question_zh": "有哪些服务、如何互连？",
+          "coverage": "gap",
+          "coverage_label": "数据缺口",
+          "kind": "gap",
+          "why_gap": "条令描述作战规则而非面向服务架构，无服务、服务项及其互连的建模数据。",
+          "need_source": "需补充：服务目录、服务架构图、服务注册信息。",
+          "related": [
+            "CV-2",
+            "SV-4"
+          ]
+        },
+        {
+          "sort_order": 26,
+          "code": "SvcV-2",
+          "name_zh": "服务资源流描述",
+          "name_en": "Services Resource Flow Description",
+          "definition": "服务之间交换的资源流描述。",
+          "desc_zh": "条令不含服务资源流。",
+          "question_zh": "服务之间交换哪些资源？",
+          "coverage": "gap",
+          "coverage_label": "数据缺口",
+          "kind": "gap",
+          "why_gap": "服务资源流是 SOA 内部的数据交换，条令不含服务粒度的信息流。",
+          "need_source": "需补充：服务接口定义、服务消息流图、服务数据字典。",
+          "related": [
+            "OV-2",
+            "CV-4"
+          ]
+        },
+        {
+          "sort_order": 27,
+          "code": "SvcV-3a",
+          "name_zh": "系统-服务矩阵",
+          "name_en": "Systems-Services Matrix",
+          "definition": "架构描述中系统与服务之间的关系。",
+          "desc_zh": "条令无系统-服务对应数据。",
+          "question_zh": "哪些系统承载哪些服务？",
+          "coverage": "gap",
+          "coverage_label": "数据缺口",
+          "kind": "gap",
+          "why_gap": "需明确的系统资产与服务资产清单，条令不含服务资产。",
+          "need_source": "需补充：系统-服务映射表、系统清单、服务部署文档。",
+          "related": [
+            "SV-1",
+            "SV-4"
+          ]
+        },
+        {
+          "sort_order": 28,
+          "code": "SvcV-3b",
+          "name_zh": "服务-服务矩阵",
+          "name_en": "Services-Services Matrix",
+          "definition": "架构描述中服务与服务之间的关系（如接口类型、计划/现有接口）。",
+          "desc_zh": "条令不含服务接口数据。",
+          "question_zh": "服务之间有哪些接口与关系？",
+          "coverage": "gap",
+          "coverage_label": "数据缺口",
+          "kind": "gap",
+          "why_gap": "服务间接口属技术实现，条令不含服务粒度接口信息。",
+          "need_source": "需补充：服务接口控制文档、服务依赖矩阵。",
+          "related": [
+            "SV-3",
+            "OV-2"
+          ]
+        },
+        {
+          "sort_order": 29,
+          "code": "SvcV-4",
+          "name_zh": "服务功能描述",
+          "name_en": "Services Functionality Description",
+          "definition": "服务执行的功能及服务功能之间的数据流。",
+          "desc_zh": "条令不含服务功能分解。",
+          "question_zh": "服务执行哪些功能？",
+          "coverage": "gap",
+          "coverage_label": "数据缺口",
+          "kind": "gap",
+          "why_gap": "服务功能是 SOA 建模内容，条令只描述作战能力而非服务实现。",
+          "need_source": "需补充：服务功能分解、服务处理流程、服务规格说明。",
+          "related": [
+            "CV-2",
+            "SV-4"
+          ]
+        },
+        {
+          "sort_order": 30,
+          "code": "SvcV-5",
+          "name_zh": "作战活动到服务可追溯矩阵",
+          "name_en": "Operational Activity to Services Traceability Matrix",
+          "definition": "作战活动与支撑它们的服务之间的追溯关系。",
+          "desc_zh": "条令不含服务，无法追溯。",
+          "question_zh": "哪些服务支撑哪些作战活动？",
+          "coverage": "gap",
+          "coverage_label": "数据缺口",
+          "kind": "gap",
+          "why_gap": "需服务资产与作战活动的对应，条令不含服务侧数据。",
+          "need_source": "需补充：活动-服务追溯矩阵、服务支撑关系表。",
+          "related": [
+            "OV-5b",
+            "CV-6"
+          ]
+        },
+        {
+          "sort_order": 31,
+          "code": "SvcV-6",
+          "name_zh": "服务资源流矩阵",
+          "name_en": "Services Resource Flow Matrix",
+          "definition": "服务之间交换资源的矩阵描述及属性。",
+          "desc_zh": "条令不含服务资源流。",
+          "question_zh": "服务资源流矩阵如何构成？",
+          "coverage": "gap",
+          "coverage_label": "数据缺口",
+          "kind": "gap",
+          "why_gap": "服务资源流矩阵需服务间交换数据，条令无服务粒度信息。",
+          "need_source": "需补充：服务数据流矩阵、服务消息规范。",
+          "related": [
+            "OV-3",
+            "SV-6"
+          ]
+        },
+        {
+          "sort_order": 32,
+          "code": "SvcV-7",
+          "name_zh": "服务度量矩阵",
+          "name_en": "Services Measures Matrix",
+          "definition": "服务的性能参数与度量指标。",
+          "desc_zh": "条令不含服务性能度量。",
+          "question_zh": "服务质量与性能指标是什么？",
+          "coverage": "gap",
+          "coverage_label": "数据缺口",
+          "kind": "gap",
+          "why_gap": "服务性能指标（SLA/QoS）属服务运维数据，条令不含。",
+          "need_source": "需补充：服务级别协议、服务性能基线、QoS 指标。",
+          "related": [
+            "CV-4"
+          ]
+        },
+        {
+          "sort_order": 33,
+          "code": "SvcV-8",
+          "name_zh": "服务演进描述",
+          "name_en": "Services Evolution Description",
+          "definition": "服务随时间的演进与版本规划。",
+          "desc_zh": "条令不含服务演进规划。",
+          "question_zh": "服务如何演进？",
+          "coverage": "gap",
+          "coverage_label": "数据缺口",
+          "kind": "gap",
+          "why_gap": "服务演进属架构路线图内容，条令不含服务版本与演进节点。",
+          "need_source": "需补充：服务路线图、版本演进计划。",
+          "related": [
+            "CV-3"
+          ]
+        },
+        {
+          "sort_order": 34,
+          "code": "SvcV-9",
+          "name_zh": "服务技术与技能预测",
+          "name_en": "Services Technology and Skills Forecast",
+          "definition": "服务所需技术与技能的未来预测。",
+          "desc_zh": "条令不含技术预测。",
+          "question_zh": "服务技术与技能如何发展？",
+          "coverage": "gap",
+          "coverage_label": "数据缺口",
+          "kind": "gap",
+          "why_gap": "技术与技能预测属前瞻性规划，条令不含预测性数据。",
+          "need_source": "需补充：技术路线图、技能矩阵、趋势预测报告。",
+          "related": [
+            "CV-1"
+          ]
+        },
+        {
+          "sort_order": 35,
+          "code": "SvcV-10a",
+          "name_zh": "服务规则模型",
+          "name_en": "Services Rules Model",
+          "definition": "约束服务运行的规则模型。",
+          "desc_zh": "条令规则面向作战而非服务运行。",
+          "question_zh": "服务受哪些规则约束？",
+          "coverage": "gap",
+          "coverage_label": "数据缺口",
+          "kind": "gap",
+          "why_gap": "服务规则约束服务调用与治理，条令规则面向作战行动，语义不同。",
+          "need_source": "需补充：服务治理规则、服务策略文档。",
+          "related": [
+            "OV-6a",
+            "StdV-1"
+          ]
+        },
+        {
+          "sort_order": 36,
+          "code": "SvcV-10b",
+          "name_zh": "服务状态转换描述",
+          "name_en": "Services State Transition Description",
+          "definition": "服务状态的转换描述。",
+          "desc_zh": "条令不含服务状态机。",
+          "question_zh": "服务有哪些状态、如何转换？",
+          "coverage": "gap",
+          "coverage_label": "数据缺口",
+          "kind": "gap",
+          "why_gap": "服务状态（如注册/可用/降级）属服务实现，条令不含。",
+          "need_source": "需补充：服务生命周期状态图、状态机定义。",
+          "related": [
+            "OV-6b"
+          ]
+        },
+        {
+          "sort_order": 37,
+          "code": "SvcV-10c",
+          "name_zh": "服务事件追踪描述",
+          "name_en": "Services Event-Trace Description",
+          "definition": "服务场景中的事件追踪。",
+          "desc_zh": "条令不含服务事件。",
+          "question_zh": "服务事件如何追踪？",
+          "coverage": "gap",
+          "coverage_label": "数据缺口",
+          "kind": "gap",
+          "why_gap": "服务事件追踪需服务运行日志与场景，条令不含。",
+          "need_source": "需补充：服务事件场景、调用链追踪记录。",
+          "related": [
+            "OV-6c"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "StdV",
+      "name_zh": "标准视角",
+      "name_en": "Standards Viewpoint",
+      "views": [
+        {
+          "sort_order": 38,
+          "code": "StdV-1",
+          "name_zh": "标准配置文件",
+          "name_en": "Standards Profile",
+          "definition": "适用于架构的现行标准、规范与约束清单。",
+          "desc_zh": "以规则/控制措施要素网络近似标准配置文件。",
+          "question_zh": "条令规定了哪些规则、协议与控制措施？",
+          "coverage": "approx",
+          "coverage_label": "近似映射",
+          "kind": "graph",
+          "mode": "network",
+          "approx_note": "条令规则是作战规则，非技术标准，此处作近似映射。",
+          "entity_types": [
+            "E-03",
+            "E-04"
+          ],
+          "rel_codes": [
+            "R-05",
+            "R-07"
+          ],
+          "cap": 50
+        },
+        {
+          "sort_order": 39,
+          "code": "StdV-2",
+          "name_zh": "标准预测",
+          "name_en": "Standards Forecast",
+          "definition": "未来标准演进的预测。",
+          "desc_zh": "条令不含标准演进预测。",
+          "question_zh": "标准将如何演进？",
+          "coverage": "gap",
+          "coverage_label": "数据缺口",
+          "kind": "gap",
+          "why_gap": "标准预测是前瞻性技术/标准趋势数据，条令作为现行规则文档不含预测内容。",
+          "need_source": "需补充：标准演进路线图、技术预测报告、标准化计划。",
+          "related": [
+            "StdV-1"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "SV",
+      "name_zh": "系统视角",
+      "name_en": "Systems Viewpoint",
+      "views": [
+        {
+          "sort_order": 40,
+          "code": "SV-1",
+          "name_zh": "系统接口描述",
+          "name_en": "Systems Interface Description",
+          "definition": "系统与系统、系统与外部的接口描述。",
+          "desc_zh": "以协同/联络关系近似系统接口，非技术实现接口。",
+          "question_zh": "系统/机构之间如何交互与协调？",
+          "coverage": "approx",
+          "coverage_label": "近似映射",
+          "kind": "graph",
+          "mode": "network",
+          "approx_note": "条令协同关系是作战协同，非系统技术接口，此处作近似映射。",
+          "rel_codes": [
+            "R-02"
+          ],
+          "cap": 50
+        },
+        {
+          "sort_order": 41,
+          "code": "SV-2",
+          "name_zh": "系统资源流描述",
+          "name_en": "Systems Resource Flow Description",
+          "definition": "系统之间交换的资源流描述。",
+          "desc_zh": "以保障/支撑关系近似系统资源流。",
+          "question_zh": "保障资源如何在系统间流转？",
+          "coverage": "approx",
+          "coverage_label": "近似映射",
+          "kind": "graph",
+          "mode": "network",
+          "approx_note": "以条令保障关系近似系统资源流，非系统级数据交换。",
+          "rel_codes": [
+            "R-06"
+          ],
+          "cap": 50
+        },
+        {
+          "sort_order": 42,
+          "code": "SV-3",
+          "name_zh": "系统-系统矩阵",
+          "name_en": "Systems-Systems Matrix",
+          "definition": "系统中各系统之间的关系矩阵。",
+          "desc_zh": "由协同关系推导系统-系统关联。",
+          "question_zh": "系统/机构之间的关联矩阵如何？",
+          "coverage": "approx",
+          "coverage_label": "近似映射",
+          "kind": "graph",
+          "mode": "network",
+          "approx_note": "以组织协同关系近似系统间关系，非系统接口矩阵。",
+          "rel_codes": [
+            "R-02",
+            "R-08"
+          ],
+          "cap": 50
+        },
+        {
+          "sort_order": 43,
+          "code": "SV-4",
+          "name_zh": "系统功能描述",
+          "name_en": "Systems Functionality Description",
+          "definition": "系统执行的功能及系统功能间的数据流。",
+          "desc_zh": "保障能力/系统要素及其关联，近似系统功能。",
+          "question_zh": "条令涉及哪些保障系统及其功能？",
+          "coverage": "approx",
+          "coverage_label": "近似映射",
+          "kind": "graph",
+          "mode": "radial",
+          "approx_note": "条令保障能力非严格系统功能分解，此处作近似映射。",
+          "entity_types": [
+            "E-07"
+          ],
+          "rel_codes": [
+            "R-06"
+          ],
+          "cap": 40
+        },
+        {
+          "sort_order": 44,
+          "code": "SV-5a",
+          "name_zh": "作战活动到系统功能可追溯矩阵",
+          "name_en": "Operational Activity to Systems Functionality Traceability Matrix",
+          "definition": "作战活动与系统功能之间的可追溯关系。",
+          "desc_zh": "由支撑关系推导活动-系统功能可追溯。",
+          "question_zh": "哪些保障能力支撑作战活动？",
+          "coverage": "approx",
+          "coverage_label": "近似映射",
+          "kind": "graph",
+          "mode": "network",
+          "approx_note": "以支撑关系近似可追溯矩阵，非系统功能追溯数据。",
+          "rel_codes": [
+            "R-06",
+            "R-04"
+          ],
+          "cap": 50
+        },
+        {
+          "sort_order": 45,
+          "code": "SV-5b",
+          "name_zh": "活动到系统可追溯矩阵",
+          "name_en": "Operational Activity to Systems Traceability Matrix",
+          "definition": "作战活动与系统之间的可追溯关系。",
+          "desc_zh": "由执行与支撑关系推导活动-系统追溯。",
+          "question_zh": "作战活动依赖哪些系统/能力？",
+          "coverage": "approx",
+          "coverage_label": "近似映射",
+          "kind": "graph",
+          "mode": "network",
+          "approx_note": "以作战关系近似活动-系统追溯，非系统追溯矩阵。",
+          "rel_codes": [
+            "R-04",
+            "R-06"
+          ],
+          "cap": 50
+        },
+        {
+          "sort_order": 46,
+          "code": "SV-6",
+          "name_zh": "系统资源流矩阵",
+          "name_en": "Systems Resource Flow Matrix",
+          "definition": "系统间交换资源的矩阵及属性。",
+          "desc_zh": "由支撑与协同关系推导资源流矩阵。",
+          "question_zh": "保障资源流向的矩阵结构如何？",
+          "coverage": "approx",
+          "coverage_label": "近似映射",
+          "kind": "graph",
+          "mode": "network",
+          "approx_note": "以条令关系近似系统资源流矩阵，非系统数据交换矩阵。",
+          "rel_codes": [
+            "R-06",
+            "R-02"
+          ],
+          "cap": 50
+        },
+        {
+          "sort_order": 47,
+          "code": "SV-7",
+          "name_zh": "系统度量矩阵",
+          "name_en": "Systems Measures Matrix",
+          "definition": "系统的性能参数与度量指标。",
+          "desc_zh": "条令不含系统性能度量。",
+          "question_zh": "系统性能指标是什么？",
+          "coverage": "gap",
+          "coverage_label": "数据缺口",
+          "kind": "gap",
+          "why_gap": "系统性能参数（MOE/MOS）属系统工程测试与度量数据，条令不含。",
+          "need_source": "需补充：系统性能基线、度量矩阵、测试评估报告。",
+          "related": [
+            "CV-4"
+          ]
+        },
+        {
+          "sort_order": 48,
+          "code": "SV-8",
+          "name_zh": "系统演进描述",
+          "name_en": "Systems Evolution Description",
+          "definition": "系统随时间演进与替换的规划。",
+          "desc_zh": "条令不含系统演进规划。",
+          "question_zh": "系统如何演进替换？",
+          "coverage": "gap",
+          "coverage_label": "数据缺口",
+          "kind": "gap",
+          "why_gap": "系统演进属装备发展规划，条令不含系统版本与替换节点。",
+          "need_source": "需补充：系统演进路线图、装备发展计划。",
+          "related": [
+            "CV-3"
+          ]
+        },
+        {
+          "sort_order": 49,
+          "code": "SV-9",
+          "name_zh": "系统技术与技能预测",
+          "name_en": "Systems Technology and Skills Forecast",
+          "definition": "系统所需技术与技能的未来预测。",
+          "desc_zh": "条令不含技术预测。",
+          "question_zh": "系统技术与技能如何发展？",
+          "coverage": "gap",
+          "coverage_label": "数据缺口",
+          "kind": "gap",
+          "why_gap": "技术与技能预测属前瞻规划，条令不含预测性数据。",
+          "need_source": "需补充：技术路线图、技能矩阵、趋势预测。",
+          "related": [
+            "CV-1"
+          ]
+        },
+        {
+          "sort_order": 50,
+          "code": "SV-10a",
+          "name_zh": "系统规则模型",
+          "name_en": "Systems Rules Model",
+          "definition": "约束系统运行的规则模型。",
+          "desc_zh": "以规控/约束关系近似系统规则。",
+          "question_zh": "系统/行动受哪些规则约束？",
+          "coverage": "approx",
+          "coverage_label": "近似映射",
+          "kind": "graph",
+          "mode": "layer",
+          "approx_note": "条令规则面向作战，非系统运行规则，此处作近似映射。",
+          "entity_types": [
+            "E-03",
+            "E-04"
+          ],
+          "rel_codes": [
+            "R-05"
+          ],
+          "cap": 40
+        },
+        {
+          "sort_order": 51,
+          "code": "SV-10b",
+          "name_zh": "系统状态转换描述",
+          "name_en": "Systems State Transition Description",
+          "definition": "系统状态的转换描述。",
+          "desc_zh": "以阶段时序关系近似状态转换。",
+          "question_zh": "阶段/状态如何转换？",
+          "coverage": "approx",
+          "coverage_label": "近似映射",
+          "kind": "graph",
+          "mode": "chain",
+          "approx_note": "作战阶段非系统状态机，此处作近似映射。",
+          "rel_codes": [
+            "R-09"
+          ],
+          "cap": 40
+        },
+        {
+          "sort_order": 52,
+          "code": "SV-10c",
+          "name_zh": "系统事件追踪描述",
+          "name_en": "Systems Event-Trace Description",
+          "definition": "系统场景中的事件追踪。",
+          "desc_zh": "以时序/去冲突关系近似事件追踪。",
+          "question_zh": "关键事件按什么时序追踪？",
+          "coverage": "approx",
+          "coverage_label": "近似映射",
+          "kind": "graph",
+          "mode": "step",
+          "approx_note": "作战事件非系统事件，此处作近似映射。",
+          "rel_codes": [
+            "R-09",
+            "R-10"
+          ],
+          "cap": 50
+        }
+      ]
+    }
+  ],
+  "total_views": 52,
+  "coverage_stats": {
+    "data": 10,
+    "approx": 15,
+    "derived": 6,
+    "gap": 21
+  },
+  "field_map": {
+    "id": "code",
+    "name": "name_zh",
+    "name_en": "name_en",
+    "definition": "definition",
+    "desc": "desc_zh",
+    "question": "question_zh",
+    "coverage": "coverage",
+    "coverage_label": "coverage_label",
+    "kind": "kind",
+    "mode": "mode",
+    "why_gap": "why_gap",
+    "need_source": "need_source",
+    "related": "related",
+    "approx_note": "approx_note",
+    "entity_types": "entity_types",
+    "rel_codes": "rel_codes",
+    "cap": "cap"
+  }
+}

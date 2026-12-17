@@ -1,0 +1,37 @@
+# 密钥与配置（绝不提交）
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# 数据库与运行数据
+*.db
+*.db-wal
+*.db-shm
+backend/data/*.db
+backend/data/uploads/
+
+# 前端
+web/node_modules/
+web/dist/
+node_modules/
+
+# 编辑器/系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 日志
+*.log
+logs/

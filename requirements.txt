@@ -1,0 +1,13 @@
+# 条令知识工程平台 · 后端依赖
+# 内网部署：版本锁定，安装后可用 pip freeze > requirements.lock.txt 固化
+fastapi==0.115.14
+uvicorn[standard]==0.34.3
+pydantic==2.14.4
+pydantic-settings==2.10.1
+SQLAlchemy==2.0.59
+PyJWT==2.15.1
+python-multipart==0.0.34
+
+# 测试
+pytest==8.4.2
+httpx==0.28.1

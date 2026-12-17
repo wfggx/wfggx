@@ -1,0 +1,1359 @@
+openapi: 3.1.0
+info:
+  title: 条令知识工程平台 API
+  version: 1.0.0-production
+  description: >
+    生产级全新开发 API 契约（M0 基线）。内网部门级部署，统一前缀 /api/v1。
+    统一信封 {code,data,message}，code=0 成功。所有写操作强制审计，所有查询按用户 max_clearance 服务端过滤密级。
+    spec-as-contract：先改本契约再改代码；运行期 /openapi.json 为最终校验依据。
+servers:
+  - url: http://127.0.0.1:8765/api/v1
+    description: 内网单实例
+tags:
+  - {name: auth, description: 认证与用户}
+  - {name: document, description: 文档入库与解析（灌数段1-3）}
+  - {name: alignment, description: 术语对齐（段4）}
+  - {name: extraction, description: 要素抽取与降级（段5-6）}
+  - {name: review, description: 复核与冲突（段7）}
+  - {name: lifecycle, description: 生命周期与发布（段8）}
+  - {name: ontology, description: 本体与关系契约}
+  - {name: instance, description: 实例与四维归属}
+  - {name: view, description: 视图投影与蓝图}
+  - {name: subset, description: 裁剪包导出}
+  - {name: impact, description: 影响分析}
+  - {name: system, description: 健康检查与统计}
+
+paths:
+  # ---------------- 认证 ----------------
+  /auth/login:
+    post:
+      tags: [auth]
+      summary: 登录换取 JWT
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/LoginData' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /auth/me:
+    get:
+      tags: [auth]
+      summary: 当前用户信息（含角色与最高密级）
+      operationId: getMe
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/UserData' }
+
+  # ---------------- 文档入库 ----------------
+  /documents:
+    post:
+      tags: [document]
+      summary: 导入文档（灌数段1，幂等）
+      operationId: importDocument
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, classification]
+              properties:
+                file: { type: string, format: binary }
+                title: { type: string }
+                classification: { $ref: '#/components/schemas/Clearance' }
+      responses:
+        '200':
+          description: 导入结果（重复文件返回 idempotent=true 并跳过）
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/ImportResult' }
+    get:
+      tags: [document]
+      summary: 文档列表（按密级过滤）
+      operationId: listDocuments
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/DocumentPage' }
+
+  /documents/{documentId}:
+    get:
+      tags: [document]
+      summary: 文档详情
+      operationId: getDocument
+      parameters:
+        - $ref: '#/components/parameters/DocumentId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/DocumentData' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /documents/{documentId}/profile:
+    get:
+      tags: [document]
+      summary: 读取文档画像（段3）
+      operationId: getProfile
+      parameters:
+        - $ref: '#/components/parameters/DocumentId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/ProfileData' }
+    put:
+      tags: [document]
+      summary: 保存/确认画像（人工确认后置 confirmed）
+      operationId: upsertProfile
+      parameters:
+        - $ref: '#/components/parameters/DocumentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProfileUpsert' }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Envelope' }
+        '422': { $ref: '#/components/responses/ContractViolation' }
+
+  /documents/{documentId}/structure/parse:
+    post:
+      tags: [document]
+      summary: 解析结构树与段落（段2，幂等）
+      operationId: parseStructure
+      parameters:
+        - $ref: '#/components/parameters/DocumentId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: 解析统计
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/ParseResult' }
+
+  /documents/{documentId}/paragraphs:
+    get:
+      tags: [document]
+      summary: 段落列表（带页/字符锚点，供证据回溯）
+      operationId: listParagraphs
+      parameters:
+        - $ref: '#/components/parameters/DocumentId'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - { name: pageNo, in: query, schema: { type: integer } }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/ParagraphPage' }
+
+  # ---------------- 术语对齐 ----------------
+  /documents/{documentId}/term-alignment/analyze:
+    post:
+      tags: [alignment]
+      summary: 生成术语对齐候选（段4，幂等）
+      operationId: analyzeAlignment
+      parameters:
+        - $ref: '#/components/parameters/DocumentId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: 候选统计
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Envelope' }
+
+  /documents/{documentId}/term-alignment:
+    get:
+      tags: [alignment]
+      summary: 对齐候选列表
+      operationId: listAlignment
+      parameters:
+        - $ref: '#/components/parameters/DocumentId'
+        - { name: decision, in: query, schema: { type: string, enum: [pending, approved, rejected] } }
+        - { name: matchType, in: query, schema: { $ref: '#/components/schemas/MatchType' } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/AlignmentPage' }
+
+  /term-alignment/{candidateId}/decision:
+    post:
+      tags: [alignment]
+      summary: 裁决对齐候选（写审计）
+      operationId: decideAlignment
+      parameters:
+        - { name: candidateId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [approved, rejected] }
+                note: { type: string }
+      responses:
+        '200': { description: 成功, content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------- 要素抽取 ----------------
+  /extraction/jobs:
+    post:
+      tags: [extraction]
+      summary: 创建抽取任务（段5，走三级降级+闸门，幂等）
+      operationId: createExtractionJob
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExtractionJobRequest' }
+      responses:
+        '202':
+          description: 任务已受理
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/ExtractionJobData' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /extraction/jobs/{jobId}:
+    get:
+      tags: [extraction]
+      summary: 任务状态/进度/通道使用（断点续跑依据）
+      operationId: getExtractionJob
+      parameters:
+        - { name: jobId, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/ExtractionJobData' }
+
+  /extraction/jobs/{jobId}/results:
+    get:
+      tags: [extraction]
+      summary: 候选结果列表（含 conforms/violations/证据）
+      operationId: listExtractionResults
+      parameters:
+        - { name: jobId, in: path, required: true, schema: { type: integer } }
+        - { name: reviewStatus, in: query, schema: { type: string, enum: [pending, approved, rejected] } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/ResultPage' }
+
+  # ---------------- 复核 ----------------
+  /review/queue:
+    get:
+      tags: [review]
+      summary: 复核队列（按密级过滤）
+      operationId: listReviewQueue
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [pending, claimed, done] } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/ReviewQueuePage' }
+
+  /review/{targetType}/{targetId}/decision:
+    post:
+      tags: [review]
+      summary: 复核决策（approved/rejected；写审计；approved 才入正式库）
+      operationId: reviewDecision
+      parameters:
+        - { name: targetType, in: path, required: true, schema: { type: string, enum: [extraction_result, instance, term_alignment, conflict] } }
+        - { name: targetId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [approved, rejected] }
+                note: { type: string }
+                changes: { type: object }   # 归属校正等变更
+      responses:
+        '200': { description: 成功, content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '422': { $ref: '#/components/responses/ContractViolation' }
+
+  /conflicts:
+    get:
+      tags: [review]
+      summary: 冲突报告列表
+      operationId: listConflicts
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [open, resolved, dismissed] } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/ConflictPage' }
+
+  /conflicts/{conflictId}/decision:
+    post:
+      tags: [review]
+      summary: 冲突裁决
+      operationId: decideConflict
+      parameters:
+        - { name: conflictId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [resolved, dismissed] }
+                note: { type: string }
+      responses:
+        '200': { description: 成功, content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+
+  # ---------------- 生命周期与发布 ----------------
+  /lifecycle:
+    put:
+      tags: [lifecycle]
+      summary: upsert 生命周期（7 态）
+      operationId: upsertLifecycle
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LifecycleUpsert' }
+      responses:
+        '200': { description: 成功, content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '422': { $ref: '#/components/responses/ContractViolation' }
+    get:
+      tags: [lifecycle]
+      summary: 查询生命周期
+      operationId: getLifecycle
+      parameters:
+        - { name: targetType, in: query, required: true, schema: { type: string } }
+        - { name: targetId, in: query, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/LifecycleData' }
+
+  /lifecycle/publish:
+    post:
+      tags: [lifecycle]
+      summary: 版本发布确认（approved 写 published_at，写审计）
+      operationId: publish
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetType, targetId]
+              properties:
+                targetType: { type: string }
+                targetId: { type: integer }
+                note: { type: string }
+      responses:
+        '200': { description: 成功, content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  # ---------------- 本体 ----------------
+  /ontology/nodes:
+    get:
+      tags: [ontology]
+      summary: 本体节点列表（按层/数据组/语义角色过滤）
+      operationId: listOntologyNodes
+      parameters:
+        - { name: layer, in: query, schema: { type: string, enum: [L0, L1] } }
+        - { name: dataGroup, in: query, schema: { type: string } }
+        - { name: semanticRole, in: query, schema: { $ref: '#/components/schemas/SemanticRole' } }
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/NodePage' }
+
+  /ontology/nodes/{nodeId}/neighbors:
+    get:
+      tags: [ontology]
+      summary: 节点语义邻居（展开/收起；节点边数受 cap 限制）
+      operationId: getNeighbors
+      parameters:
+        - { name: nodeId, in: path, required: true, schema: { type: integer } }
+        - { name: direction, in: query, schema: { type: string, enum: [in, out, both], default: both } }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/GraphData' }
+
+  /ontology/relations:
+    get:
+      tags: [ontology]
+      summary: 关系契约目录（37 类，含 impl_status 过滤）
+      operationId: listRelations
+      parameters:
+        - { name: implStatus, in: query, schema: { type: string, enum: [implemented, partial, contract_only] } }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/RelationContract' } }
+
+  # ---------------- 实例与归属 ----------------
+  /instances:
+    get:
+      tags: [instance]
+      summary: 实例组合检索（四维交叉 + 密级过滤）
+      operationId: searchInstances
+      parameters:
+        - { name: viewCode, in: query, schema: { type: string } }
+        - { name: nodeId, in: query, schema: { type: integer } }
+        - { name: domainGroup, in: query, schema: { type: string } }
+        - { name: taskCode, in: query, schema: { type: string } }
+        - { name: semanticRole, in: query, schema: { $ref: '#/components/schemas/SemanticRole' } }
+        - { name: q, in: query, schema: { type: string }, description: 关键词检索 }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/InstancePage' }
+
+  /instances/{instanceId}:
+    get:
+      tags: [instance]
+      summary: 实例详情（四维归属）
+      operationId: getInstance
+      parameters:
+        - { name: instanceId, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/InstanceData' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [instance]
+      summary: 编辑归属（人工覆盖，写审计）
+      operationId: patchInstance
+      parameters:
+        - { name: instanceId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InstancePatch' }
+      responses:
+        '200': { description: 成功, content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+
+  /instances/{instanceId}/evidence:
+    get:
+      tags: [instance]
+      summary: 证据链（供原文回溯高亮）
+      operationId: getInstanceEvidence
+      parameters:
+        - { name: instanceId, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/EvidenceData' } }
+
+  # ---------------- 视图 ----------------
+  /viewpoints:
+    get:
+      tags: [view]
+      summary: 8 视角列表
+      operationId: listViewpoints
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/Viewpoint' } }
+
+  /views:
+    get:
+      tags: [view]
+      summary: 52 视图列表（含 coverage/gap 三件套）
+      operationId: listViews
+      parameters:
+        - { name: viewpointId, in: query, schema: { type: integer } }
+        - { name: coverage, in: query, schema: { type: string, enum: [data, derived, approx, gap] } }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/ViewDef' } }
+
+  /views/{viewCode}/rows:
+    get:
+      tags: [view]
+      summary: 视图投影数据（按密级过滤；gap 视图返回空+三件套说明）
+      operationId: getViewRows
+      parameters:
+        - { name: viewCode, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/ViewRows' }
+
+  /views/{viewCode}/blueprint:
+    get:
+      tags: [view]
+      summary: 读取视图蓝图
+      operationId: getBlueprint
+      parameters:
+        - { name: viewCode, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/Blueprint' }
+    put:
+      tags: [view]
+      summary: 保存视图蓝图
+      operationId: putBlueprint
+      parameters:
+        - { name: viewCode, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { blueprint: { type: object } } }
+      responses:
+        '200': { description: 成功, content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+
+  # ---------------- 裁剪包 ----------------
+  /subsets/preview:
+    post:
+      tags: [subset]
+      summary: 只读预览裁剪面（不落库）
+      operationId: previewSubset
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SubsetFilter' }
+      responses:
+        '200':
+          description: 预览统计
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/SubsetPreview' }
+
+  /subsets:
+    post:
+      tags: [subset]
+      summary: 生成裁剪包（12 项 manifest 齐全方可 published）
+      operationId: createSubset
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SubsetCreate' }
+      responses:
+        '201':
+          description: 已生成
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/SubsetData' }
+        '422': { $ref: '#/components/responses/ContractViolation' }
+    get:
+      tags: [subset]
+      summary: 裁剪包列表
+      operationId: listSubsets
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { type: array, items: { $ref: '#/components/schemas/SubsetData' } }
+
+  /subsets/{subsetId}/export:
+    get:
+      tags: [subset]
+      summary: 导出 JSON manifest（按接收方密级裁剪，写审计）
+      operationId: exportSubset
+      parameters:
+        - { name: subsetId, in: path, required: true, schema: { type: integer } }
+        - { name: maxClearance, in: query, required: true, schema: { $ref: '#/components/schemas/Clearance' } }
+      responses:
+        '200':
+          description: 导出文件
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/SubsetManifest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  # ---------------- 影响分析 ----------------
+  /impact/analyze:
+    post:
+      tags: [impact]
+      summary: 基础影响分析（闭包+视图投影）
+      operationId: analyzeImpact
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetType, targetId]
+              properties:
+                targetType: { type: string, enum: [instance, view, ontology_node] }
+                targetId: { type: integer }
+                depth: { type: integer, default: 1, minimum: 1, maximum: 5 }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/ImpactResult' }
+
+  # ---------------- 系统 ----------------
+  /health:
+    get:
+      tags: [system]
+      summary: 健康检查
+      operationId: health
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HealthData' }
+
+  /stats:
+    get:
+      tags: [system]
+      summary: 关键指标（按密级过滤后统计）
+      operationId: stats
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/StatsData' }
+
+  /audit-logs:
+    get:
+      tags: [system]
+      summary: 审计日志查询（管理员）
+      operationId: listAuditLogs
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - { name: actorId, in: query, schema: { type: integer } }
+        - { name: action, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: { $ref: '#/components/schemas/AuditPage' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+components:
+  parameters:
+    DocumentId:
+      name: documentId
+      in: path
+      required: true
+      schema: { type: integer }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema: { type: string }
+      description: 幂等键；重复请求返回首次结果，支撑断点续跑
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+
+  responses:
+    Unauthorized:
+      description: 未认证
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Envelope' }
+    Forbidden:
+      description: 越权（密级不足或角色不足）
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Envelope' }
+    NotFound:
+      description: 不存在
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Envelope' }
+    Conflict:
+      description: 状态冲突
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Envelope' }
+    ContractViolation:
+      description: 契约校验失败（含 violations）
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Envelope' }
+    TooManyRequests:
+      description: 并发超限（抽取并发上限）
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Envelope' }
+
+  schemas:
+    Envelope:
+      type: object
+      required: [code, data, message]
+      properties:
+        code: { type: integer, example: 0, description: "0=成功；40000参数/40100未认证/40300越权/40400不存在/40900冲突/42200契约校验/42900限流/50000内部/50300AI降级" }
+        data: {}
+        message: { type: string, example: '' }
+    PaginationMeta:
+      type: object
+      required: [total, page, limit, hasMore]
+      properties:
+        total: { type: integer }
+        page: { type: integer }
+        limit: { type: integer }
+        hasMore: { type: boolean }
+
+    Clearance:
+      type: integer
+      enum: [0, 1, 2, 3]
+      description: 0公开 1内部 2秘密 3机密
+    SemanticRole:
+      type: string
+      enum: [SR-01, SR-02, SR-03, SR-04, SR-05, SR-06, SR-07]
+      description: 七要素 实体/任务/规则/环境/目标/效果/关系
+    MatchType:
+      type: string
+      enum: [existing, synonym_acronym, new, conflict, domain_extension]
+
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string }
+        password: { type: string, format: password }
+    LoginData:
+      type: object
+      properties:
+        token: { type: string }
+        tokenType: { type: string, example: Bearer }
+        expiresIn: { type: integer, description: 秒 }
+    UserData:
+      type: object
+      properties:
+        id: { type: integer }
+        username: { type: string }
+        displayName: { type: string }
+        role: { type: string, enum: [analyst, engineer, admin] }
+        maxClearance: { $ref: '#/components/schemas/Clearance' }
+
+    ImportResult:
+      type: object
+      properties:
+        documentId: { type: integer }
+        versionId: { type: integer }
+        idempotent: { type: boolean }
+        skippedDuplicates: { type: integer }
+    DocumentData:
+      type: object
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        docNo: { type: string }
+        classification: { $ref: '#/components/schemas/Clearance' }
+        fmt: { type: string }
+        pageCount: { type: integer }
+    DocumentPage:
+      allOf:
+        - $ref: '#/components/schemas/PaginationMeta'
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/DocumentData' } }
+
+    ProfileData:
+      type: object
+      properties:
+        versionId: { type: integer }
+        docNo: { type: string }
+        issuingOrg: { type: string }
+        effectiveFrom: { type: string }
+        effectiveTo: { type: string }
+        domainTags: { type: array, items: { type: string } }
+        classification: { $ref: '#/components/schemas/Clearance' }
+        profileStatus: { type: string, enum: [draft, confirmed, superseded] }
+    ProfileUpsert:
+      type: object
+      properties:
+        docNo: { type: string }
+        revisionNo: { type: string }
+        effectiveFrom: { type: string }
+        effectiveTo: { type: string }
+        issuingOrg: { type: string }
+        docType: { type: string }
+        domainTags: { type: array, items: { type: string } }
+        businessTypes: { type: array, items: { type: string } }
+        levelTags: { type: array, items: { type: string } }
+        sourceTrust: { type: string }
+        classification: { $ref: '#/components/schemas/Clearance' }
+        confirm: { type: boolean, description: true 时置 confirmed }
+    ParseResult:
+      type: object
+      properties:
+        versionId: { type: integer }
+        paragraphCount: { type: integer }
+        structureNodeCount: { type: integer }
+        pagesCovered: { type: integer }
+    ParagraphData:
+      type: object
+      properties:
+        id: { type: integer }
+        paraIndex: { type: integer }
+        pageNo: { type: integer }
+        text: { type: string }
+        charStart: { type: integer }
+        charEnd: { type: integer }
+    ParagraphPage:
+      allOf:
+        - $ref: '#/components/schemas/PaginationMeta'
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/ParagraphData' } }
+
+    AlignmentData:
+      type: object
+      properties:
+        id: { type: integer }
+        surface: { type: string }
+        matchType: { $ref: '#/components/schemas/MatchType' }
+        targetTermId: { type: integer }
+        confidence: { type: number }
+        decision: { type: string, enum: [pending, approved, rejected] }
+    AlignmentPage:
+      allOf:
+        - $ref: '#/components/schemas/PaginationMeta'
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/AlignmentData' } }
+
+    ExtractionJobRequest:
+      type: object
+      required: [documentId]
+      properties:
+        documentId: { type: integer }
+        paraRange: { type: object, properties: { from: { type: integer }, to: { type: integer } } }
+        channels: { type: array, items: { type: string, enum: [cloud, ollama, rule] }, description: 允许的降级级 }
+
+    ExtractionJobData:
+      type: object
+      properties:
+        id: { type: integer }
+        status: { type: string, enum: [pending, running, done, failed] }
+        channelUsed: { type: string, enum: [cloud, ollama, rule] }
+        degradedFrom: { type: array, items: { type: string } }
+        progress: { type: object, properties: { total: { type: integer }, done: { type: integer }, failed: { type: integer } } }
+    ResultData:
+      type: object
+      properties:
+        id: { type: integer }
+        sourceChannel: { type: string, enum: [inherited, manual, llm] }
+        confidence: { type: number }
+        conforms: { type: boolean }
+        violations: { type: array, items: { type: string } }
+        reviewStatus: { type: string, enum: [pending, approved, rejected] }
+        payload: { type: object }
+        evidence: { type: array, items: { $ref: '#/components/schemas/EvidenceData' } }
+    ResultPage:
+      allOf:
+        - $ref: '#/components/schemas/PaginationMeta'
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/ResultData' } }
+    EvidenceData:
+      type: object
+      properties:
+        id: { type: integer }
+        paragraphId: { type: integer }
+        quote: { type: string }
+        pageNo: { type: integer }
+        charStart: { type: integer }
+        charEnd: { type: integer }
+        documentId: { type: integer }
+        docNo: { type: string }
+
+    ReviewQueueData:
+      type: object
+      properties:
+        id: { type: integer }
+        targetType: { type: string }
+        targetId: { type: integer }
+        priority: { type: integer }
+        status: { type: string, enum: [pending, claimed, done] }
+        classification: { $ref: '#/components/schemas/Clearance' }
+    ReviewQueuePage:
+      allOf:
+        - $ref: '#/components/schemas/PaginationMeta'
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/ReviewQueueData' } }
+    ConflictData:
+      type: object
+      properties:
+        id: { type: integer }
+        conflictType: { type: string }
+        subject: { type: string }
+        status: { type: string, enum: [open, resolved, dismissed] }
+        difference: { type: string }
+        suggestion: { type: string }
+    ConflictPage:
+      allOf:
+        - $ref: '#/components/schemas/PaginationMeta'
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/ConflictData' } }
+
+    LifecycleUpsert:
+      type: object
+      required: [targetType, targetId, knowledgeStatus]
+      properties:
+        targetType: { type: string }
+        targetId: { type: integer }
+        knowledgeStatus:
+          type: string
+          enum: [candidate, approved, deprecated, superseded, conflicted, retracted, experimental]
+        relationType: { type: string, enum: [supersedes, replaces, updates] }
+        relatedId: { type: integer }
+        effectiveFrom: { type: string }
+        effectiveTo: { type: string }
+    LifecycleData:
+      allOf:
+        - $ref: '#/components/schemas/LifecycleUpsert'
+        - type: object
+          properties:
+            publishedAt: { type: string }
+
+    OntologyNode:
+      type: object
+      properties:
+        id: { type: integer }
+        code: { type: string }
+        iri: { type: string }
+        labelZh: { type: string }
+        labelEn: { type: string }
+        layer: { type: string, enum: [L0, L1] }
+        dataGroup: { type: string }
+        semanticRole: { $ref: '#/components/schemas/SemanticRole' }
+        frozen: { type: boolean }
+    NodePage:
+      allOf:
+        - $ref: '#/components/schemas/PaginationMeta'
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/OntologyNode' } }
+    GraphData:
+      type: object
+      properties:
+        nodes: { type: array, items: { type: object } }
+        edges: { type: array, items: { type: object } }
+        truncated: { type: boolean, description: 是否因 cap 截断 }
+    RelationContract:
+      type: object
+      properties:
+        code: { type: string }
+        nameZh: { type: string }
+        implStatus: { type: string, enum: [implemented, partial, contract_only] }
+        domainGroup: { type: string }
+        rangeGroup: { type: string }
+        isOfficialDm2: { type: boolean }
+
+    InstanceData:
+      type: object
+      properties:
+        id: { type: integer }
+        label: { type: string }
+        ontologyNodeId: { type: integer }
+        sourceChannel: { type: string }
+        confidence: { type: number }
+        reviewStatus: { type: string }
+        classification: { $ref: '#/components/schemas/Clearance' }
+        lifecycleState: { type: string }
+        nodeLinks: { type: array, items: { type: integer } }
+        views: { type: array, items: { type: string } }
+        domains: { type: array, items: { type: string } }
+        tasks: { type: array, items: { type: string } }
+    InstancePatch:
+      type: object
+      properties:
+        nodeLinks: { type: array, items: { type: integer } }
+        views: { type: array, items: { type: string } }
+        domains: { type: array, items: { type: string } }
+        tasks: { type: array, items: { type: string } }
+        classification: { $ref: '#/components/schemas/Clearance' }
+    InstancePage:
+      allOf:
+        - $ref: '#/components/schemas/PaginationMeta'
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/InstanceData' } }
+
+    Viewpoint:
+      type: object
+      properties:
+        id: { type: integer }
+        code: { type: string }
+        nameZh: { type: string }
+        nameEn: { type: string }
+    ViewDef:
+      type: object
+      properties:
+        code: { type: string }
+        viewpointId: { type: integer }
+        nameZh: { type: string }
+        definition: { type: string }
+        questionZh: { type: string }
+        coverage: { type: string, enum: [data, derived, approx, gap] }
+        coverageLabel: { type: string }
+        kind: { type: string, enum: [graph, gap, stats, table] }
+        whyGap: { type: string, nullable: true }
+        needSource: { type: string, nullable: true }
+        related: { type: string, nullable: true }
+    ViewRows:
+      type: object
+      properties:
+        viewCode: { type: string }
+        coverage: { type: string }
+        rows: { type: array, items: { type: object } }
+        gapNotice:
+          type: object
+          nullable: true
+          description: coverage=gap 时的三件套说明
+          properties:
+            whyGap: { type: string }
+            needSource: { type: string }
+            related: { type: string }
+    Blueprint:
+      type: object
+      properties:
+        viewCode: { type: string }
+        blueprint: { type: object }
+        status: { type: string, enum: [draft, published] }
+
+    SubsetFilter:
+      type: object
+      properties:
+        viewCodes: { type: array, items: { type: string } }
+        nodeIds: { type: array, items: { type: integer } }
+        taskCodes: { type: array, items: { type: string } }
+        domains: { type: array, items: { type: string } }
+        includeOntologyClosure: { type: boolean, default: true }
+        maxClearance: { $ref: '#/components/schemas/Clearance' }
+    SubsetPreview:
+      type: object
+      properties:
+        instanceCount: { type: integer }
+        viewCount: { type: integer }
+        termCount: { type: integer }
+        evidenceCount: { type: integer }
+        warnings: { type: array, items: { type: string } }
+    SubsetCreate:
+      allOf:
+        - $ref: '#/components/schemas/SubsetFilter'
+        - type: object
+          properties:
+            name: { type: string }
+            publish: { type: boolean, default: false, description: true 时要求12项齐全 }
+    SubsetData:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        status: { type: string, enum: [draft, published] }
+        classification: { $ref: '#/components/schemas/Clearance' }
+        completeness: { type: integer, description: manifest 齐全项数 0~12 }
+    SubsetManifest:
+      type: object
+      description: 裁剪包12项
+      properties:
+        ontology: { type: object }
+        instances: { type: array, items: { type: object } }
+        views: { type: array, items: { type: object } }
+        terms: { type: array, items: { type: object } }
+        evidenceIndex: { type: array, items: { type: object } }
+        versions: { type: array, items: { type: object } }
+        conditions: { type: object }
+        classification: { type: object }
+        consistencyReport: { type: object }
+        changelog: { type: array, items: { type: object } }
+        queryTemplates: { type: array, items: { type: object } }
+        visualConfig: { type: object }
+
+    ImpactResult:
+      type: object
+      properties:
+        analysisId: { type: integer }
+        affectedInstances: { type: integer }
+        affectedViews: { type: array, items: { type: string } }
+        nodes: { type: array, items: { type: object } }
+        edges: { type: array, items: { type: object } }
+
+    HealthData:
+      type: object
+      properties:
+        code: { type: integer }
+        status: { type: string, example: ok }
+        db: { type: string, example: ok }
+        llmChannel: { type: string, enum: [cloud, ollama, rule] }
+        stats: { type: object }
+    StatsData:
+      type: object
+      properties:
+        documents: { type: integer }
+        instances: { type: integer }
+        relations: { type: integer }
+        evidence: { type: integer }
+        pendingReview: { type: integer }
+    AuditData:
+      type: object
+      properties:
+        id: { type: integer }
+        actorName: { type: string }
+        action: { type: string }
+        resourceType: { type: string }
+        resourceId: { type: string }
+        createdAt: { type: string }
+        clearance: { $ref: '#/components/schemas/Clearance' }
+    AuditPage:
+      allOf:
+        - $ref: '#/components/schemas/PaginationMeta'
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/AuditData' } }

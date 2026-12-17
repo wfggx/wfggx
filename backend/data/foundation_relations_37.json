@@ -1,0 +1,402 @@
+{
+  "contract": "DM2 Foundation Ontology Relation Contract (12 data groups + 37 relations)",
+  "version": "1.0",
+  "generated": "2026-12-11",
+  "ontologyLayer": "L1 基础本体",
+  "dataGroups": [
+    "Goals",
+    "Capability",
+    "Activities",
+    "Performer",
+    "Services",
+    "ResourceFlows",
+    "InformationAndData",
+    "Project",
+    "TrainingSkillEducation",
+    "Rules",
+    "Measures",
+    "Locations"
+  ],
+  "dataGroupCount": 12,
+  "relationCount": 37,
+  "tierBreakdown": {
+    "A_foundations": 7,
+    "B_datasemantic": 20,
+    "C_engineering": 10
+  },
+  "implementedOrPartial": 20,
+  "contractOnly": 17,
+  "provenance disclaimer": "DM2 官方以 IDEAS 基础构念与数据组间语义关系形式给出关系体系，未逐字列出固定数量的'37 类'清单。本契约按用户设计口径归纳为 37 类，逐条标注来源层级与实现状态；C 类为工程化扩展，不得引用为 DM2 官方原生关系。",
+  "records": [
+    {
+      "relationId": "R01",
+      "name": "instanceOf",
+      "labelZh": "实例化",
+      "sourceTier": "A_foundations",
+      "sourceNote": "DM2/IDEAS 基础本体继承构念（DoDAF v2.02 Vol.II 官方明确）",
+      "domainRange": "Individual → Type",
+      "definition": "个体属于某类型；IDEAS 基础构念，OWL 中由 rdf:type 承载。",
+      "implementation": "rdf:type（通用承载）"
+    },
+    {
+      "relationId": "R02",
+      "name": "superSubtype",
+      "labelZh": "超子类型",
+      "sourceTier": "A_foundations",
+      "sourceNote": "DM2/IDEAS 基础本体继承构念（DoDAF v2.02 Vol.II 官方明确）",
+      "domainRange": "Type → Type",
+      "definition": "类型的上下位继承；DM2 全数据组共有，OWL 中由 rdfs:subClassOf 承载。",
+      "implementation": "rdfs:subClassOf（通用承载）"
+    },
+    {
+      "relationId": "R03",
+      "name": "wholePart",
+      "labelZh": "整体-部分",
+      "sourceTier": "A_foundations",
+      "sourceNote": "DM2/IDEAS 基础本体继承构念（DoDAF v2.02 Vol.II 官方明确）",
+      "domainRange": "Thing → Thing",
+      "definition": "组成关系，如活动分解、组织构成、项目 WBS；DM2 明确的基础构念。",
+      "implementation": "dm2:partOf（规划）"
+    },
+    {
+      "relationId": "R04",
+      "name": "temporalWholePart",
+      "labelZh": "时间整体-部分",
+      "sourceTier": "A_foundations",
+      "sourceNote": "DM2/IDEAS 基础本体继承构念（DoDAF v2.02 Vol.II 官方明确）",
+      "domainRange": "Thing → Thing",
+      "definition": "随时间的阶段/状态构成，如能力增量、项目阶段、过程序列。",
+      "implementation": "契约（规划）"
+    },
+    {
+      "relationId": "R05",
+      "name": "interface",
+      "labelZh": "接口/重叠",
+      "sourceTier": "A_foundations",
+      "sourceNote": "DM2/IDEAS 基础本体继承构念（DoDAF v2.02 Vol.II 官方明确）",
+      "domainRange": "Thing ↔ Thing",
+      "definition": "两事物间的接口或交叠，如服务接口、条件重叠。",
+      "implementation": "契约（规划）"
+    },
+    {
+      "relationId": "R06",
+      "name": "tuple",
+      "labelZh": "元组关系",
+      "sourceTier": "A_foundations",
+      "sourceNote": "DM2/IDEAS 基础本体继承构念（DoDAF v2.02 Vol.II 官方明确）",
+      "domainRange": "Thingⁿ → Tuple",
+      "definition": "有序 n 元关系，如 RDF 主谓宾三元组、关系数据库行。",
+      "implementation": "RDF 三元组（通用承载）"
+    },
+    {
+      "relationId": "R07",
+      "name": "identity",
+      "labelZh": "同一性",
+      "sourceTier": "A_foundations",
+      "sourceNote": "DM2/IDEAS 基础本体继承构念（DoDAF v2.02 Vol.II 官方明确）",
+      "domainRange": "Individual ↔ Individual",
+      "definition": "基于时空范围判定同一；DM2/IDEAS 形式本体以物理存在为同一性判据。",
+      "implementation": "owl:sameAs / skos:exactMatch（部分）"
+    },
+    {
+      "relationId": "R08",
+      "name": "supports",
+      "labelZh": "支撑",
+      "sourceTier": "B_datasemantic",
+      "sourceNote": "DM2 数据组间语义关系（DoDAF v2.02 Vol.II 各数据组元模型图明确）",
+      "domainRange": "Capability → Activity/Goal",
+      "definition": "能力支撑活动或达成目标；DM2 核心关系。",
+      "implementation": "dm2:supports（已实现）"
+    },
+    {
+      "relationId": "R09",
+      "name": "enables",
+      "labelZh": "使能",
+      "sourceTier": "B_datasemantic",
+      "sourceNote": "DM2 数据组间语义关系（DoDAF v2.02 Vol.II 各数据组元模型图明确）",
+      "domainRange": "Capability/Service → Capability/Activity",
+      "definition": "使另一能力或活动成为可能，具传递性。",
+      "implementation": "dm2:enables（已实现）"
+    },
+    {
+      "relationId": "R10",
+      "name": "performedBy",
+      "labelZh": "由…执行",
+      "sourceTier": "B_datasemantic",
+      "sourceNote": "DM2 数据组间语义关系（DoDAF v2.02 Vol.II 各数据组元模型图明确）",
+      "domainRange": "Activity → Performer",
+      "definition": "活动由执行者承担；DM2 活动-执行者核心关系。",
+      "implementation": "dm2:performedBy（已实现）"
+    },
+    {
+      "relationId": "R11",
+      "name": "performs",
+      "labelZh": "执行",
+      "sourceTier": "B_datasemantic",
+      "sourceNote": "DM2 数据组间语义关系（DoDAF v2.02 Vol.II 各数据组元模型图明确）",
+      "domainRange": "Performer → Activity",
+      "definition": "performedBy 的逆关系，执行者实施活动。",
+      "implementation": "契约（可由逆属性推理）"
+    },
+    {
+      "relationId": "R12",
+      "name": "produces",
+      "labelZh": "产生",
+      "sourceTier": "B_datasemantic",
+      "sourceNote": "DM2 数据组间语义关系（DoDAF v2.02 Vol.II 各数据组元模型图明确）",
+      "domainRange": "Activity → ResourceFlow/Information",
+      "definition": "活动产出资源流或信息。",
+      "implementation": "UIE:produces（抽取层已定义，TBox 待补）"
+    },
+    {
+      "relationId": "R13",
+      "name": "consumes",
+      "labelZh": "消费",
+      "sourceTier": "B_datasemantic",
+      "sourceNote": "DM2 数据组间语义关系（DoDAF v2.02 Vol.II 各数据组元模型图明确）",
+      "domainRange": "Activity → ResourceFlow/Information",
+      "definition": "活动消耗输入资源或信息。",
+      "implementation": "UIE:uses（抽取层已定义，TBox 待补）"
+    },
+    {
+      "relationId": "R14",
+      "name": "constrains",
+      "labelZh": "约束",
+      "sourceTier": "B_datasemantic",
+      "sourceNote": "DM2 数据组间语义关系（DoDAF v2.02 Vol.II 各数据组元模型图明确）",
+      "domainRange": "Rule → Activity/Performer",
+      "definition": "规则/条件约束行为，如交战规则约束活动。",
+      "implementation": "dm2:constrains（已实现）"
+    },
+    {
+      "relationId": "R15",
+      "name": "locatedAt",
+      "labelZh": "位于",
+      "sourceTier": "B_datasemantic",
+      "sourceNote": "DM2 数据组间语义关系（DoDAF v2.02 Vol.II 各数据组元模型图明确）",
+      "domainRange": "Performer/Activity/Resource → Location",
+      "definition": "实体或活动位于某物理/逻辑位置。",
+      "implementation": "dm2:locatedAt（已实现）"
+    },
+    {
+      "relationId": "R16",
+      "name": "measuredBy",
+      "labelZh": "由…度量",
+      "sourceTier": "B_datasemantic",
+      "sourceNote": "DM2 数据组间语义关系（DoDAF v2.02 Vol.II 各数据组元模型图明确）",
+      "domainRange": "Activity/Capability/Project → Measure",
+      "definition": "活动/能力/项目由效能或性能度量评估。",
+      "implementation": "dm2:measuredBy（已实现）"
+    },
+    {
+      "relationId": "R17",
+      "name": "describes",
+      "labelZh": "描述",
+      "sourceTier": "B_datasemantic",
+      "sourceNote": "DM2 数据组间语义关系（DoDAF v2.02 Vol.II 各数据组元模型图明确）",
+      "domainRange": "Information → Thing",
+      "definition": "信息/数据是对关注事物的表示（DM2 Information 数据组定义）。",
+      "implementation": "契约（TBox 待补）"
+    },
+    {
+      "relationId": "R18",
+      "name": "realizes",
+      "labelZh": "实现/达成",
+      "sourceTier": "B_datasemantic",
+      "sourceNote": "DM2 数据组间语义关系（DoDAF v2.02 Vol.II 各数据组元模型图明确）",
+      "domainRange": "Activity → Capability/DesiredEffect",
+      "definition": "活动实现能力或达成期望效果（desiredResourceState realizedBy）。",
+      "implementation": "契约（TBox 待补）"
+    },
+    {
+      "relationId": "R19",
+      "name": "delivers",
+      "labelZh": "交付",
+      "sourceTier": "B_datasemantic",
+      "sourceNote": "DM2 数据组间语义关系（DoDAF v2.02 Vol.II 各数据组元模型图明确）",
+      "domainRange": "Project → Capability/System/Service",
+      "definition": "项目交付能力、系统或服务（Project 数据组元模型）。",
+      "implementation": "契约（TBox 待补）"
+    },
+    {
+      "relationId": "R20",
+      "name": "requiresSkill",
+      "labelZh": "需要技能",
+      "sourceTier": "B_datasemantic",
+      "sourceNote": "DM2 数据组间语义关系（DoDAF v2.02 Vol.II 各数据组元模型图明确）",
+      "domainRange": "Activity/Performer → Training/Skill",
+      "definition": "活动或岗位要求特定技能/训练（Performer capable of responsibility）。",
+      "implementation": "契约（TBox 待补）"
+    },
+    {
+      "relationId": "R21",
+      "name": "dependsOn",
+      "labelZh": "依赖",
+      "sourceTier": "B_datasemantic",
+      "sourceNote": "DM2 数据组间语义关系（DoDAF v2.02 Vol.II 各数据组元模型图明确）",
+      "domainRange": "Capability/Activity → Capability/Resource",
+      "definition": "能力或活动对另一能力/资源的依赖关系。",
+      "implementation": "契约（TBox 待补）"
+    },
+    {
+      "relationId": "R22",
+      "name": "affects",
+      "labelZh": "影响",
+      "sourceTier": "B_datasemantic",
+      "sourceNote": "DM2 数据组间语义关系（DoDAF v2.02 Vol.II 各数据组元模型图明确）",
+      "domainRange": "Activity/Rule → Goal/Effect",
+      "definition": "活动或规则对目标/效果产生影响。",
+      "implementation": "契约（TBox 待补）"
+    },
+    {
+      "relationId": "R23",
+      "name": "uses",
+      "labelZh": "使用",
+      "sourceTier": "B_datasemantic",
+      "sourceNote": "DM2 数据组间语义关系（DoDAF v2.02 Vol.II 各数据组元模型图明确）",
+      "domainRange": "Activity → Resource/Service",
+      "definition": "活动使用资源或服务完成转换。",
+      "implementation": "UIE:uses（抽取层已定义）"
+    },
+    {
+      "relationId": "R24",
+      "name": "governs",
+      "labelZh": "治理/支配",
+      "sourceTier": "B_datasemantic",
+      "sourceNote": "DM2 数据组间语义关系（DoDAF v2.02 Vol.II 各数据组元模型图明确）",
+      "domainRange": "Rule → Activity/Performer",
+      "definition": "原则/条令支配行为（Rule 数据组：guidance governs）。",
+      "implementation": "契约（TBox 待补）"
+    },
+    {
+      "relationId": "R25",
+      "name": "participatesIn",
+      "labelZh": "参与",
+      "sourceTier": "B_datasemantic",
+      "sourceNote": "DM2 数据组间语义关系（DoDAF v2.02 Vol.II 各数据组元模型图明确）",
+      "domainRange": "Performer/Resource → Activity",
+      "definition": "执行者或资源参与活动。",
+      "implementation": "契约（TBox 待补）"
+    },
+    {
+      "relationId": "R26",
+      "name": "constrainedBy",
+      "labelZh": "受…约束",
+      "sourceTier": "B_datasemantic",
+      "sourceNote": "DM2 数据组间语义关系（DoDAF v2.02 Vol.II 各数据组元模型图明确）",
+      "domainRange": "Activity → Rule/Condition",
+      "definition": "constrains 的逆关系，活动受规则/条件约束。",
+      "implementation": "契约（可由逆属性推理）"
+    },
+    {
+      "relationId": "R27",
+      "name": "capableOf",
+      "labelZh": "能够承担",
+      "sourceTier": "B_datasemantic",
+      "sourceNote": "DM2 数据组间语义关系（DoDAF v2.02 Vol.II 各数据组元模型图明确）",
+      "domainRange": "Performer → Capability/Responsibility",
+      "definition": "执行者具备承担某职责或能力（PerformerCapableOfResponsibility）。",
+      "implementation": "契约（TBox 待补）"
+    },
+    {
+      "relationId": "R28",
+      "name": "derivedFrom",
+      "labelZh": "溯源自",
+      "sourceTier": "C_engineering",
+      "sourceNote": "条令知识服务工程化扩展（本系统新增，非 DM2 原生）",
+      "domainRange": "任何要素 → Evidence",
+      "definition": "每条抽取要素关联证据锚点；证据先行原则的核心关系。",
+      "implementation": "dm2:derivedFrom（已实现，680 条）"
+    },
+    {
+      "relationId": "R29",
+      "name": "hasAspect",
+      "labelZh": "具有侧面",
+      "sourceTier": "C_engineering",
+      "sourceNote": "条令知识服务工程化扩展（本系统新增，非 DM2 原生）",
+      "domainRange": "Thing → Thing",
+      "definition": "跨组语义侧面族，含 hasActivityAspect / hasCapabilityAspect 等 12 个子属性；主类+侧面原则。",
+      "implementation": "dm2:hasAspect 及子属性（已实现）"
+    },
+    {
+      "relationId": "R30",
+      "name": "alignedTo",
+      "labelZh": "对齐到",
+      "sourceTier": "C_engineering",
+      "sourceNote": "条令知识服务工程化扩展（本系统新增，非 DM2 原生）",
+      "domainRange": "ART Task → DataGroup/Activity",
+      "definition": "ART 任务跨类对齐到活动数据组。",
+      "implementation": "art:alignedTo（已实现）"
+    },
+    {
+      "relationId": "R31",
+      "name": "relatedTerm",
+      "labelZh": "关联术语",
+      "sourceTier": "C_engineering",
+      "sourceNote": "条令知识服务工程化扩展（本系统新增，非 DM2 原生）",
+      "domainRange": "ART Task → Term",
+      "definition": "任务词干与术语库的关联链接。",
+      "implementation": "art:relatedTerm（已实现）"
+    },
+    {
+      "relationId": "R32",
+      "name": "basedOnAuthority",
+      "labelZh": "基于权威依据",
+      "sourceTier": "C_engineering",
+      "sourceNote": "条令知识服务工程化扩展（本系统新增，非 DM2 原生）",
+      "domainRange": "BusinessClass → AuthoritySource",
+      "definition": "业务本体分类骨架绑定权威条令/官方清单。",
+      "implementation": "biz:basedOnAuthority（已实现）"
+    },
+    {
+      "relationId": "R33",
+      "name": "responsibleFor",
+      "labelZh": "负责",
+      "sourceTier": "C_engineering",
+      "sourceNote": "条令知识服务工程化扩展（本系统新增，非 DM2 原生）",
+      "domainRange": "Performer → Activity/Goal",
+      "definition": "执行者对活动或目标负职责（抽取层关系）。",
+      "implementation": "UIE:responsibleFor（抽取层已定义）"
+    },
+    {
+      "relationId": "R34",
+      "name": "requires",
+      "labelZh": "要求",
+      "sourceTier": "C_engineering",
+      "sourceNote": "条令知识服务工程化扩展（本系统新增，非 DM2 原生）",
+      "domainRange": "Activity → Capability/Resource",
+      "definition": "活动对能力或资源的要求（抽取层关系）。",
+      "implementation": "UIE:requires（抽取层已定义）"
+    },
+    {
+      "relationId": "R35",
+      "name": "conflictsWith",
+      "labelZh": "冲突于",
+      "sourceTier": "C_engineering",
+      "sourceNote": "条令知识服务工程化扩展（本系统新增，非 DM2 原生）",
+      "domainRange": "Term/Assertion ↔ Term/Assertion",
+      "definition": "跨条令定义实质冲突或断言互斥，触发专家裁决。",
+      "implementation": "契约（一致性校验层已检测，本体待建）"
+    },
+    {
+      "relationId": "R36",
+      "name": "supersedes",
+      "labelZh": "替代",
+      "sourceTier": "C_engineering",
+      "sourceNote": "条令知识服务工程化扩展（本系统新增，非 DM2 原生）",
+      "domainRange": "NewVersion → OldVersion",
+      "definition": "条令/术语新版本替代旧版本，支撑版本演化。",
+      "implementation": "契约（规划）"
+    },
+    {
+      "relationId": "R37",
+      "name": "hasPedigree",
+      "labelZh": "具有谱系",
+      "sourceTier": "C_engineering",
+      "sourceNote": "条令知识服务工程化扩展（本系统新增，非 DM2 原生）",
+      "domainRange": "Thing → Pedigree",
+      "definition": "记录条目来源、推导过程与置信度，对应 DM2 Pedigree 跨切面。",
+      "implementation": "dm2:hasPedigree（数据属性已实现）"
+    }
+  ]
+}

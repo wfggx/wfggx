@@ -1,0 +1,101 @@
+{
+  "title": "条令知识服务系统 —— 四层本体知识架构口径定义（统一基线 V3.0）",
+  "version": "3.0",
+  "generated": "2026-12-11",
+  "status": "authoritative — 凡早期分册与本表口径不一致处，以本表为准",
+  "core_statement": "DM2 的 12 类数据组及其 37 类关系是基础本体；陆域领域抽取的术语与关联关系基于基础本体继承形成领域本体；以条令文本为输入抽取要素及关系、继承领域本体扩展形成业务本体；业务本体经 8 视角 52 视图多维展示，并打包为知识服务。",
+  "layers": [
+    {
+      "level": "L1",
+      "name": "基础本体",
+      "nameEn": "Foundation Ontology",
+      "input": "DoDAF v2.02 DM2 元模型",
+      "output": "12 类数据组顶层类 + 37 类关系契约 + 通用属性/公理",
+      "inherits": "无（最底层骨架）",
+      "stability": "高——跨领域稳定，不随条令版本变动",
+      "artifacts": [
+        "phase2/phase2_02_ontology/core/dm2_core.ttl",
+        "phase2/phase2_02_ontology/core/foundation_relations_37.json",
+        "phase2/phase2_02_ontology/shapes/term_shapes.ttl"
+      ],
+      "scale": "12 数据组 + 37 关系（7 基础构念 / 20 数据组语义 / 10 工程扩展）",
+      "note": "37 类关系按用户设计口径归纳；官方以 IDEAS 构念+数据组语义关系形式给出，未逐字列固定清单，工程扩展类已明确标注非 DM2 原生。"
+    },
+    {
+      "level": "L2",
+      "name": "领域本体",
+      "nameEn": "Domain Ontology",
+      "input": "陆域领域术语（FM 1-02 / FM 3-0 等）+ 权威分类清单",
+      "output": "陆域术语类 + 11 类权威分类骨架 + 术语关联关系",
+      "inherits": "继承 L1：每个术语/分类类 rdfs:subClassOf 唯一 DM2 数据组主类；跨组语义以侧面表达",
+      "stability": "中——随条令术语与权威清单更新",
+      "artifacts": [
+        "phase2/phase2_07_land/data/03_unified/unified_terms.json（2,120 条统一库）",
+        "phase2/phase2_07_land/data/03_unified/land_domain_ontology.ttl（8,576 三元组，1,996 陆域类）",
+        "phase2/phase2_10_business_ontologies/data/02_catalogs/catalog_*.json（11 类 186 权威节点）"
+      ],
+      "scale": "1,996 陆域术语类 + 186 权威节点（125 顶层类）",
+      "note": "口径修正：Phase2_10 的 JCA 九域、补给 I-X、编制层级等权威清单，本质是陆域领域的分类骨架（TBox 概念体系），归 L2 领域本体；其'业务本体'旧称不再使用。"
+    },
+    {
+      "level": "L3",
+      "name": "业务本体",
+      "nameEn": "Business Ontology",
+      "input": "陆域条令文本（FM 3-0 / JP 3-0 / ADRP 1-03 等）",
+      "output": "抽取要素实例（实体/关系/规则/度量/事件）+ ART 任务实例 + 证据锚点",
+      "inherits": "继承并扩展 L2：要素实例化领域本体类，新增业务层关系（derivedFrom/hasAspect/alignedTo/relatedTerm/basedOnAuthority 等），以证据层约束",
+      "stability": "低——随条令文本抽取增量演进",
+      "artifacts": [
+        "phase2/phase2_03_pipeline/output/abox_instances.ttl（4,158 三元组，680 条 derivedFrom）",
+        "phase2/phase2_08_tasks/data/03_ontology/task_domain_ontology.ttl（ART 248 任务类/实例）",
+        "phase2/phase2_09_uie_finetune/data/02_corpus/*.jsonl（5,000 条要素样本）"
+      ],
+      "scale": "ABox 4,158 三元组 + 531 规则要素 + 248 ART 任务 + 4158 证据绑定",
+      "note": "业务本体 = 条令文本抽取的要素及关系继承领域本体扩展后的实例层成果；这是'条令知识'从概念落到事实的关键一层。"
+    },
+    {
+      "level": "L4",
+      "name": "视图与知识服务层",
+      "nameEn": "View & Knowledge Service Layer",
+      "input": "L3 业务本体",
+      "output": "8 视角 52 视图多维投影 + 打包知识服务（检索/问答/推理/视图/可视化/API）",
+      "inherits": "投影 L3：视图即查询（SPARQL 投影），不冗余存储；服务封装业务本体能力",
+      "stability": "低——面向用户需求快速迭代",
+      "artifacts": [
+        "phase2/phase2_04_views/view_patterns.json（52 视图模式）",
+        "phase2/phase2_05_review_ui/API_CONTRACT.md（复核服务 API）",
+        "master_design_spec.md 第 8 章八项知识服务"
+      ],
+      "scale": "52 视图模式 + 8 视角 + 8 项知识服务",
+      "note": "视图是业务本体的多维展示窗口，服务是面向用户的交付形态；二者构成设计链条的终点。"
+    }
+  ],
+  "inheritance_chain": "L1 基础本体（12+37）→ L2 领域本体（陆域术语继承 12 类）→ L3 业务本体（条令要素继承领域本体扩展）→ L4 视图（8 视角 52 视图投影）+ 知识服务（打包）",
+  "relation_to_7layer_architecture": {
+    "note": "四层本体是知识资产视角（纵向主线），七层技术架构是实现视角（横向工程分层），二者正交、互为映射，非替代关系。",
+    "mapping": {
+      "L1 基础本体": "对应七层的 L2 基础本体层",
+      "L2 领域本体": "对应七层的 L1 术语标准层 + L3 领域本体层",
+      "L3 业务本体": "对应七层的 L4 要素抽取层 + L6 语义网络层",
+      "L4 视图与服务": "对应七层的 L5 视图组织层 + L7 知识服务层"
+    }
+  },
+  "terminology_corrections": [
+    {
+      "term": "业务本体",
+      "old_usage": "Phase2_10 报告与集成分册 4.5a 把 JCA 九域/补给 I-X/编制层级等权威分类骨架称为'业务本体'",
+      "new_usage": "统一指 L3：条令文本抽取要素及关系、继承领域本体扩展形成的实例层成果",
+      "reclassified": "权威分类骨架重新归为 L2 领域本体的分类体系；其标题在本文本中改称'领域本体分类骨架'"
+    },
+    {
+      "term": "领域本体",
+      "old_usage": "部分章节与'基础本体+术语'混用",
+      "new_usage": "统一指 L2：陆域术语与关联关系基于 L1 继承形成的领域概念层"
+    },
+    {
+      "term": "基础本体",
+      "old_usage": "仅指 12 类数据组",
+      "new_usage": "统一指 L1：12 类数据组 + 37 类关系 + 通用属性公理的完整契约"
+    }
+  ]
+}
