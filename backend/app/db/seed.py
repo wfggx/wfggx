@@ -38,6 +38,12 @@ def seed_all(engine: Engine) -> dict:
         count_terms = conn.execute(text("SELECT COUNT(*) FROM term")).scalar_one()
         if count_terms == 0:
             _seed_terms(conn)
+        count_edges = conn.execute(text("SELECT COUNT(*) FROM ontology_edge")).scalar_one()
+        if count_edges == 0:
+            _seed_graph(conn)
+        count_display = conn.execute(text("SELECT COUNT(*) FROM view_display_config")).scalar_one()
+        if count_display == 0:
+            _seed_view_display(conn)
     return verify_seed(engine)
 
 
@@ -177,6 +183,132 @@ def _seed_ontology(conn) -> None:
     logger.info("种子：L0 本体节点导入完成（%d）", len(groups))
 
 
+# domain_group 文本 token -> 12 个 L0 数据组的同义词映射（用于构造可遍历的语义边）
+_GROUP_SYNONYMS: dict[str, list[str]] = {
+    "performer": ["Person", "Organization"],
+    "resource": ["System"],
+    "goal": ["Objective"],
+    "evidence": ["Information"],
+    "service": ["Capability"],
+    "project": ["Activity"],
+    "thing": [],
+    "pedigree": ["Information"],
+    "authoritysource": ["Information"],
+    "art task": ["Activity"],
+    "datagroup": ["Data"],
+    "term": ["Information"],
+    "businessclass": ["Data"],
+}
+
+
+def _tokens_to_groups(raw: str) -> list[str]:
+    """把 'Capability/Service' 之类 token 串解析为标准数据组名列表。"""
+    groups: list[str] = []
+    canonical = {"Activity", "Capability", "Data", "Event", "Information", "Location",
+                 "Measure", "Objective", "Organization", "Person", "Rule", "System"}
+    for token in (raw or "").replace("→", "/").split("/"):
+        tok = token.strip()
+        if not tok:
+            continue
+        if tok in canonical:
+            groups.append(tok)
+        else:
+            groups.extend(_GROUP_SYNONYMS.get(tok.lower(), []))
+    return list(dict.fromkeys(groups))
+
+
+def _seed_graph(conn) -> None:
+    """从 implemented 关系契约构造本体边 + 传递闭包（自反 + 最短深度）。
+
+    一期只实现 impl_status='implemented' 的 12 条契约，闭包按最短路径记录到 depth<=5。
+    影响分析据此遍历祖先/后代。
+    """
+    node_by_group = {
+        r[0]: r[1] for r in conn.execute(
+            text("SELECT data_group, id FROM ontology_node WHERE layer='L0'")
+        ).all()
+    }
+    # 自反闭包：每个节点 depth=0
+    for nid in node_by_group.values():
+        conn.execute(
+            text("INSERT OR IGNORE INTO ontology_closure(ancestor_id,descendant_id,depth) "
+                 "VALUES(:n,:n,0)"),
+            {"n": nid},
+        )
+
+    edges: set[tuple[int, int, str]] = set()
+    contracts = conn.execute(
+        text("SELECT code, domain_group FROM relation_contract "
+             "WHERE impl_status='implemented'")
+    ).mappings().all()
+    for c in contracts:
+        domain_group = c["domain_group"] or ""
+        if "→" not in domain_group:
+            continue
+        left, right = domain_group.split("→", 1)
+        srcs = [node_by_group[g] for g in _tokens_to_groups(left) if g in node_by_group]
+        tgts = [node_by_group[g] for g in _tokens_to_groups(right) if g in node_by_group]
+        for s in srcs:
+            for t in tgts:
+                if s != t:
+                    edges.add((s, t, c["code"]))
+
+    for s, t, code in sorted(edges):
+        conn.execute(
+            text("INSERT OR IGNORE INTO ontology_edge(source_id,target_id,relation_code,impl_status,"
+                 "created_at) VALUES(:s,:t,:c,'implemented',datetime('now'))"),
+            {"s": s, "t": t, "c": code},
+        )
+
+    # 传递闭包：BFS 最短深度，depth 1..5
+    adj: dict[int, set[int]] = {}
+    for s, t, _ in edges:
+        adj.setdefault(s, set()).add(t)
+    best: dict[tuple[int, int], int] = {}
+    for start in node_by_group.values():
+        frontier = {start}
+        for depth in range(1, 6):
+            nxt: set[int] = set()
+            for node in frontier:
+                for nb in adj.get(node, ()):
+                    if (start, nb) not in best:
+                        best[(start, nb)] = depth
+                        nxt.add(nb)
+            frontier = nxt
+            if not frontier:
+                break
+    for (a, d), depth in best.items():
+        conn.execute(
+            text("INSERT OR IGNORE INTO ontology_closure(ancestor_id,descendant_id,depth) "
+                 "VALUES(:a,:d,:dep)"),
+            {"a": a, "d": d, "dep": depth},
+        )
+    logger.info("种子：本体图导入完成（%d 边 / %d 闭包）", len(edges), len(best) + len(node_by_group))
+
+
+def _seed_view_display(conn) -> None:
+    """从视图种子为 52 视图写入 display_config（实体/关系类型、coverage），供裁剪投影使用。"""
+    seed = _load("dodaf_views_seed.json")
+    count = 0
+    for vp in seed["viewpoints"]:
+        for view in vp["views"]:
+            cfg = {
+                "coverage": view.get("coverage"),
+                "entityTypes": view.get("entity_types", []),
+                "relCodes": view.get("rel_codes", []),
+                "mode": view.get("mode"),
+                "kind": view.get("kind"),
+                "questionZh": view.get("question_zh"),
+            }
+            conn.execute(
+                text("INSERT OR IGNORE INTO view_display_config(view_code,config_json,updated_at) "
+                     "VALUES(:c,:j,datetime('now'))"),
+                {"c": view["code"], "j": json.dumps(cfg, ensure_ascii=False)},
+            )
+            count += 1
+    logger.info("种子：视图显示配置导入完成（%d）", count)
+
+
 def verify_seed(engine: Engine) -> dict:
     """断言种子完整性，返回校验报告。"""
     with engine.connect() as conn:
@@ -198,6 +330,9 @@ def verify_seed(engine: Engine) -> dict:
                 text("SELECT impl_status, COUNT(*) FROM relation_contract GROUP BY impl_status")
             ).all()
         }
+        ontology_edges = conn.execute(text("SELECT COUNT(*) FROM ontology_edge")).scalar_one()
+        closure_rows = conn.execute(text("SELECT COUNT(*) FROM ontology_closure")).scalar_one()
+        display_configs = conn.execute(text("SELECT COUNT(*) FROM view_display_config")).scalar_one()
     report = {
         "viewpoints": viewpoints,
         "views": views,
@@ -205,6 +340,9 @@ def verify_seed(engine: Engine) -> dict:
         "gap_triplet_ok": gap_ok,
         "contracts": contracts,
         "impl_status": impl,
+        "ontology_edges": ontology_edges,
+        "closure_rows": closure_rows,
+        "display_configs": display_configs,
     }
     passed = (
         viewpoints == 8 and views == 52

@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from app.api.v1 import (alignment, auth, documents, extraction, instances,
-                        lifecycle, review, system, views)
+from app.api.v1 import (alignment, auth, documents, extraction, impact, instances,
+                        lifecycle, review, subsets, system, views)
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
@@ -17,4 +17,6 @@ api_router.include_router(review.conflict_router)
 api_router.include_router(lifecycle.router)
 api_router.include_router(instances.router)
 api_router.include_router(views.router)
+api_router.include_router(subsets.router)
+api_router.include_router(impact.router)
 api_router.include_router(system.router)
