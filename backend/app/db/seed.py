@@ -35,7 +35,43 @@ def seed_all(engine: Engine) -> dict:
         count_nodes = conn.execute(text("SELECT COUNT(*) FROM ontology_node WHERE layer='L0'")).scalar_one()
         if count_nodes == 0:
             _seed_ontology(conn)
+        count_terms = conn.execute(text("SELECT COUNT(*) FROM term")).scalar_one()
+        if count_terms == 0:
+            _seed_terms(conn)
     return verify_seed(engine)
+
+
+def _seed_terms(conn) -> None:
+    """术语种子：canonical 入 term，别名/缩写入 term_alt_label（继承 term_mapping 资产）。"""
+    seed = _load("term_seed.json")
+    for t in seed.get("terms", []):
+        canonical = t.get("canonical")
+        if not canonical:
+            continue
+        r = conn.execute(
+            text(
+                "INSERT OR IGNORE INTO term(source,canonical,language,definition,domain,classification,"
+                "created_at,updated_at) VALUES('seed',:c,:lang,:def,:dom,:cl,datetime('now'),datetime('now'))"
+            ),
+            {"c": canonical, "lang": t.get("language", "en"), "def": t.get("definition"),
+             "dom": t.get("domain"), "cl": int(t.get("classification", 0))},
+        )
+        term_id = r.lastrowid
+        if not term_id:  # 已存在则取回
+            row = conn.execute(
+                text("SELECT id FROM term WHERE canonical=:c AND source='seed'"), {"c": canonical}
+            ).first()
+            term_id = row[0] if row else None
+        for alt in t.get("alts", []):
+            if not alt.get("label"):
+                continue
+            conn.execute(
+                text("INSERT OR IGNORE INTO term_alt_label(term_id,label,label_type,language) "
+                     "VALUES(:tid,:l,:lt,:lang)"),
+                {"tid": term_id, "l": alt["label"], "lt": alt.get("label_type", "synonym"),
+                 "lang": alt.get("language")},
+            )
+    logger.info("种子：术语导入完成（%d 条）", len(seed.get("terms", [])))
 
 
 def _seed_views(conn) -> None:

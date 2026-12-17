@@ -2,7 +2,7 @@
 
 > 把条令文档经**可追溯的半自动流水线**转化为 DoDAF 结构化知识，供分析员在内网做本体浏览、要素抽取、四维归属、视图投影、影响分析与按需裁剪；每条结论都能回溯到原文页码与段落。
 
-**状态：M0 + M1 地基交付**（可启动、可验证、可运维的地基，非完整系统）。
+**状态：M0 + M1 + M2 + M3 交付**（主链已打通至「抽取→闸门」，可启动、可验证、可运维，非完整系统）。
 
 ## 技术栈
 
@@ -78,11 +78,12 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8765
 ## 验证
 
 ```bash
-# 单元测试（安全/解析器/密级）
-python -m pytest tests/test_security.py tests/test_parser.py -q
+# 单元测试（安全/解析器/闸门C1~C9/三级降级熔断，27 项）
+python -m pytest tests/test_security.py tests/test_parser.py tests/test_validator.py tests/test_ai_provider.py -q
 
-# 端到端冒烟（需服务已启动，22 项断言）
-python tests/smoke_test.py
+# 端到端冒烟（需服务已启动）
+python tests/smoke_test.py          # M0/M1 主链 22 项断言
+python tests/smoke_m2m3.py          # M2/M3 主链 18 项断言（对齐→裁决→抽取→闸门）
 ```
 
 ## 核心接口（本期已实现）
@@ -100,6 +101,12 @@ python tests/smoke_test.py
 | PUT | `/api/v1/documents/{id}/profile` | 保存/确认画像 |
 | POST | `/api/v1/documents/{id}/structure/parse` | 解析分段（段2，幂等） |
 | GET | `/api/v1/documents/{id}/paragraphs` | 段落（带页/字符锚点） |
+| POST | `/api/v1/documents/{id}/term-alignment/analyze` | 术语对齐候选（段4，幂等，五分类） |
+| GET | `/api/v1/documents/{id}/term-alignment` | 对齐候选列表（按 decision/matchType 筛选） |
+| POST | `/api/v1/term-alignment/{id}/decision` | 对齐裁决（写审计） |
+| POST | `/api/v1/extraction/jobs` | 创建抽取任务（段5-6，三级降级+闸门，202，幂等） |
+| GET | `/api/v1/extraction/jobs/{id}` | 任务状态/进度/通道轨迹 |
+| GET | `/api/v1/extraction/jobs/{id}/results` | 候选结果（conforms/置信度/证据/闸门违规） |
 | GET | `/api/v1/health` `/ready` `/me/stats` | 健康/就绪/统计 |
 
 统一信封 `{code, data, message}`，`code=0` 成功。错误码见设计文档第七篇。
@@ -110,7 +117,10 @@ python tests/smoke_test.py
 - **审计 append-only**：DDL 触发器禁止 UPDATE/DELETE。
 - **密钥不落地**：`.env` 已 gitignore，日志对 token/password 自动脱敏，生产强制 ≥32 字节 JWT 密钥。
 - **密码加盐哈希**：PBKDF2-SHA256 20 万次迭代。
+- **幻觉防护硬门禁**：AI 输出一律为候选；闸门 C1~C9 中任一 error 违规即 `conforms=false`，无证据（C8）必拦；违规进 pending 不进正式图谱。
+- **AI 三级降级**：cloud(OpenAI兼容,仅配置完整) → ollama(回环) → rule(常驻离线兜底)；按级独立熔断（3 次/600s）、重试≤2、并发≤2；密钥仅环境变量注入，不入库/不进日志。
 
 ## 后续里程碑
 
-M2 术语对齐 → M3 要素抽取（三级降级 + 闸门 C1~C9）→ M4 归属与视图 → M5 复核发布 → M6 查询裁剪 → M7 可运维 → M8 灌数与验收。详见设计文档第 13 节实施路线。
+M4 归属与视图 → M5 复核发布 → M6 查询裁剪 → M7 可运维 → M8 灌数与验收。详见设计文档第 13 节实施路线。
+（已完成 M0 地基、M1 入库解析、M2 术语对齐、M3 要素抽取+闸门。）

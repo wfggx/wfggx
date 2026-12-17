@@ -1,0 +1,194 @@
+{
+  "source": "v2_seed/pilot/term_mapping.json",
+  "version": "1.0",
+  "terms": [
+    {
+      "canonical": "joint operations",
+      "language": "en",
+      "definition": "A general term to describe military actions conducted by joint forces and those Service forces employed in specified command relationships with each other, which of themselves, do not establish joint forces.",
+      "domain": "Activity",
+      "classification": 0,
+      "alts": [
+        {
+          "label": "联合作战",
+          "label_type": "synonym",
+          "language": "zh"
+        }
+      ]
+    },
+    {
+      "canonical": "joint force",
+      "language": "en",
+      "definition": "A general term applied to a force composed of significant elements, assigned or attached, of two or more Military Departments operating under a single joint force commander.",
+      "domain": "Performer",
+      "classification": 0,
+      "alts": [
+        {
+          "label": "联合部队",
+          "label_type": "synonym",
+          "language": "zh"
+        }
+      ]
+    },
+    {
+      "canonical": "joint force commander",
+      "language": "en",
+      "definition": "A general term applied to a force composed of significant elements, assigned or attached, of two or more Military Departments operating under a single joint force commander.",
+      "domain": "Performer",
+      "classification": 0,
+      "alts": [
+        {
+          "label": "JFC",
+          "label_type": "abbr",
+          "language": "en"
+        },
+        {
+          "label": "联合部队指挥官",
+          "label_type": "synonym",
+          "language": "zh"
+        }
+      ]
+    },
+    {
+      "canonical": "unity of command",
+      "language": "en",
+      "definition": "The operation of all forces under a single responsible commander who has the requisite authority to direct and employ those forces in pursuit of a common purpose.",
+      "domain": "Rule",
+      "classification": 0,
+      "alts": [
+        {
+          "label": "统一指挥",
+          "label_type": "synonym",
+          "language": "zh"
+        }
+      ]
+    },
+    {
+      "canonical": "joint functions",
+      "language": "en",
+      "definition": "Related capabilities and activities placed into six basic groups of command and control, intelligence, fires, movement and maneuver, protection, and sustainment to help joint force commanders synchronize, integrate, and direct joint operations.",
+      "domain": "Capability",
+      "classification": 0,
+      "alts": [
+        {
+          "label": "联合职能",
+          "label_type": "synonym",
+          "language": "zh"
+        }
+      ]
+    },
+    {
+      "canonical": "joint fires",
+      "language": "en",
+      "definition": "Fires delivered during the employment of forces from two or more components in coordinated action to produce desired effects in support of a common objective.",
+      "domain": "ResourceFlow",
+      "classification": 0,
+      "alts": [
+        {
+          "label": "联合火力",
+          "label_type": "synonym",
+          "language": "zh"
+        }
+      ]
+    },
+    {
+      "canonical": "joint operations area",
+      "language": "en",
+      "definition": "An area of land, sea, and airspace, defined by a geographic combatant commander or subordinate unified commander, in which a joint force commander conducts military operations.",
+      "domain": "Location",
+      "classification": 0,
+      "alts": [
+        {
+          "label": "JOA",
+          "label_type": "abbr",
+          "language": "en"
+        },
+        {
+          "label": "联合作战区域",
+          "label_type": "synonym",
+          "language": "zh"
+        }
+      ]
+    },
+    {
+      "canonical": "measure of effectiveness",
+      "language": "en",
+      "definition": "A criterion used to assess changes in system behavior, capability, or operational environment that is tied to measuring the attainment of an end state, achievement of an objective, or creation of an effect.",
+      "domain": "Measure",
+      "classification": 0,
+      "alts": [
+        {
+          "label": "MOE",
+          "label_type": "abbr",
+          "language": "en"
+        },
+        {
+          "label": "效果度量",
+          "label_type": "synonym",
+          "language": "zh"
+        }
+      ]
+    },
+    {
+      "canonical": "objective",
+      "language": "en",
+      "definition": "The desired result of military operations, or the physical object or geographic area to be captured or destroyed.",
+      "domain": "Goals",
+      "classification": 0,
+      "alts": [
+        {
+          "label": "目标",
+          "label_type": "synonym",
+          "language": "zh"
+        }
+      ]
+    },
+    {
+      "canonical": "rules of engagement",
+      "language": "en",
+      "definition": "Directives issued by competent military authority that delineate the circumstances and limitations under which United States forces will initiate and/or continue combat engagement with other forces encountered.",
+      "domain": "Rule",
+      "classification": 0,
+      "alts": [
+        {
+          "label": "ROE",
+          "label_type": "abbr",
+          "language": "en"
+        },
+        {
+          "label": "交战规则",
+          "label_type": "synonym",
+          "language": "zh"
+        }
+      ]
+    },
+    {
+      "canonical": "combat power",
+      "language": "en",
+      "definition": "The total means of destructive, constructive, and information capabilities that a military unit or formation can apply at a given time.",
+      "domain": "Capability",
+      "classification": 0,
+      "alts": [
+        {
+          "label": "战斗力",
+          "label_type": "synonym",
+          "language": "zh"
+        }
+      ]
+    },
+    {
+      "canonical": "strategic objectives",
+      "language": "en",
+      "definition": "The broad, long-range goals derived from national strategy that military operations must support.",
+      "domain": "Goals",
+      "classification": 0,
+      "alts": [
+        {
+          "label": "战略目标",
+          "label_type": "synonym",
+          "language": "zh"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,152 @@
+"""要素抽取领域服务（灌数段5-6）：三级降级 → 契约闸门 → 入库。
+
+- 前置：画像 confirmed（未确认禁止抽取，42200）。
+- 逐段调用 DegradedProvider.complete，产出 CandidatePayload → 逐条过 C1~C9。
+- conforms 判定：存在 error 违规→不入库正式知识，候选仍以 pending 落 extraction_result 供复核。
+- evidence 必入库（有 evidence 的候选），无证据候选 C8 拒绝但保留审计轨迹。
+- 幂等键 + progress_json 支持断点续跑；通道轨迹（channel_used/degraded_from）写审计。
+"""
+from __future__ import annotations
+
+import json
+import logging
+from datetime import datetime, timezone
+
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from app.core.errors import BadRequestError
+from app.domain.services import audit_service
+from app.domain.services.validator import ValidationContext, validate_candidate
+from app.infrastructure.ai.provider import DegradedProvider
+from app.infrastructure.ai.prompts import CANDIDATE_SCHEMA, render_extraction_system
+from app.infrastructure.ai import rule_extractor
+from app.infrastructure.repositories import document_repo, extraction_repo
+
+# 单例降级编排器（熔断状态跨请求保持）
+_provider: DegradedProvider | None = None
+
+
+def _get_provider() -> DegradedProvider:
+    global _provider
+    if _provider is None:
+        _provider = DegradedProvider(rule_extract_fn=rule_extractor.extract)
+    return _provider
+
+
+def _build_context(db: Session) -> ValidationContext:
+    """从 DB 装配闸门上下文（本体节点、关系契约、已有边、术语库）。"""
+    nodes, node_ids, node_kinds = [], set(), {}
+    for r in db.execute(text("SELECT code,iri,label_zh,layer,data_group FROM ontology_node")):
+        nid = r[0] or r[1]
+        node_ids.add(str(nid))
+        node_ids.add(str(r[1]))
+        node_kinds[str(nid)] = r[4] or ""
+        nodes.append({"code": r[0], "iri": r[1], "label_zh": r[2], "layer": r[3], "data_group": r[4]})
+    rdom, rrange = {}, {}
+    for r in db.execute(text("SELECT code,domain_group,range_group FROM relation_contract")):
+        rdom[r[0]] = r[1] or ""
+        rrange[r[0]] = r[2] or ""
+    edges = {(r[0], r[1]) for r in db.execute(text("SELECT source_id,target_id FROM ontology_edge"))}
+    terms = {r[0].strip().lower() for r in db.execute(text("SELECT canonical FROM term"))}
+    return ValidationContext(node_ids=node_ids, node_kinds=node_kinds,
+                             relation_domains=rdom, relation_ranges=rrange,
+                             edges=edges, known_terms=terms)
+
+
+def create_job(db: Session, *, document_id: int, version_id: int, idempotency_key: str,
+               user_id: int, user_name: str) -> dict:
+    """段5-6：创建并执行抽取任务（幂等）。"""
+    # 画像确认门禁
+    profile = document_repo.get_profile(db, version_id)
+    if not profile or profile.get("profile_status") != "confirmed":
+        raise BadRequestError("画像未确认，禁止抽取")
+    ver = document_repo.get_version(db, version_id)
+    if not ver or ver["document_id"] != document_id:
+        raise BadRequestError("版本不属于该文档")
+
+    existing = extraction_repo.get_job_by_key(db, idempotency_key)
+    if existing:
+        return existing
+
+    paragraphs, _ = document_repo.list_paragraphs(db, version_id, None, 10000, 0)
+    if not paragraphs:
+        raise BadRequestError("无可抽取段落，请先解析分段")
+
+    ctx = _build_context(db)
+    node_list = [
+        {"code": nid, "label_zh": nid, "data_group": ctx.node_kinds.get(nid, ""), "layer": "L0"}
+        for nid in sorted(ctx.node_ids) if nid
+    ][:50]
+
+    job = extraction_repo.create_job(
+        db, document_id=document_id, version_id=version_id, key=idempotency_key,
+        source_range={"para_count": len(paragraphs), "version_id": version_id},
+        params={"llm_mode": _get_provider().channel_used or "rule"},
+    )
+    extraction_repo.update_job(db, job["id"], status="running",
+                               started_at=datetime.now(timezone.utc).isoformat())
+
+    provider = _get_provider()
+    done = failed = conform_count = 0
+    channels: set[str] = set()
+    for p in paragraphs:
+        para_text = p["text"]
+        messages = [
+            {"role": "system", "content": render_extraction_system(
+                node_list, p["id"], p["page_no"], para_text)},
+            {"role": "user", "content": "请抽取知识候选。"
+             + "__KG_CONTEXT__" + json.dumps({
+                 "text": para_text, "para_id": p["id"], "page_no": p["page_no"],
+                 "node_codes": [n["code"] for n in node_list],
+             }, ensure_ascii=False)},
+        ]
+        try:
+            env = provider.complete(messages, CANDIDATE_SCHEMA, temperature=0)
+            channels.add(env.meta.get("channel_used", "rule"))
+            items = (env.data or {}).get("items", [])
+            pctx = ValidationContext(**{**ctx.__dict__, "paragraph_text": para_text})
+            for item in items:
+                r = validate_candidate(item, pctx)
+                conforms = r.conforms
+                # 机器候选统一记 source_channel='llm'，provider 记真实通道
+                result_id = extraction_repo.insert_result(
+                    db, job_id=job["id"], para_id=p["id"], source_channel="llm",
+                    provider=env.meta.get("provider"), confidence=item.get("confidence"),
+                    payload=item, conforms=conforms,
+                    violations=[v.__dict__ for v in r.violations],
+                )
+                ev = item.get("evidence") or {}
+                if ev.get("quote"):
+                    extraction_repo.insert_evidence(
+                        db, result_id=result_id, para_id=p["id"], quote=ev["quote"],
+                        char_start=ev.get("char_start", 0), char_end=ev.get("char_end", 0),
+                        page_no=ev.get("page_no", p["page_no"]), source_hash="",
+                    )
+                conform_count += int(conforms)
+            done += 1
+        except Exception as exc:  # noqa: BLE001 - 单段失败记 error 可续跑
+            failed += 1
+            logging.getLogger(__name__).warning("段落 %s 抽取失败: %s", p["id"], exc)
+
+    progress = {"total": len(paragraphs), "done": done, "failed": failed, "conforms": conform_count}
+    channel_used = sorted(channels)[0] if channels else "rule"
+    extraction_repo.update_job(
+        db, job["id"], status="done", channel_used=channel_used,
+        degraded_from_json=json.dumps(provider.degraded_from, ensure_ascii=False),
+        progress_json=json.dumps(progress, ensure_ascii=False),
+        finished_at=datetime.now(timezone.utc).isoformat(),
+    )
+    audit_service.record(
+        db, user_id, user_name, "extraction_run", "extraction_job",
+        resource_id=str(job["id"]),
+        after={"channel": channel_used, "degraded_from": provider.degraded_from, **progress},
+    )
+    db.commit()
+    return extraction_repo.get_job(db, job["id"])  # type: ignore[return-value]
+
+
+def llm_status() -> dict:
+    """供 /health 反映当前通道与熔断状态。"""
+    p = _get_provider()
+    return {"channel": p.channel_used, "breakers": p.breaker_states()}

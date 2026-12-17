@@ -30,10 +30,17 @@ def health(db: Session = Depends(get_db)):
             counts[table] = db.execute(text(f"SELECT COUNT(*) FROM {table}")).scalar_one()
     except Exception:
         pass
+    # AI 通道与熔断状态（继承：health 反映当前通道）
+    try:
+        from app.domain.services.extraction_service import llm_status
+        ai = llm_status()
+    except Exception:
+        ai = {"channel": _settings.llm_mode, "breakers": {}}
     return ok({
         "status": "healthy" if db_status == "ok" else "degraded",
         "db": db_status,
         "llm_channel": _settings.llm_mode,
+        "ai": ai,
         "data_scale": counts,
         "ts": datetime.now(timezone.utc).isoformat(),
     })
