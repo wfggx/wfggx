@@ -6,9 +6,12 @@
 - lifecycle upsert 7态/非法迁移422/publish 一致性门禁
 - viewpoints 8 / views 52 / 视图 rows(gap 三件套)
 """
+import uuid
+
 import httpx
 
 BASE = "http://127.0.0.1:8765/api/v1"
+RK = uuid.uuid4().hex[:10]  # 每次运行唯一，避免命中历史幂等缓存
 c = httpx.Client(base_url=BASE, timeout=90)
 passed = failed = 0
 
@@ -49,12 +52,12 @@ sample = """===== PAGE 1 =====
 """
 r = c.post("/documents", data={"classification": "1", "title": "M4M5测试条令"},
            files={"file": ("d.txt", sample.encode(), "text/plain")},
-           headers={**h, "Idempotency-Key": "m45-import"})
+           headers={**h, "Idempotency-Key": f"m45-import-{RK}"})
 check("导入文档", r.status_code == 200, body(r))
 did = body(r)["data"]["documentId"]
 vid = body(r)["data"]["versionId"]
 r = c.post(f"/documents/{did}/structure/parse", data={"version_id": str(vid)},
-           headers={**h, "Idempotency-Key": "m45-parse"})
+           headers={**h, "Idempotency-Key": f"m45-parse-{RK}"})
 check("解析分段", r.status_code == 200, body(r))
 r = c.put(f"/documents/{did}/profile", json={
     "classification": 1, "confirm": True,
@@ -62,7 +65,7 @@ r = c.put(f"/documents/{did}/profile", json={
 }, headers=h)
 check("画像确认", r.status_code == 200, body(r))
 r = c.post("/extraction/jobs", json={"documentId": did, "versionId": vid},
-           headers={**h, "Idempotency-Key": "m45-extract"})
+           headers={**h, "Idempotency-Key": f"m45-extract-{RK}"})
 check("创建抽取任务", r.status_code == 202, body(r))
 jid = body(r)["data"]["id"]
 r = c.get(f"/extraction/jobs/{jid}/results?conforms=1", headers=h)
@@ -75,17 +78,22 @@ if not conf_items:
 result_id = conf_items[0]["id"]
 
 # 3. 复核队列（自动入队：抽取时 conforms 候选进队列？需确认；否则手动验证决策端点）
-r = c.get("/review/queue", headers=h)
+r = c.get("/review/queue?status=pending&limit=100", headers=h)
 q = body(r).get("data", {})
 print("  复核队列总数:", q.get("total"))
 check("复核队列可查", r.status_code == 200, body(r))
 # 若队列为空，直接对 result 决策（decide 要求队列存在）——这里应已有自动入队
 queue_items = q.get("items", [])
-extraction_q = [it for it in queue_items if it.get("targetType") == "extraction_result"]
+# 只认本次抽取产生的候选（按 result id 匹配），避免命中历史已处理项导致 409
+own_result_ids = {it["id"] for it in conf_items}
+extraction_q = [it for it in queue_items
+                if it.get("targetType") == "extraction_result"
+                and it.get("targetId") in own_result_ids
+                and it.get("status") == "pending"]
 check("抽取候选已入复核队列", len(extraction_q) > 0, queue_items[:3])
 
 # 4. 复核决策：approved 提升为正式实例
-target = extraction_q[0]["targetId"] if extraction_q else result_id
+target = extraction_q[0]["targetId"] if extraction_q else conf_items[0]["id"]
 r = c.post(f"/review/extraction_result/{target}/decision",
            json={"decision": "approved", "note": "冒烟测试采纳"}, headers=h)
 check("复核决策approved", r.status_code == 200, body(r))
@@ -187,12 +195,13 @@ r = c.get("/views/AV-1/rows", headers=h)
 check("视图投影rows可查", r.status_code == 200 and "rows" in body(r).get("data", {}), body(r))
 
 # 13. 密级过滤：低密级用户看不到高密级实例
+low_user = f"low_clear_{RK}"
 r = c.post("/auth/users", json={
-    "username": "low_clear", "displayName": "低密级用户", "password": "Low@12345",
+    "username": low_user, "displayName": "低密级用户", "password": "Low@12345",
     "role": "analyst", "maxClearance": 0
 }, headers=h)
 check("创建低密级用户", r.status_code == 200, body(r))
-r = c.post("/auth/login", json={"username": "low_clear", "password": "Low@12345"})
+r = c.post("/auth/login", json={"username": low_user, "password": "Low@12345"})
 low_h = {"Authorization": f"Bearer {body(r)['data']['access_token']}"}
 # 实例密级1，低密级(max=0)详情应被拒403
 r = c.get(f"/instances/{conf_items[0].get('id', 1)}", headers=low_h)

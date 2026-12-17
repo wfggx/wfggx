@@ -6,11 +6,13 @@ from __future__ import annotations
 
 import io
 import sys
+import uuid
 from pathlib import Path
 
 import httpx
 
 BASE = "http://127.0.0.1:8765/api/v1"
+RK = uuid.uuid4().hex[:10]
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 PASS = 0
@@ -115,12 +117,13 @@ def main() -> None:
 
     print("\n== 10. 密级越权隔离 ==")
     # 建一个 analyst 用户密级=0
+    low_user = f"lowuser_{RK}"
     r = c.post("/auth/users", json={
-        "username": "lowuser", "displayName": "低密级用户", "password": "Low@12345",
+        "username": low_user, "displayName": "低密级用户", "password": "Low@12345",
         "role": "analyst", "maxClearance": 0,
     }, headers=headers)
     check("创建低密级用户", r.status_code == 200, str(r.json())[:200])
-    r = c.post("/auth/login", json={"username": "lowuser", "password": "Low@12345"})
+    r = c.post("/auth/login", json={"username": low_user, "password": "Low@12345"})
     low_token = r.json().get("data", {}).get("accessToken")
     if low_token:
         low_headers = {"Authorization": f"Bearer {low_token}"}
