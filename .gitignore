@@ -45,3 +45,6 @@ desktop.ini
 # 日志
 *.log
 logs/
+
+# 浏览器验收截图
+frontend/.e2e-shots/

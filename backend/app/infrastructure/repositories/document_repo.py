@@ -77,17 +77,22 @@ _LATEST_VERSION = (
 )
 
 
-def list_documents(db: Session, max_clearance: int, limit: int, offset: int) -> tuple[list[dict], int]:
+def list_documents(db: Session, max_clearance: int, limit: int, offset: int,
+                   q: str | None = None) -> tuple[list[dict], int]:
     where = "deleted_at IS NULL AND classification <= :mc"
+    params: dict[str, object] = {"mc": max_clearance}
+    if q:
+        where += " AND (title LIKE :q OR doc_no LIKE :q)"
+        params["q"] = f"%{q}%"
     total = db.execute(
-        text(f"SELECT COUNT(*) FROM document WHERE {where}"), {"mc": max_clearance}
+        text(f"SELECT COUNT(*) FROM document WHERE {where}"), params
     ).scalar_one()
     rows = db.execute(
         text(
             f"SELECT *, {_LATEST_VERSION} FROM document WHERE {where} "
             "ORDER BY id DESC LIMIT :lim OFFSET :off"
         ),
-        {"mc": max_clearance, "lim": limit, "off": offset},
+        {**params, "lim": limit, "off": offset},
     ).mappings().all()
     return [dict(r) for r in rows], total
 

@@ -65,12 +65,14 @@ async def import_document(
 
 @router.get("")
 def list_documents(
-    page: int = 1, limit: int = 20,
+    page: int = 1, limit: int = 20, q: str | None = None,
     db: Session = Depends(get_db),
     user: CurrentUser = Depends(get_current_user),
 ):
     limit = min(max(limit, 1), 100)
-    rows, total = document_repo.list_documents(db, user.max_clearance, limit, (page - 1) * limit)
+    rows, total = document_repo.list_documents(
+        db, user.max_clearance, limit, (page - 1) * limit, q=(q or "").strip() or None
+    )
     return ok({"items": [_doc_dto(r) for r in rows], "total": total, "page": page, "limit": limit})
 
 

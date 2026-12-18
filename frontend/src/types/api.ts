@@ -11,6 +11,7 @@ export interface Paged<T> {
   total?: number
   page?: number
   pageSize?: number
+  limit?: number
 }
 
 /** 登录 */

@@ -1,15 +1,21 @@
 import { useState } from 'react'
 import { Boxes, FileSearch, Rocket, X } from 'lucide-react'
-import { PageHead, Loading, ErrorBox, Empty, AsyncButton, useAsync, useToast } from '@/components/ui'
+import { PageHead, Loading, ErrorBox, Empty, AsyncButton, Pagination, useAsync, useToast, useDebounced } from '@/components/ui'
 import { instancesApi } from '@/lib/api'
 import { label, clearanceClass } from '@/lib/labels'
 import type { Instance } from '@/types/api'
 
 export default function Instances() {
   const toast = useToast()
-  const [search, setSearch] = useState('')
+  const [query, setQuery] = useState('')
+  const search = useDebounced(query)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(20)
   const [detail, setDetail] = useState<Instance | null>(null)
-  const instances = useAsync(() => instancesApi.list(search ? { q: search } : { limit: 100 }), [search])
+  const instances = useAsync(
+    () => instancesApi.list({ page, limit: pageSize, ...(search ? { q: search } : {}) }),
+    [search, page, pageSize]
+  )
   const evidence = useAsync(
     () => detail ? instancesApi.evidence(detail.id) : Promise.resolve({ items: [] }),
     [detail?.id]
@@ -30,39 +36,40 @@ export default function Instances() {
         title="知识实例"
         desc="浏览已沉淀的知识，查看原文证据与生命周期状态；点击行查看详情"
         actions={
-          <input className="input" style={{ width: 220 }} value={search}
-            onChange={e => setSearch(e.target.value)} placeholder="搜索标签…" />
+          <input className="input" style={{ width: 220 }} value={query}
+            onChange={e => { setQuery(e.target.value); setPage(1) }} placeholder="搜索标签…" />
         }
       />
       <div className="grid" style={{ gridTemplateColumns: detail ? '1.4fr 1fr' : '1fr' }}>
         <div className="card">
-          <div className="card-title spread">
-            <span><Boxes size={14} style={{ verticalAlign: 'middle' }} /> 实例（{items.length}）</span>
-            {instances.data?.total ? <span className="text-sm text-muted">共 {instances.data.total} 条</span> : null}
-          </div>
+          <div className="card-title"><Boxes size={14} style={{ verticalAlign: 'middle' }} /> 实例（{instances.data?.total ?? 0}）</div>
           {instances.loading ? <Loading /> : instances.error ? <ErrorBox message={instances.error} onRetry={instances.reload} /> :
-            items.length === 0 ? <Empty text="暂无实例，可先在要素抽取或复核队列中沉淀" /> : (
-              <div style={{ maxHeight: 620, overflow: 'auto' }}>
-                <table className="data-table">
-                  <thead><tr><th>标签</th><th>层级</th><th>来源</th><th>置信度</th><th>生命周期</th><th>操作</th></tr></thead>
-                  <tbody>
-                    {items.map(inst => (
-                      <tr key={inst.id} className={detail?.id === inst.id ? 'active' : ''}>
-                        <td><a onClick={() => setDetail(inst)} style={{ cursor: 'pointer' }}>{inst.label}</a></td>
-                        <td>{label('layer', inst.layer)}</td>
-                        <td><span className="badge badge-info">{label('sourceChannel', inst.sourceChannel)}</span></td>
-                        <td className="mono">{inst.confidence != null ? `${(inst.confidence * 100).toFixed(0)}%` : '—'}</td>
-                        <td><span className={`badge ${inst.lifecycleState === 'approved' || inst.lifecycleState === 'published' ? 'badge-ok' : 'badge-warn'}`}>{label('lifecycleState', inst.lifecycleState)}</span></td>
-                        <td>
-                          <AsyncButton className="btn btn-sm" busyText="发布中…"
-                            disabled={inst.lifecycleState === 'published' || inst.lifecycleState === 'approved'}
-                            onRun={() => publish(inst)} icon={<Rocket size={13} />}>发布</AsyncButton>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            items.length === 0 ? <Empty text={search ? '没有匹配的实例' : '暂无实例，可先在要素抽取或复核队列中沉淀'} /> : (
+              <>
+                <div style={{ maxHeight: 620, overflow: 'auto' }}>
+                  <table className="data-table">
+                    <thead><tr><th>标签</th><th>层级</th><th>来源</th><th>置信度</th><th>生命周期</th><th>操作</th></tr></thead>
+                    <tbody>
+                      {items.map(inst => (
+                        <tr key={inst.id} className={detail?.id === inst.id ? 'active' : ''}>
+                          <td><a onClick={() => setDetail(inst)} style={{ cursor: 'pointer' }}>{inst.label}</a></td>
+                          <td>{label('layer', inst.layer)}</td>
+                          <td><span className="badge badge-info">{label('sourceChannel', inst.sourceChannel)}</span></td>
+                          <td className="mono">{inst.confidence != null ? `${(inst.confidence * 100).toFixed(0)}%` : '—'}</td>
+                          <td><span className={`badge ${inst.lifecycleState === 'approved' || inst.lifecycleState === 'published' ? 'badge-ok' : 'badge-warn'}`}>{label('lifecycleState', inst.lifecycleState)}</span></td>
+                          <td>
+                            <AsyncButton className="btn btn-sm" busyText="发布中…"
+                              disabled={inst.lifecycleState === 'published' || inst.lifecycleState === 'approved'}
+                              onRun={() => publish(inst)} icon={<Rocket size={13} />}>发布</AsyncButton>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <Pagination total={instances.data?.total} page={page} limit={pageSize}
+                  onPage={setPage} onLimit={n => { setPageSize(n); setPage(1) }} />
+              </>
             )}
         </div>
 

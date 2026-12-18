@@ -70,13 +70,15 @@ export default function Views() {
               <thead><tr><th>代号</th><th>名称</th><th>形态</th><th>覆盖</th></tr></thead>
               <tbody>
                 {filtered.map(v => {
-                  const mode = ((v as unknown as { mode?: string }).mode) || '—'
+                  // 列表 API 返回 kind（投影详情才返回 mode），二者语义一致
+                  const mode = ((v as unknown as { kind?: string }).kind)
+                    || ((v as unknown as { mode?: string }).mode) || ''
                   return (
                     <tr key={v.code} className={selected === v.code ? 'active' : ''}
                       onClick={() => setSelected(v.code)} style={{ cursor: 'pointer' }}>
                       <td className="code">{v.code}</td>
                       <td>{v.nameZh}</td>
-                      <td><span className="badge">{MODE_LABEL[mode] || mode}</span></td>
+                      <td><span className="badge">{MODE_LABEL[mode] || mode || '—'}</span></td>
                       <td><span className={`badge ${v.coverage === 'gap' ? 'badge-warn' : 'badge-info'}`}>{v.coverageLabel}</span></td>
                     </tr>
                   )

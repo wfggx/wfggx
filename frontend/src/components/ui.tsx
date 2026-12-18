@@ -55,6 +55,42 @@ export function KpiCard({ label, value, hint }: { label: string; value: string |
   )
 }
 
+/** 轻量防抖：搜索输入统一走它，避免每敲一个字就打接口 */
+export function useDebounced<T>(value: T, delay = 300): T {
+  const [debounced, setDebounced] = useState(value)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebounced(value), delay)
+    return () => window.clearTimeout(timer)
+  }, [value, delay])
+  return debounced
+}
+
+/** 统一分页控件：业务人员只需要看"第几页/共几条" */
+export function Pagination({
+  total = 0, page = 1, limit = 20, onPage, onLimit,
+}: {
+  total?: number; page?: number; limit?: number;
+  onPage: (page: number) => void; onLimit?: (limit: number) => void;
+}) {
+  const pages = Math.max(1, Math.ceil(total / Math.max(1, limit)))
+  const current = Math.min(Math.max(1, page), pages)
+  return (
+    <div className="pager">
+      <span className="text-sm text-muted">共 {total} 条 · 第 {current}/{pages} 页</span>
+      <div className="row" style={{ gap: 6 }}>
+        {onLimit && (
+          <select className="select" style={{ width: 80 }} value={limit}
+            onChange={e => onLimit(Number(e.target.value))}>
+            {[10, 20, 50, 100].map(n => <option key={n} value={n}>{n} 条/页</option>)}
+          </select>
+        )}
+        <button className="btn btn-sm" disabled={current <= 1} onClick={() => onPage(current - 1)}>上一页</button>
+        <button className="btn btn-sm" disabled={current >= pages} onClick={() => onPage(current + 1)}>下一页</button>
+      </div>
+    </div>
+  )
+}
+
 /** Toast 全局提示 */
 interface ToastCtx { show: (msg: string, kind?: 'success' | 'error') => void }
 const ToastContext = createContext<ToastCtx | null>(null)

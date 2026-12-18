@@ -36,7 +36,8 @@ export interface ImportResult extends DocumentItem { versionId: number }
 
 /** 文档 */
 export const documentsApi = {
-  list: () => api.get<Paged<DocumentItem>>('/documents'),
+  list: (params?: Record<string, string | number>) =>
+    api.get<Paged<DocumentItem>>('/documents', params),
   get: (id: number) => api.get<DocumentItem>(`/documents/${id}`),
   paragraphs: (id: number, params?: Record<string, string | number>) =>
     api.get<Paged<Paragraph>>(`/documents/${id}/paragraphs`, params),

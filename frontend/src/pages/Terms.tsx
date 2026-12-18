@@ -1,20 +1,30 @@
 import { useState } from 'react'
 import { BookMarked, Network, Plus, Layers } from 'lucide-react'
-import { PageHead, Loading, ErrorBox, Empty, useAsync, useToast } from '@/components/ui'
+import { PageHead, Loading, ErrorBox, Empty, Pagination, useAsync, useToast, useDebounced } from '@/components/ui'
 import { termsApi } from '@/lib/api'
 import { label } from '@/lib/labels'
 
 export default function Terms() {
   const toast = useToast()
-  const [search, setSearch] = useState('')
+  const [query, setQuery] = useState('')
+  const search = useDebounced(query)
+  const [termPage, setTermPage] = useState(1)
+  const [termLimit, setTermLimit] = useState(20)
+  const [ontoPage, setOntoPage] = useState(1)
+  const [ontoLimit, setOntoLimit] = useState(20)
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [tab, setTab] = useState<'terms' | 'ontology'>('terms')
   const [newTerm, setNewTerm] = useState('')
 
-  const terms = useAsync(() => termsApi.list({ limit: 200, ...(search ? { search } : {}) }), [search])
+  const terms = useAsync(
+    () => termsApi.list({ page: termPage, limit: termLimit, ...(search ? { search } : {}) }),
+    [search, termPage, termLimit]
+  )
   const nodes = useAsync(
-    () => tab === 'ontology' ? termsApi.ontologyNodes({ limit: 300 }) : Promise.resolve({ items: [] as Record<string, unknown>[] }),
-    [tab]
+    () => tab === 'ontology'
+      ? termsApi.ontologyNodes({ page: ontoPage, limit: ontoLimit })
+      : Promise.resolve({ items: [] as Record<string, unknown>[], total: 0 }),
+    [tab, ontoPage, ontoLimit]
   )
 
   const items = terms.data?.items || []
@@ -58,7 +68,8 @@ export default function Terms() {
             <div className="form-row">
               <div className="field" style={{ minWidth: 220, flex: 1, margin: 0 }}>
                 <label className="field-label">搜索术语</label>
-                <input className="input" value={search} onChange={e => setSearch(e.target.value)} placeholder="canonical 或别名" />
+                <input className="input" value={query}
+                  onChange={e => { setQuery(e.target.value); setTermPage(1) }} placeholder="canonical 或别名" />
               </div>
               <div className="field" style={{ minWidth: 220, margin: 0 }}>
                 <label className="field-label">新增术语</label>
@@ -74,55 +85,63 @@ export default function Terms() {
             </div>
           </div>
           <div className="card">
-            <div className="card-title"><BookMarked size={14} style={{ verticalAlign: 'middle' }} /> 术语（{items.length}）</div>
+            <div className="card-title"><BookMarked size={14} style={{ verticalAlign: 'middle' }} /> 术语（{terms.data?.total ?? 0}）</div>
             {terms.loading ? <Loading /> : terms.error ? <ErrorBox message={terms.error} onRetry={terms.reload} /> :
-              items.length === 0 ? <Empty text="暂无术语" /> : (
-                <div style={{ maxHeight: 600, overflow: 'auto' }}>
-                  <table className="data-table">
-                    <thead><tr><th></th><th>标准术语</th><th>别名/缩写</th><th>语言</th><th>领域</th><th>本体归属</th><th>操作</th></tr></thead>
-                    <tbody>{items.map((t: Record<string, unknown>) => {
-                      const linked = (t.ontologyNodeIds as number[]) || []
-                      return (
-                        <tr key={String(t.id)}>
-                          <td><input type="checkbox" checked={selected.has(Number(t.id))} onChange={e => {
-                            const s = new Set(selected); e.target.checked ? s.add(Number(t.id)) : s.delete(Number(t.id)); setSelected(s)
-                          }} /></td>
-                          <td><b>{String(t.canonical)}</b></td>
-                          <td className="text-sm">{(t.alts as string[])?.slice(0, 3).join(' / ') || '—'}</td>
-                          <td className="mono">{String(t.language)}</td>
-                          <td>{String(t.domain ?? '—')}</td>
-                          <td>{linked.length > 0 ? <span className="badge badge-ok">L1 #{linked[0]}</span> : <span className="badge badge-warn">未归属</span>}</td>
-                          <td><button className="btn btn-sm" onClick={() => toOntology(Number(t.id))}><Network size={12} /> 进本体</button></td>
-                        </tr>
-                      )
-                    })}</tbody>
-                  </table>
-                </div>
+              items.length === 0 ? <Empty text={search ? '没有匹配的术语' : '暂无术语'} /> : (
+                <>
+                  <div style={{ maxHeight: 600, overflow: 'auto' }}>
+                    <table className="data-table">
+                      <thead><tr><th></th><th>标准术语</th><th>别名/缩写</th><th>语言</th><th>领域</th><th>本体归属</th><th>操作</th></tr></thead>
+                      <tbody>{items.map((t: Record<string, unknown>) => {
+                        const linked = (t.ontologyNodeIds as number[]) || []
+                        return (
+                          <tr key={String(t.id)}>
+                            <td><input type="checkbox" checked={selected.has(Number(t.id))} onChange={e => {
+                              const s = new Set(selected); e.target.checked ? s.add(Number(t.id)) : s.delete(Number(t.id)); setSelected(s)
+                            }} /></td>
+                            <td><b>{String(t.canonical)}</b></td>
+                            <td className="text-sm">{(t.alts as string[])?.slice(0, 3).join(' / ') || '—'}</td>
+                            <td className="mono">{String(t.language)}</td>
+                            <td>{String(t.domain ?? '—')}</td>
+                            <td>{linked.length > 0 ? <span className="badge badge-ok">L1 #{linked[0]}</span> : <span className="badge badge-warn">未归属</span>}</td>
+                            <td><button className="btn btn-sm" onClick={() => toOntology(Number(t.id))}><Network size={12} /> 进本体</button></td>
+                          </tr>
+                        )
+                      })}</tbody>
+                    </table>
+                  </div>
+                  <Pagination total={terms.data?.total} page={termPage} limit={termLimit}
+                    onPage={setTermPage} onLimit={n => { setTermLimit(n); setTermPage(1) }} />
+                </>
               )}
           </div>
         </>
       ) : (
         <div className="card">
-          <div className="card-title"><Layers size={14} style={{ verticalAlign: 'middle' }} /> 本体节点（{(nodes.data?.items || []).length}）</div>
+          <div className="card-title"><Layers size={14} style={{ verticalAlign: 'middle' }} /> 本体节点（{nodes.data?.total ?? 0}）</div>
           {nodes.loading ? <Loading /> : nodes.error ? <ErrorBox message={nodes.error} onRetry={nodes.reload} /> :
             (nodes.data?.items || []).length === 0 ? <Empty text="暂无本体节点，可在术语库勾选术语后批量沉淀" /> : (
-            <div style={{ maxHeight: 620, overflow: 'auto' }}>
-              <table className="data-table">
-                <thead><tr><th>ID</th><th>名称</th><th>英文名</th><th>层级</th><th>数据组</th><th>语义角色</th><th>冻结</th></tr></thead>
-                <tbody>{(nodes.data?.items || []).map((n: Record<string, unknown>) => (
-                  <tr key={String(n.id)}>
-                    <td className="mono">{String(n.id)}</td>
-                    <td>{String(n.label_zh)}</td>
-                    <td className="text-sm">{String(n.label_en ?? '—')}</td>
-                    <td><span className={`badge ${n.layer === 'L0' ? 'badge-info' : 'badge-ok'}`}>{label('layer', n.layer)}</span></td>
-                    <td>{String(n.data_group ?? '—')}</td>
-                    <td className="text-sm">{String(n.semantic_role).split(',').map((r: string) => label('semanticRole', r.trim())).join('、') || '—'}</td>
-                    <td>{n.frozen ? '已冻结' : '—'}</td>
-                  </tr>
-                ))}</tbody>
-              </table>
-            </div>
-          )}
+              <>
+                <div style={{ maxHeight: 620, overflow: 'auto' }}>
+                  <table className="data-table">
+                    <thead><tr><th>ID</th><th>名称</th><th>英文名</th><th>层级</th><th>数据组</th><th>语义角色</th><th>冻结</th></tr></thead>
+                    <tbody>{(nodes.data?.items || []).map((n: Record<string, unknown>) => (
+                      <tr key={String(n.id)}>
+                        <td className="mono">{String(n.id)}</td>
+                        <td>{String(n.label_zh)}</td>
+                        <td className="text-sm">{String(n.label_en ?? '—')}</td>
+                        <td><span className={`badge ${n.layer === 'L0' ? 'badge-info' : 'badge-ok'}`}>{label('layer', n.layer)}</span></td>
+                        <td>{String(n.data_group ?? '—')}</td>
+                        <td className="text-sm">{String(n.semantic_role).split(',').map((r: string) => label('semanticRole', r.trim())).join('、') || '—'}</td>
+                        <td>{n.frozen ? '已冻结' : '—'}</td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+                <Pagination total={nodes.data?.total} page={ontoPage} limit={ontoLimit}
+                  onPage={setOntoPage} onLimit={n => { setOntoLimit(n); setOntoPage(1) }} />
+              </>
+            )}
         </div>
       )}
     </div>

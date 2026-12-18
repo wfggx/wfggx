@@ -593,6 +593,28 @@ def graph_neighbor(db: Session, kind: str, ref_id: int, max_clearance: int) -> d
                 "layer": d["layer"], "dataGroup": d.get("data_group"),
                 "definition": d.get("definition"),
             })
+            # 本体节点的一跳邻居：本体边 + 实例挂接（含主归属）+ 术语实现
+            nids: list[str] = []
+            for r in db.execute(
+                text("SELECT source_id,target_id FROM ontology_edge WHERE source_id=:id OR target_id=:id"),
+                {"id": ref_id},
+            ).all():
+                other = r[1] if r[0] == ref_id else r[0]
+                nids.append(f"o:{other}")
+            for r in db.execute(
+                text("SELECT instance_id FROM instance_node_link WHERE ontology_node_id=:id"), {"id": ref_id}
+            ).all():
+                nids.append(f"i:{r[0]}")
+            for r in db.execute(
+                text("SELECT id FROM instance WHERE ontology_node_id=:id AND classification <= :mc"),
+                {"id": ref_id, "mc": max_clearance},
+            ).all():
+                nids.append(f"i:{r[0]}")
+            for r in db.execute(
+                text("SELECT term_id FROM term_ontology_link WHERE ontology_node_id=:id"), {"id": ref_id}
+            ).all():
+                nids.append(f"t:{r[0]}")
+            neighbor_ids = list(dict.fromkeys(nids))
     detail["neighborIds"] = neighbor_ids
     detail["nodeKey"] = node_key
     return detail

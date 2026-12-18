@@ -314,9 +314,11 @@ table.data-table { width: 100%; border-collapse: collapse; font-size: var(--text
 .review-quote { font-size: var(--text-sm); color: var(--color-fg-2); padding: 8px 10px; background: var(--color-surface); border-left: 3px solid var(--color-accent); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
 .review-meta { font-size: var(--text-xs); color: var(--color-muted); }
 .review-actions { display: flex; gap: 8px; padding-top: 8px; border-top: 1px solid var(--color-border-soft); }
-.pager { padding-top: 10px; }
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 10px; flex-wrap: wrap; }
 .evidence-item { padding: 8px 10px; background: var(--color-surface-muted); border-left: 3px solid var(--color-accent); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
 .action-card { border-color: var(--color-accent); }
 .action-list { display: flex; flex-direction: column; gap: 8px; }
 .action-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; background: var(--color-surface-muted); border: 1px solid var(--color-border); border-radius: var(--radius-md); cursor: pointer; transition: border-color .15s; }
 .action-item:hover { border-color: var(--color-accent); }
+.graph-wrap { position: relative; }
+.graph-toolbar { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Upload, FileText, RefreshCw, Settings2, Languages, Check } from 'lucide-react'
-import { PageHead, Loading, ErrorBox, Empty, useAsync, useToast } from '@/components/ui'
+import { PageHead, Loading, ErrorBox, Empty, Pagination, useAsync, useToast, useDebounced } from '@/components/ui'
 import { documentsApi, translationApi } from '@/lib/api'
 import type { DocumentItem } from '@/types/api'
 
@@ -17,7 +17,14 @@ const CHANNEL_LABEL: Record<string, string> = {
 
 export default function Documents() {
   const toast = useToast()
-  const list = useAsync(() => documentsApi.list(), [])
+  const [query, setQuery] = useState('')
+  const search = useDebounced(query)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
+  const list = useAsync(
+    () => documentsApi.list({ page, limit: pageSize, ...(search ? { q: search } : {}) }),
+    [page, pageSize, search]
+  )
   const [selected, setSelected] = useState<number | null>(null)
   const [panel, setPanel] = useState<DocPanel>('paragraphs')
   const [title, setTitle] = useState('')
@@ -55,6 +62,7 @@ export default function Documents() {
       toast(`导入成功，版本 #${res.versionId}`)
       setTitle(''); setFile(null)
       if (fileRef.current) fileRef.current.value = ''
+      setQuery(''); setPage(1)
       list.reload()
     } catch (e) { toast((e as Error).message, 'error') }
     finally { setImporting(false) }
@@ -136,23 +144,32 @@ export default function Documents() {
         </div>
 
         <div className="card">
-          <div className="card-title"><FileText size={14} style={{ verticalAlign: 'middle' }} /> 文档列表（{docs.length}）</div>
-          {list.loading ? <Loading /> : docs.length === 0 ? <Empty text="尚无文档，请先导入" /> : (
-            <div style={{ maxHeight: 420, overflow: 'auto' }}>
-              <table className="data-table">
-                <thead><tr><th>标题</th><th>文号</th><th>密级</th><th>页数</th><th>操作</th></tr></thead>
-                <tbody>{docs.map(d => (
-                  <tr key={d.id} className={selected === d.id ? 'active' : ''}>
-                    <td><a onClick={() => { setSelected(d.id); setPanel('paragraphs') }} style={{ cursor: 'pointer' }}>{d.title}</a></td>
-                    <td className="mono">{d.docNo || '—'}</td>
-                    <td><span className="badge badge-info">{d.classificationLabel}</span></td>
-                    <td className="num mono">{d.pageCount}</td>
-                    <td><button className="btn btn-sm" disabled={parsing} onClick={() => doParse(d)}><RefreshCw size={13} /> 解析</button></td>
-                  </tr>
-                ))}</tbody>
-              </table>
-            </div>
-          )}
+          <div className="card-title spread">
+            <span><FileText size={14} style={{ verticalAlign: 'middle' }} /> 文档列表（{list.data?.total ?? 0}）</span>
+            <input className="input" style={{ width: 180 }} value={query}
+              onChange={e => { setQuery(e.target.value); setPage(1) }} placeholder="搜索标题/文号…" />
+          </div>
+          {list.loading ? <Loading /> : list.error ? <ErrorBox message={list.error} onRetry={list.reload} /> :
+            docs.length === 0 ? <Empty text={search ? '没有匹配的文档' : '尚无文档，请先导入'} /> : (
+              <>
+                <div style={{ maxHeight: 420, overflow: 'auto' }}>
+                  <table className="data-table">
+                    <thead><tr><th>标题</th><th>文号</th><th>密级</th><th>页数</th><th>操作</th></tr></thead>
+                    <tbody>{docs.map(d => (
+                      <tr key={d.id} className={selected === d.id ? 'active' : ''}>
+                        <td><a onClick={() => { setSelected(d.id); setPanel('paragraphs') }} style={{ cursor: 'pointer' }}>{d.title}</a></td>
+                        <td className="mono">{d.docNo || '—'}</td>
+                        <td><span className="badge badge-info">{d.classificationLabel}</span></td>
+                        <td className="num mono">{d.pageCount}</td>
+                        <td><button className="btn btn-sm" disabled={parsing} onClick={() => doParse(d)}><RefreshCw size={13} /> 解析</button></td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+                <Pagination total={list.data?.total} page={page} limit={pageSize}
+                  onPage={setPage} onLimit={n => { setPageSize(n); setPage(1) }} />
+              </>
+            )}
         </div>
       </div>
 
