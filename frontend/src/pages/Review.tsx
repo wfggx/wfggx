@@ -79,9 +79,18 @@ export default function Review() {
                         <div className="review-quote">“{it.evidenceQuote}”</div>
                       </div>
                     )}
-                    <div className="review-meta row" style={{ gap: 16 }}>
+                    <div className="review-meta row" style={{ gap: 16, flexWrap: 'wrap' }}>
                       {it.confidence != null && <span>置信度 <b className="mono">{(it.confidence * 100).toFixed(0)}%</b></span>}
                       {(it.evidenceCount ?? 0) > 0 && <span>证据 <b className="mono">{it.evidenceCount}</b> 处</span>}
+                      {it.taskCode && <span className="badge badge-info">任务 ART {it.taskCode}</span>}
+                      {it.domainCoverage != null && (
+                        <span className={`badge ${it.domainCoverage >= 1 ? 'badge-ok' : 'badge-warn'}`}>
+                          领域覆盖 {(it.domainCoverage * 100).toFixed(0)}%
+                        </span>
+                      )}
+                      {(it.missingRoles || []).length > 0 && (
+                        <span className="text-xs text-muted">缺：{it.missingRoles?.map(r => label('semanticRole', r)).join('、')}</span>
+                      )}
                     </div>
                   </div>
 

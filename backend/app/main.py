@@ -22,7 +22,8 @@ from app.core.errors import (
 )
 from app.core.logging import configure_logging, get_logger, log_event, new_request_id, request_id_var
 from app.db.migrate import migrate
-from app.db.session import engine
+from app.db.session import SessionLocal, engine
+from app.domain.services import domain_ontology_service
 
 settings = get_settings()
 logger = get_logger("app")
@@ -33,6 +34,13 @@ async def lifespan(app: FastAPI):
     configure_logging("DEBUG" if settings.debug else "INFO")
     applied = migrate(engine)
     log_event(logger, 20, "startup", migrations=applied, env=settings.env)
+    # 任务领域本体幂等自举：首次启动把 ADRP 1-03 任务清单编译为 L1 领域本体。
+    try:
+        with SessionLocal() as db:
+            domain = domain_ontology_service.ensure_built(db)
+            log_event(logger, 20, "domain_ontology_ready", **domain)
+    except Exception as exc:  # noqa: BLE001 - 自举失败不阻断服务，可在运维中心重建
+        log_event(logger, 30, "domain_ontology_bootstrap_failed", error=str(exc))
     yield
     log_event(logger, 20, "shutdown")
 

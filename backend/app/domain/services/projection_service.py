@@ -96,19 +96,81 @@ def projection(db: Session, code: str, max_clearance: int) -> dict:
         return base
 
     instances = _instances_for_view(db, code, max_clearance, cap)
+    task_dim = _task_dimension(db, instances)
+    base["taskDimension"] = task_dim
 
     if mode == "stats":
-        base["data"] = _stats_projection(db, max_clearance, instances)
+        data = _stats_projection(db, max_clearance, instances)
+        data["taskCards"] = [
+            {"label": "任务域实例", "value": task_dim["coveredInstances"]},
+            {"label": "任务覆盖", "value": f"{task_dim['taskCoverage'] * 100:.0f}%"},
+            {"label": "领域任务节点", "value": len(task_dim["tasks"])},
+        ]
+        base["data"] = data
     elif mode == "table":
-        base["data"] = _table_projection(instances)
+        base["data"] = _table_projection(instances, task_dim)
     elif mode == "semantic":
-        base["data"] = _semantic_projection(instances)
+        base["data"] = _semantic_projection(instances, task_dim)
     elif mode == "lineage":
         base["data"] = _lineage_projection(instances)
     else:
-        base["data"] = _graph_projection(mode, instances)
+        base["data"] = _graph_projection(mode, instances, task_dim)
     base["instanceCount"] = len(instances)
     return base
+
+
+def _task_dimension(db: Session, instances: list[dict]) -> dict:
+    """52 视图的任务维度：实例挂接的 ART 任务 + 期望七要素 + 任务层级。"""
+    if not instances:
+        return {"taskCodes": [], "tasks": [], "coveredInstances": 0,
+                "taskCoverage": 0.0, "expectedRoles": [], "taskNodes": [], "taskLinks": []}
+    ids = [int(i["id"]) for i in instances]
+    marks = ",".join(f":i{n}" for n in range(len(ids)))
+    params = {f"i{n}": v for n, v in enumerate(ids)}
+    rows = db.execute(text(
+        f"SELECT it.instance_id,t.task_code,t.parent_code,t.level,t.title_zh,t.title_en,"
+        f"t.semantic_roles_json FROM instance_task it "
+        f"JOIN domain_ontology_task t ON t.task_code=it.task_code "
+        f"WHERE it.instance_id IN ({marks}) ORDER BY t.level,t.task_code"
+    ), params).mappings().all()
+    tasks: dict[str, dict] = {}
+    codes_by_instance: dict[int, list[str]] = {}
+    expected: list[str] = []
+    for r in rows:
+        d = dict(r)
+        code = d["task_code"]
+        codes_by_instance.setdefault(int(d["instance_id"]), []).append(code)
+        if code not in tasks:
+            try:
+                roles = json.loads(d.get("semantic_roles_json") or "[]")
+            except (ValueError, TypeError):
+                roles = []
+            tasks[code] = {
+                "code": code, "parentCode": d.get("parent_code"), "level": d["level"],
+                "label": d["title_zh"] or d["title_en"], "labelEn": d["title_en"],
+                "expectedRoles": roles, "instanceIds": [],
+            }
+            for role in roles:
+                if role not in expected:
+                    expected.append(role)
+        tasks[code]["instanceIds"].append(int(d["instance_id"]))
+    task_nodes = [{
+        "id": f"task:{code}", "label": v["label"], "kind": "task",
+        "layer": f"L{v['level']}", "group": "Task", "expectedRoles": v["expectedRoles"],
+    } for code, v in tasks.items()]
+    task_links = [{
+        "source": f"task:{v['parentCode']}", "target": f"task:{code}", "relation": "subtask_of"
+    } for code, v in tasks.items() if v.get("parentCode") and v["parentCode"] in tasks]
+    covered = len(codes_by_instance)
+    return {
+        "taskCodes": list(tasks.keys()),
+        "tasks": list(tasks.values()),
+        "coveredInstances": covered,
+        "taskCoverage": round(covered / max(1, len(instances)), 3),
+        "expectedRoles": expected,
+        "taskNodes": task_nodes,
+        "taskLinks": task_links,
+    }
 
 
 def _stats_projection(db: Session, max_clearance: int, instances: list[dict]) -> dict:
@@ -136,16 +198,29 @@ def _stats_projection(db: Session, max_clearance: int, instances: list[dict]) ->
     }
 
 
-def _table_projection(instances: list[dict]) -> dict:
-    """AV-2：集成字典（编号/名称/层级/本体归属/生命周期/来源）。"""
+def _table_projection(instances: list[dict], task_dim: dict | None = None) -> dict:
+    """AV-2：集成字典（编号/名称/层级/本体归属/生命周期/来源/任务域）。"""
+    by_instance = _instance_task_map(task_dim)
     rows = [{
         "id": i["id"], "label": i["label"], "layer": i.get("layer"),
         "node": i.get("node_label") or "", "group": i.get("node_group") or "",
         "semanticRole": i.get("semantic_role"), "lifecycle": i.get("lifecycle_state"),
         "source": i.get("source_channel"), "confidence": i.get("confidence"),
+        "taskCodes": by_instance.get(int(i["id"]), []),
     } for i in instances]
     return {"columns": ["id", "label", "layer", "node", "group", "semanticRole",
-                        "lifecycle", "source", "confidence"], "rows": rows}
+                        "lifecycle", "source", "confidence", "taskCodes"], "rows": rows}
+
+
+def _instance_task_map(task_dim: dict | None) -> dict[int, list[str]]:
+    """从任务维度构建 instance_id → task_codes 映射（投影内部辅助）。"""
+    if not task_dim or not task_dim.get("tasks"):
+        return {}
+    out: dict[int, list[str]] = {}
+    for t in task_dim["tasks"]:
+        for iid in t.get("instanceIds", []):
+            out.setdefault(int(iid), []).append(t["code"])
+    return out
 
 
 def _node_of(inst: dict) -> dict:
@@ -157,10 +232,19 @@ def _node_of(inst: dict) -> dict:
     }
 
 
-def _graph_projection(mode: str, instances: list[dict]) -> dict:
+def _graph_projection(mode: str, instances: list[dict], task_dim: dict | None = None) -> dict:
     """network/radial/chain/layer/step/org：节点 + 边（按 data_group 关系链组织）。"""
     nodes = [_node_of(i) for i in instances]
     links: list[dict] = []
+    if task_dim:
+        nodes.extend(task_dim.get("taskNodes", []))
+        links.extend(task_dim.get("taskLinks", []))
+        by_instance = _instance_task_map(task_dim)
+        for n in list(nodes):
+            if n.get("kind") == "instance":
+                for code in by_instance.get(int(str(n["id"]).lstrip("i")), []):
+                    links.append({"source": n["id"], "target": f"task:{code}",
+                                  "relation": "instance_of_task"})
     # 同源 data_group 顺序连接形成链/步；同组连到组中心形成 network
     by_group: dict[str, list[dict]] = {}
     for n in nodes:
@@ -181,9 +265,12 @@ def _graph_projection(mode: str, instances: list[dict]) -> dict:
     }
 
 
-def _semantic_projection(instances: list[dict]) -> dict:
-    """DIV-1：语义网（本体节点 + 实例挂载）。"""
+def _semantic_projection(instances: list[dict], task_dim: dict | None = None) -> dict:
+    """DIV-1：语义网（基础本体节点 + 任务领域本体节点 + 实例挂载）。"""
     nodes, links = [], []
+    if task_dim:
+        nodes.extend(task_dim.get("taskNodes", []))
+        links.extend(task_dim.get("taskLinks", []))
     for i in instances:
         onode = i.get("ontology_node_id")
         on_label = i.get("node_label") or f"本体#{onode}"
@@ -195,6 +282,8 @@ def _semantic_projection(instances: list[dict]) -> dict:
         nodes.append({"id": nid, "label": i["label"], "group": i.get("node_group") or "实例",
                       "kind": "instance", "layer": i.get("layer")})
         links.append({"source": nid, "target": oid, "relation": "instance_of"})
+        for code in _instance_task_map(task_dim).get(int(i["id"]), []):
+            links.append({"source": nid, "target": f"task:{code}", "relation": "instance_of_task"})
     return {"nodes": nodes, "links": links, "layout": "semantic"}
 
 

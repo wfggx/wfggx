@@ -174,6 +174,18 @@ export const viewsApi = {
   projection: (code: string) => api.get<Record<string, unknown>>(`/views/${code}/projection`),
 }
 
+/** 任务领域本体（ADRP 1-03 / ART 任务清单） */
+export const domainOntologyApi = {
+  stats: () => api.get<Record<string, unknown>>('/domain-ontology/stats'),
+  tasks: (params?: Record<string, string | number>) =>
+    api.get<Paged<Record<string, unknown>>>('/domain-ontology/tasks', params),
+  detail: (code: string) =>
+    api.get<Record<string, unknown>>(`/domain-ontology/tasks/${encodeURIComponent(code)}`),
+  check: (body: { taskCode: string; semanticRoles: string[] }) =>
+    api.post<Record<string, unknown>>('/domain-ontology/check', body),
+  rebuild: () => api.post<Record<string, unknown>>('/domain-ontology/rebuild', {}),
+}
+
 /** 全要素语义网（知识图谱） */
 export const graphApi = {
   data: (params?: Record<string, string | number>) =>

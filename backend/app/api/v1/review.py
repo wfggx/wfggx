@@ -48,9 +48,13 @@ def _enrich(db: Session, rows: list[dict]) -> dict[int, dict]:
                 p = json.loads(row["payload_json"] or "{}")
             except (ValueError, TypeError):
                 pass
+            dc = p.get("domainCheck") or {}
             enriched[row["id"]] = {
                 "label": (p.get("label") or "").strip() or None,
                 "confidence": row["confidence"], "conforms": bool(row["conforms"]),
+                "taskCode": p.get("taskCode") or dc.get("taskCode"),
+                "domainCoverage": dc.get("coverage"),
+                "missingRoles": dc.get("missingRoles") or [],
             }
         # 证据：一条候选取一条代表性引文 + 计数
         for ev in db.execute(
@@ -83,6 +87,8 @@ def _qdto(r: dict, extra: dict | None = None) -> dict:
         label=extra.get("label"), evidenceQuote=extra.get("evidenceQuote"),
         pageNo=extra.get("pageNo"), confidence=extra.get("confidence"),
         conforms=extra.get("conforms"), evidenceCount=extra.get("evidenceCount", 0),
+        taskCode=extra.get("taskCode"), domainCoverage=extra.get("domainCoverage"),
+        missingRoles=extra.get("missingRoles") or [],
     ).model_dump(by_alias=True)
 
 

@@ -18,13 +18,18 @@ EXTRACTION_SYSTEM = """你是军事条令知识抽取助手。任务：从给定
 3. 无法在原文找到依据的字段留空或标 null，不要用"未知""N/A"填充。
 4. semantic_role 从 SR-01..SR-07 中选取；layer 从 term/entity/relation 中选取。
 5. ontology_node_id 只能填"已提供节点清单"中的 id；不确定则留空并标 needs_review=true。
-6. confidence 反映抽取确定性（0~1）；不确定时给低分而非高分。
-7. 输出必须是符合给定 JSON Schema 的纯 JSON，不含解释文字、不含 markdown 代码块标记。
+6. 若文本出现陆军通用任务清单（ART）任务码，taskCode 必须填该任务码，ontology_node_id 优先绑定对应 ART 任务节点。
+7. semantic_roles 必须覆盖该任务在领域本体中的期望七要素；缺失时标 needs_review=true，不得臆造证据。
+8. confidence 反映抽取确定性（0~1）；不确定时给低分而非高分。
+9. 输出必须是符合给定 JSON Schema 的纯 JSON，不含解释文字、不含 markdown 代码块标记。
 
 七要素定义：SR-01 实体 / SR-02 任务 / SR-03 规则 / SR-04 环境 / SR-05 目标 / SR-06 效果 / SR-07 关系
 
-已提供本体节点清单（id | label | kind | layer）：
+已提供基础本体节点清单（id | label | dataGroup | layer）：
 {{ontology_nodes}}
+
+本段命中的领域本体任务（taskCode | 名称 | 层级 | 期望七要素）：
+{{domain_tasks}}
 
 待抽取段落（para_id={{para_id}}, page_no={{page_no}}）：
 \"\"\"
@@ -53,6 +58,7 @@ CANDIDATE_SCHEMA: dict = {
                     "label": {"type": "string"},
                     "definition": {"type": "string", "nullable": True},
                     "ontology_node_id": {"type": "string", "nullable": True},
+                    "taskCode": {"type": "string", "nullable": True},
                     "semantic_roles": {
                         "type": "array",
                         "items": {"type": "string",
@@ -110,13 +116,20 @@ ALIGNMENT_SCHEMA: dict = {
 }
 
 
-def render_extraction_system(nodes: list[dict], para_id: int, page_no: int, text: str) -> str:
+def render_extraction_system(nodes: list[dict], para_id: int, page_no: int, text: str,
+                             task_nodes: list[dict] | None = None) -> str:
     node_lines = "\n".join(
         f"{n.get('code') or n['id']} | {n['label_zh']} | {n.get('data_group') or 'term'} | {n['layer']}"
         for n in nodes
     )
+    task_lines = "\n".join(
+        f"{t.get('task_code')} | {t.get('title_zh') or t.get('title_en')} | L{t.get('level')} | "
+        f"{','.join(t.get('semanticRoles') or [])}"
+        for t in (task_nodes or [])
+    )
     return (EXTRACTION_SYSTEM
             .replace("{{ontology_nodes}}", node_lines or "(空)")
+            .replace("{{domain_tasks}}", task_lines or "(本段未命中 ART 任务码)")
             .replace("{{para_id}}", str(para_id))
             .replace("{{page_no}}", str(page_no))
             .replace("{{paragraph_text}}", text))

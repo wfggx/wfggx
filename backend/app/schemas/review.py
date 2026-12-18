@@ -20,6 +20,9 @@ class ReviewQueueItem(BaseModel):
     confidence: float | None = Field(default=None, alias="confidence")
     conforms: bool | None = Field(default=None, alias="conforms")
     evidenceCount: int = Field(default=0, alias="evidenceCount")
+    taskCode: str | None = Field(default=None, alias="taskCode")
+    domainCoverage: float | None = Field(default=None, alias="domainCoverage")
+    missingRoles: list[str] = Field(default_factory=list, alias="missingRoles")
 
 
 class ReviewQueuePage(BaseModel):

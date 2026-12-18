@@ -16,6 +16,7 @@ import Ops from '@/pages/Ops'
 import Acceptance from '@/pages/Acceptance'
 import Terms from '@/pages/Terms'
 import Graph from '@/pages/Graph'
+import TaskOntology from '@/pages/TaskOntology'
 
 function Protected({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth()
@@ -33,6 +34,7 @@ export default function App() {
         <Route path="acceptance" element={<Acceptance />} />
         <Route path="documents" element={<Documents />} />
         <Route path="terms" element={<Terms />} />
+        <Route path="task-ontology" element={<TaskOntology />} />
         <Route path="alignment" element={<Alignment />} />
         <Route path="extraction" element={<Extraction />} />
         <Route path="review" element={<Review />} />

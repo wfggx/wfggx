@@ -29,7 +29,10 @@ def seed_all(engine: Engine) -> dict:
         count_views = conn.execute(text("SELECT COUNT(*) FROM dodaf_view")).scalar_one()
         if count_views == 0:
             _seed_views(conn)
-        count_contracts = conn.execute(text("SELECT COUNT(*) FROM relation_contract")).scalar_one()
+        # 迁移 006 会先写入 TASK_* 领域契约，不能用总计数判断是否已播种基础契约。
+        count_contracts = conn.execute(
+            text("SELECT COUNT(*) FROM relation_contract WHERE code LIKE 'R%'")
+        ).scalar_one()
         if count_contracts == 0:
             _seed_contracts(conn)
         count_nodes = conn.execute(text("SELECT COUNT(*) FROM ontology_node WHERE layer='L0'")).scalar_one()
@@ -324,7 +327,12 @@ def verify_seed(engine: Engine) -> dict:
                  "AND why_gap!='' AND need_source IS NOT NULL AND need_source!='' "
                  "AND related IS NOT NULL AND related!=''")
         ).scalar_one()
-        contracts = conn.execute(text("SELECT COUNT(*) FROM relation_contract")).scalar_one()
+        contracts = conn.execute(
+            text("SELECT COUNT(*) FROM relation_contract WHERE code LIKE 'R%'")
+        ).scalar_one()
+        domain_contracts = conn.execute(
+            text("SELECT COUNT(*) FROM relation_contract WHERE code LIKE 'TASK_%'")
+        ).scalar_one()
         impl = {
             row[0]: row[1] for row in conn.execute(
                 text("SELECT impl_status, COUNT(*) FROM relation_contract GROUP BY impl_status")
@@ -339,6 +347,7 @@ def verify_seed(engine: Engine) -> dict:
         "coverage": coverage,
         "gap_triplet_ok": gap_ok,
         "contracts": contracts,
+        "domainContracts": domain_contracts,
         "impl_status": impl,
         "ontology_edges": ontology_edges,
         "closure_rows": closure_rows,

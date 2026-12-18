@@ -16,7 +16,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.errors import BadRequestError
-from app.domain.services import audit_service
+from app.domain.services import audit_service, domain_ontology_service
 from app.domain.services.validator import ValidationContext, validate_candidate
 from app.infrastructure.ai.provider import DegradedProvider
 from app.infrastructure.ai.prompts import CANDIDATE_SCHEMA, render_extraction_system
@@ -75,10 +75,12 @@ def create_job(db: Session, *, document_id: int, version_id: int, idempotency_ke
         raise BadRequestError("无可抽取段落，请先解析分段")
 
     ctx = _build_context(db)
-    node_list = [
-        {"code": nid, "label_zh": nid, "data_group": ctx.node_kinds.get(nid, ""), "layer": "L0"}
-        for nid in sorted(ctx.node_ids) if nid
-    ][:50]
+    # 提示词节点：冻结 L0 基础本体 + 本段命中的 ART 领域任务节点，避免 899 节点淹没上下文。
+    foundation_nodes = [
+        dict(r) for r in db.execute(text(
+            "SELECT code,label_zh,data_group,layer FROM ontology_node WHERE layer='L0' ORDER BY id"
+        )).mappings().all()
+    ]
 
     job = extraction_repo.create_job(
         db, document_id=document_id, version_id=version_id, key=idempotency_key,
@@ -93,13 +95,20 @@ def create_job(db: Session, *, document_id: int, version_id: int, idempotency_ke
     channels: set[str] = set()
     for p in paragraphs:
         para_text = p["text"]
+        task_codes = domain_ontology_service.task_codes_in_text(para_text)
+        task_nodes = domain_ontology_service.task_nodes_for_codes(db, task_codes)
+        prompt_nodes = foundation_nodes + [
+            {"code": f"ART-{t['task_code']}", "label_zh": t["title_zh"],
+             "data_group": "Task", "layer": "L1"} for t in task_nodes
+        ]
+        node_codes = [n["code"] for n in prompt_nodes if n.get("code")]
         messages = [
             {"role": "system", "content": render_extraction_system(
-                node_list, p["id"], p["page_no"], para_text)},
+                prompt_nodes, p["id"], p["page_no"], para_text, task_nodes)},
             {"role": "user", "content": "请抽取知识候选。"
              + "__KG_CONTEXT__" + json.dumps({
                  "text": para_text, "para_id": p["id"], "page_no": p["page_no"],
-                 "node_codes": [n["code"] for n in node_list],
+                 "node_codes": node_codes, "task_nodes": task_nodes,
              }, ensure_ascii=False)},
         ]
         try:
@@ -110,6 +119,17 @@ def create_job(db: Session, *, document_id: int, version_id: int, idempotency_ke
             for item in items:
                 r = validate_candidate(item, pctx)
                 conforms = r.conforms
+                # 领域本体核对：ART 任务码 + 七要素期望覆盖
+                task_code = item.get("taskCode") or domain_ontology_service.task_code_from_label(
+                    str(item.get("label") or ""))
+                domain_check = domain_ontology_service.check_candidate(
+                    db, task_code=task_code, semantic_roles=list(item.get("semantic_roles") or []))
+                item["domainCheck"] = domain_check
+                if domain_check.get("status") == "partial":
+                    r.violations.append({
+                        "rule": "DOMAIN", "severity": "warning", "target_id": task_code,
+                        "message_zh": "领域本体七要素未覆盖：" + "、".join(domain_check["missingRoles"]),
+                    })
                 # 机器候选统一记 source_channel='llm'，provider 记真实通道
                 result_id = extraction_repo.insert_result(
                     db, job_id=job["id"], para_id=p["id"], source_channel="llm",
@@ -117,6 +137,7 @@ def create_job(db: Session, *, document_id: int, version_id: int, idempotency_ke
                     payload=item, conforms=conforms,
                     violations=[v.__dict__ for v in r.violations],
                 )
+                domain_ontology_service.save_check(db, result_id=result_id, check=domain_check)
                 ev = item.get("evidence") or {}
                 has_evidence = bool(ev.get("quote"))
                 if has_evidence:

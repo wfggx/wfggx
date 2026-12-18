@@ -5,25 +5,29 @@ import { graphApi } from '@/lib/api'
 import { label } from '@/lib/labels'
 
 type GNode = {
-  id: string; kind: 'ontology' | 'instance' | 'term'; refId: number;
-  label: string; layer?: string; dataGroup?: string; classification?: number;
+  id: string; kind: 'ontology' | 'task' | 'instance' | 'term'; refId: number;
+  label: string; labelEn?: string; layer?: string; dataGroup?: string; classification?: number;
   lifecycleState?: string; domain?: string;
+  taskCode?: string; parentCode?: string; semanticRoles?: string[];
 }
 type GEdge = { source: string; target: string; relation: string; type: string; implStatus?: string }
 type GraphData = {
   nodes: GNode[]; edges: GEdge[]; domains: string[];
-  stats: { ontologyNodes: number; instances: number; terms: number; edges: number };
+  stats: { ontologyNodes: number; domainTasks: number; instances: number; terms: number; edges: number };
   clipping: Record<string, unknown>;
 }
 
 const KIND_COLOR: Record<string, string> = {
   ontology: 'var(--color-data-primary)',
+  task: 'var(--color-signal)',
   instance: 'var(--color-accent)',
   term: 'var(--color-warn)',
 }
 const KIND_LABEL: Record<string, string> = {
-  ontology: '本体节点', instance: '知识实例', term: '术语',
+  ontology: '基础本体', task: '领域任务', instance: '知识实例', term: '术语',
 }
+const SKELETON_EDGES = new Set(['ontology', 'term_ontology'])
+const TASK_EDGES = new Set(['task_hierarchy', 'task_foundation'])
 
 /**
  * 分层布局：本体节点中心圈（带标签），实例按本体归属分簇环绕，术语外圈。
@@ -32,6 +36,7 @@ const KIND_LABEL: Record<string, string> = {
 function layout(nodes: GNode[], edges: GEdge[], w: number, h: number) {
   const cx = w / 2, cy = h / 2
   const ontology = nodes.filter(n => n.kind === 'ontology')
+  const tasks = nodes.filter(n => n.kind === 'task')
   const instances = nodes.filter(n => n.kind === 'instance')
   const terms = nodes.filter(n => n.kind === 'term')
   const pos: Record<string, { x: number; y: number }> = {}
@@ -46,11 +51,19 @@ function layout(nodes: GNode[], edges: GEdge[], w: number, h: number) {
   ring(l0, Math.min(w, h) * 0.10, 0)
   ring(l1, Math.min(w, h) * 0.20, 0.2)
 
+  // 任务领域本体：L1~L5 按层级由内向外分环，位于基础本体与实例之间
+  const levels = [...new Set(tasks.map(n => n.layer || 'L1'))].sort()
+  levels.forEach((lv, li) => {
+    ring(tasks.filter(n => (n.layer || 'L1') === lv),
+      Math.min(w, h) * (0.235 + li * 0.022), 0.15 + li * 0.1)
+  })
+
   // 实例：按挂载的本体节点分簇，绕对应本体节点分布（而非全挤一个圈）
   const buckets: Record<string, GNode[]> = {}
   instances.forEach(n => {
-    // 从边里找该实例挂载的本体节点
-    const link = edges.find(e => e.source === n.id && e.target.startsWith('o:'))
+    // 优先围绕所属任务节点分簇，其次围绕基础本体节点
+    const taskLink = edges.find(e => e.source === n.id && e.target.startsWith('task:'))
+    const link = taskLink || edges.find(e => e.source === n.id && e.target.startsWith('o:'))
     const key = link?.target || 'orphan'
     ;(buckets[key] || (buckets[key] = [])).push(n)
   })
@@ -90,6 +103,7 @@ export default function Graph() {
   const toast = useToast()
   const [domain, setDomain] = useState('')
   const [layer, setLayer] = useState('')
+  const [taskCode, setTaskCode] = useState('')
   const [keyword, setKeyword] = useState('')
   const [selected, setSelected] = useState<GNode | null>(null)
   const [detail, setDetail] = useState<Record<string, unknown> | null>(null)
@@ -101,16 +115,17 @@ export default function Graph() {
   const zoomRef = useRef<(factor: number, cx?: number, cy?: number) => void>(() => {})
   const drag = useRef<{ x: number; y: number; vx: number; vy: number; vw: number; vh: number; moved: boolean } | null>(null)
   const [dragging, setDragging] = useState(false)
-  const [applied, setApplied] = useState({ domain: '', layer: '', keyword: '' })
+  const [applied, setApplied] = useState({ domain: '', layer: '', taskCode: '', keyword: '' })
 
   const data = useAsync(
     () => graphApi.data({
       maxNodes: 400,
       ...(applied.domain ? { domain: applied.domain } : {}),
       ...(applied.layer ? { layer: applied.layer } : {}),
+      ...(applied.taskCode ? { taskCode: applied.taskCode } : {}),
       ...(applied.keyword ? { keyword: applied.keyword } : {}),
     }) as Promise<GraphData>,
-    [applied.domain, applied.layer, applied.keyword]
+    [applied.domain, applied.layer, applied.taskCode, applied.keyword]
   )
 
   const W = 900, H = 620
@@ -122,15 +137,27 @@ export default function Graph() {
     nodes.forEach(n => (m[n.id] = n))
     return m
   }, [nodes])
-  // 实例边数量大（如中心本体会挂接数百实例），默认不画；仅选中或深度放大时抽样展示，避免糊成粗弧。
-  const visibleInstanceEdges = useMemo(() => {
+  // 任务边/实例边默认抽样，放大展开，选中时只看一跳；避免数百条线糊成粗弧。
+  const visibleEdgeIndexes = useMemo(() => {
     const ids = new Set<number>()
+    const zoomed = view.w <= W * 0.55
+    const taskBudget = zoomed ? 90 : 14
+    const instBudget = zoomed ? 40 : 8
+    let taskCount = 0, instCount = 0
     edges.forEach((e, i) => {
-      if (e.type === 'ontology' || e.type === 'term_ontology') return
-      const touching = selected && (e.source === selected.id || e.target === selected.id)
-      // 本体节点可能挂接数百实例，画线只会糊成弧；这类节点用详情里的邻居数表达。
-      if (touching && selected?.kind === 'instance' && ids.size < 12) ids.add(i)
-      else if (!selected && view.w <= W * 0.45 && ids.size < 40) ids.add(i)
+      if (SKELETON_EDGES.has(e.type)) return
+      const touching = !!selected && (e.source === selected.id || e.target === selected.id)
+      const isTask = TASK_EDGES.has(e.type)
+      if (selected) {
+        // 选中本体/任务时只显示一跳骨架，实例挂接数量用详情面板表达
+        if (touching && (isTask || selected.kind === 'instance' || selected.kind === 'term') && ids.size < 16) ids.add(i)
+        return
+      }
+      if (isTask) {
+        if (taskCount < taskBudget) { ids.add(i); taskCount++ }
+      } else if (instCount < instBudget) {
+        ids.add(i); instCount++
+      }
     })
     return ids
   }, [edges, selected, view.w, W])
@@ -147,10 +174,10 @@ export default function Graph() {
     }
   }
 
-  function apply() { setApplied({ domain, layer, keyword }); resetView() }
+  function apply() { setApplied({ domain, layer, taskCode, keyword }); resetView() }
   function reset() {
-    setDomain(''); setLayer(''); setKeyword('')
-    setApplied({ domain: '', layer: '', keyword: '' })
+    setDomain(''); setLayer(''); setTaskCode(''); setKeyword('')
+    setApplied({ domain: '', layer: '', taskCode: '', keyword: '' })
     setSelected(null); setDetail(null); resetView()
   }
 
@@ -230,11 +257,20 @@ export default function Graph() {
             <label className="field-label">层级</label>
             <select className="select" value={layer} onChange={e => setLayer(e.target.value)}>
               <option value="">全部层级</option>
-              <option value="L0">L0 基线</option>
-              <option value="L1">L1 领域</option>
+              <option value="L0">L0 基础本体</option>
+              <option value="L1">L1 任务域</option>
+              <option value="L2">L2 任务</option>
+              <option value="L3">L3 任务</option>
+              <option value="L4">L4 任务</option>
+              <option value="L5">L5 任务</option>
             </select>
           </div>
-          <div className="field" style={{ minWidth: 180, flex: 1, margin: 0 }}>
+          <div className="field" style={{ minWidth: 140, margin: 0 }}>
+            <label className="field-label">任务码前缀</label>
+            <input className="input" value={taskCode} onChange={e => setTaskCode(e.target.value)}
+              onKeyDown={e => e.key === 'Enter' && apply()} placeholder="如 1.1.1" />
+          </div>
+          <div className="field" style={{ minWidth: 160, flex: 1, margin: 0 }}>
             <label className="field-label">关键词</label>
             <input className="input" value={keyword} onChange={e => setKeyword(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && apply()} placeholder="按标签过滤实例" />
@@ -243,7 +279,8 @@ export default function Graph() {
         </div>
         {data.data?.stats && (
           <div className="row mt-4" style={{ gap: 20 }}>
-            <span className="text-sm text-muted">本体 <b>{data.data.stats.ontologyNodes}</b></span>
+            <span className="text-sm text-muted">基础本体 <b>{data.data.stats.ontologyNodes}</b></span>
+            <span className="text-sm text-muted">领域任务 <b>{data.data.stats.domainTasks}</b></span>
             <span className="text-sm text-muted">实例 <b>{data.data.stats.instances}</b></span>
             <span className="text-sm text-muted">术语 <b>{data.data.stats.terms}</b></span>
             <span className="text-sm text-muted">关系边 <b>{data.data.stats.edges}</b></span>
@@ -281,12 +318,12 @@ export default function Graph() {
                     const s = positions[e.source], t = positions[e.target]
                     if (!s || !t) return null
                     const touching = selected && (e.source === selected.id || e.target === selected.id)
-                    // 本体骨架边始终绘制；实例边仅按 visibleInstanceEdges 抽样绘制，避免糊成粗弧
-                    const isSkeleton = e.type === 'ontology' || e.type === 'term_ontology'
-                    if (!isSkeleton && !visibleInstanceEdges.has(i)) return null
+                    // 基础本体骨架边始终绘制；任务边/实例边按 visibleEdgeIndexes 抽样绘制
+                    const isSkeleton = SKELETON_EDGES.has(e.type)
+                    if (!isSkeleton && !visibleEdgeIndexes.has(i)) return null
                     const dim = selected && !touching
                     const instanceEdge = !isSkeleton
-                    return <line key={i} x1={s.x} y1={s.y} x2={t.x} y2={t.y}
+                    return <line key={i} x1={s.x} y1={s.y} x2={t.x} y2={t.y} pointerEvents="none"
                       stroke={KIND_COLOR[nodeById[e.source]?.kind] || 'var(--color-border)'}
                       strokeWidth={touching && !instanceEdge ? 2 : e.type === 'ontology' ? 1.4 : 0.8}
                       opacity={dim ? 0.06 : touching && !instanceEdge ? 0.85 : instanceEdge ? 0.32 : e.type === 'ontology' ? 0.5 : 0.22}
@@ -295,19 +332,19 @@ export default function Graph() {
                   {nodes.map(n => {
                     const p = positions[n.id]
                     if (!p) return null
-                    const r = n.kind === 'ontology' ? 8 : n.kind === 'term' ? 5 : 3
+                    const r = n.kind === 'ontology' ? 8 : n.kind === 'task' ? 6 : n.kind === 'term' ? 5 : 3
                     const isSel = selected?.id === n.id
-                    const showLabel = n.kind === 'ontology' || isSel || view.w < W * 0.5
+                    const showLabel = n.kind === 'ontology' || n.kind === 'task' || isSel || view.w < W * 0.5
                     return (
                       <g key={n.id} onClick={() => onPick(n)} style={{ cursor: 'pointer' }}>
                         <title>{n.label}</title>
                         {isSel && <circle cx={p.x} cy={p.y} r={r + 6} fill="none"
                           stroke="var(--color-signal)" strokeWidth="2" opacity="0.9" />}
                         <circle cx={p.x} cy={p.y} r={r} fill={KIND_COLOR[n.kind]}
-                          opacity={selected && !isSel ? 0.3 : n.kind === 'ontology' ? 0.95 : 0.75} />
+                          opacity={selected && !isSel ? 0.3 : (n.kind === 'ontology' || n.kind === 'task') ? 0.95 : 0.75} />
                         {showLabel && (
-                          <text x={p.x} y={p.y - r - 4} textAnchor="middle"
-                            fontSize={n.kind === 'ontology' ? 11 : 9} fill="var(--color-fg-2)">
+                          <text x={p.x} y={p.y - r - 4} textAnchor="middle" pointerEvents="none"
+                            fontSize={n.kind === 'ontology' ? 11 : n.kind === 'task' ? 10 : 9} fill="var(--color-fg-2)">
                             {n.label.length > 12 ? n.label.slice(0, 12) + '…' : n.label}
                           </text>
                         )}
@@ -333,6 +370,12 @@ export default function Graph() {
             {detailLoading && <Loading text="加载节点详情…" />}
             <div className="stack text-sm">
               <div className="spread"><span className="text-muted">ID</span><span className="mono">{selected.id}</span></div>
+              {selected.taskCode && <div className="spread"><span className="text-muted">任务码</span><span className="mono">ART {selected.taskCode}</span></div>}
+              {selected.parentCode && <div className="spread"><span className="text-muted">上级任务</span><span className="mono">ART {selected.parentCode}</span></div>}
+              {selected.semanticRoles && selected.semanticRoles.length > 0 && (
+                <div className="spread"><span className="text-muted">期望七要素</span>
+                  <span>{selected.semanticRoles.map(r => label('semanticRole', r)).join('、')}</span></div>
+              )}
               {selected.layer && <div className="spread"><span className="text-muted">层级</span><span>{label('layer', selected.layer)}</span></div>}
               {selected.dataGroup && <div className="spread"><span className="text-muted">数据组</span><span>{selected.dataGroup}</span></div>}
               {selected.domain && <div className="spread"><span className="text-muted">领域</span><span>{selected.domain}</span></div>}

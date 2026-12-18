@@ -29,11 +29,11 @@ export const LABELS: Record<string, Record<string, string>> = {
   // 密级（0公开/1内部/2秘密/3机密）
   classification: { '0': '公开', '1': '内部', '2': '秘密', '3': '机密' },
   // 本体层级
-  layer: { L0: '领域本体', L1: '业务本体', entity: '实体', relation: '关系', term: '术语' },
-  // 语义角色
+  layer: { L0: '基础本体', L1: '领域本体', entity: '实体', relation: '关系', term: '术语' },
+  // 七要素语义角色（设计文档 S2）
   semanticRole: {
-    'SR-01': '动作/活动', 'SR-02': '执行主体', 'SR-03': '作用对象',
-    'SR-04': '条件/环境', 'SR-05': '目标/效果', 'SR-06': '手段/资源',
+    'SR-01': '实体', 'SR-02': '任务', 'SR-03': '规则', 'SR-04': '环境',
+    'SR-05': '目标', 'SR-06': '效果', 'SR-07': '关系',
   },
   // 视图覆盖
   coverage: { data: '严格对应', approx: '近似', derived: '推导', gap: '缺口' },

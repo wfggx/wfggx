@@ -17,6 +17,7 @@ const PAGES = [
   ['dashboard', '/', '概览'],
   ['documents', '/documents', '文档管理'],
   ['terms', '/terms', '术语与本体'],
+  ['task-ontology', '/task-ontology', '任务领域本体'],
   ['alignment', '/alignment', '术语对齐'],
   ['extraction', '/extraction', '要素抽取'],
   ['review', '/review', '复核队列'],

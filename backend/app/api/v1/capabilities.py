@@ -246,13 +246,16 @@ def graph_data(
     viewCode: str | None = None,
     layer: str | None = None,
     keyword: str | None = None,
+    taskCode: str | None = None,
     maxNodes: int = 400,
+    maxTasks: int = 120,
     db: Session = Depends(get_db),
     user: CurrentUser = Depends(get_current_user),
 ):
     return ok(repo.graph_data(
         db, max_clearance=user.max_clearance, domain=domain, view_code=viewCode,
         layer=layer, keyword=keyword, max_nodes=min(max(1, maxNodes), 1000),
+        task_code=taskCode, max_tasks=min(max(1, maxTasks), 500),
     ))
 
 

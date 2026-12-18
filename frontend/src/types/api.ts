@@ -110,6 +110,9 @@ export interface ReviewItem {
   confidence?: number | null
   conforms?: boolean | null
   evidenceCount?: number
+  taskCode?: string | null
+  domainCoverage?: number | null
+  missingRoles?: string[]
   [key: string]: unknown
 }
 

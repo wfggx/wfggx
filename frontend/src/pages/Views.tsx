@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Table2, Grid3x3, AlertCircle, Network, BarChart3 } from 'lucide-react'
 import { PageHead, Loading, ErrorBox, Empty, useAsync } from '@/components/ui'
 import { viewsApi } from '@/lib/api'
+import { label } from '@/lib/labels'
 import type { Viewpoint, DoDAFView } from '@/types/api'
 
 type Projection = {
@@ -9,6 +10,11 @@ type Projection = {
   questionZh: string; coverage: string; coverageLabel: string;
   display: { entityTypes: string[]; relCodes: string[]; mode: string };
   instanceCount?: number;
+  taskDimension?: {
+    taskCodes: string[]; coveredInstances: number; taskCoverage: number;
+    expectedRoles: string[];
+    tasks: { code: string; label: string; level: number; expectedRoles: string[] }[];
+  };
   data: unknown;
   gapNotice?: { whyGap: string; needSource: string; related: string };
 }
@@ -110,6 +116,7 @@ function ProjectionView({ p }: { p: Projection }) {
         <span className="badge">{p.coverageLabel}</span>
         {p.instanceCount != null && <span className="badge badge-ok">投影实例 {p.instanceCount}</span>}
       </div>
+      {p.taskDimension && <TaskDimensionCard dim={p.taskDimension} />}
       {p.coverage === 'gap' || p.data == null ? <GapCard gap={p.gapNotice} /> : (
         <>
           {p.mode === 'stats' && <StatsView data={p.data as StatsData} />}
@@ -120,6 +127,37 @@ function ProjectionView({ p }: { p: Projection }) {
             <GraphView data={p.data as GraphData} />
           )}
         </>
+      )}
+    </div>
+  )
+}
+
+/** 52 视图统一展示任务维度：ART 任务覆盖与期望七要素 */
+function TaskDimensionCard({ dim }: {
+  dim: NonNullable<Projection['taskDimension']>
+}) {
+  return (
+    <div className="card">
+      <div className="card-title"><Network size={13} style={{ verticalAlign: 'middle' }} /> 任务领域维度</div>
+      <div className="row" style={{ gap: 12 }}>
+        <span className="badge badge-info">任务覆盖 {(dim.taskCoverage * 100).toFixed(0)}%</span>
+        <span className="text-sm text-muted">已挂接 {dim.coveredInstances} 个实例 · {dim.taskCodes.length} 个 ART 任务</span>
+      </div>
+      <div className="progress-track mt-4">
+        <div className="progress-fill" style={{ width: `${dim.taskCoverage * 100}%` }} />
+      </div>
+      {dim.tasks.length > 0 && (
+        <div className="row mt-4" style={{ flexWrap: 'wrap', gap: 6 }}>
+          {dim.tasks.slice(0, 12).map(t => (
+            <span key={t.code} className="badge" title={t.label}>ART {t.code} · L{t.level}</span>
+          ))}
+          {dim.tasks.length > 12 && <span className="text-xs text-muted">另 {dim.tasks.length - 12} 个</span>}
+        </div>
+      )}
+      {dim.expectedRoles.length > 0 && (
+        <div className="text-sm mt-4 text-muted">
+          期望七要素：{dim.expectedRoles.map(r => label('semanticRole', r)).join('、')}
+        </div>
       )}
     </div>
   )
@@ -231,12 +269,14 @@ function GraphView({ data }: { data: GraphData }) {
         {(data.links || []).map((l, i) => {
           const s = pos[l.source], t = pos[l.target]
           if (!s || !t) return null
+          const taskLink = l.relation === 'subtask_of' || l.relation === 'instance_of_task'
           return <line key={i} x1={s.x} y1={s.y} x2={t.x} y2={t.y}
-            stroke="var(--color-border-strong)" strokeWidth="1.2" opacity="0.5" />
+            stroke={taskLink ? 'var(--color-signal)' : 'var(--color-border-strong)'}
+            strokeWidth={taskLink ? 1.8 : 1.2} opacity={taskLink ? 0.75 : 0.5} />
         })}
         {data.nodes.map((n, i) => {
           const p = pos[n.id]
-          const c = colors[i % colors.length]
+          const c = n.kind === 'task' ? 'var(--color-signal)' : colors[i % colors.length]
           return (
             <g key={n.id}>
               <circle cx={p.x} cy={p.y} r="12" fill={c} opacity="0.85" />

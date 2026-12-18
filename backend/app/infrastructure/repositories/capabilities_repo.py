@@ -428,17 +428,59 @@ def _build_domain_set(db: Session, domain: str | None) -> set[int] | None:
 
 
 def graph_data(db: Session, *, max_clearance: int, domain: str | None, view_code: str | None,
-               layer: str | None, keyword: str | None, max_nodes: int) -> dict:
-    """返回全要素语义网：本体节点（L0/L1）+ 知识实例 + 两类边 + 术语节点，按业务领域边界裁剪。"""
+               layer: str | None, keyword: str | None, max_nodes: int,
+               task_code: str | None = None, max_tasks: int = 120) -> dict:
+    """返回全要素语义网：基础本体 + 任务领域本体 + 知识实例 + 术语，按业务领域边界裁剪。"""
     domain_ids = _build_domain_set(db, domain)
     nodes: dict[str, dict] = {}
     edges: list[dict] = []
+
+    # 0) 任务领域本体节点（ART 任务清单）：默认按层级展示前 max_tasks 个，可用任务码前缀裁剪
+    task_where, task_params = ["1=1"], {}
+    if task_code:
+        task_where.append("t.task_code LIKE :tc"); task_params["tc"] = f"{task_code}%"
+    if layer:
+        task_where.append("t.level=:lv"); task_params["lv"] = int(layer[1:]) if layer.startswith("L") and layer[1:].isdigit() else -1
+    if keyword:
+        task_where.append("(t.title_zh LIKE :kw OR t.title_en LIKE :kw)"); task_params["kw"] = f"%{keyword}%"
+    task_rows = db.execute(text(
+        f"SELECT t.task_code,t.parent_code,t.level,t.title_zh,t.title_en,t.semantic_roles_json,"
+        f"onl.id AS node_id FROM domain_ontology_task t "
+        f"LEFT JOIN ontology_node onl ON onl.code='ART-'||t.task_code "
+        f"WHERE {' AND '.join(task_where)} ORDER BY t.level,t.task_code LIMIT :lim"
+    ), {**task_params, "lim": min(max(1, max_tasks), 500)}).mappings().all()
+    task_ids: dict[str, int] = {}
+    for r in task_rows:
+        key = f"task:{r['task_code']}"
+        if r.get("node_id"):
+            task_ids[r["task_code"]] = int(r["node_id"])
+        roles = []
+        try:
+            roles = json.loads(r.get("semantic_roles_json") or "[]")
+        except (ValueError, TypeError):
+            pass
+        nodes[key] = {
+            "id": key, "kind": "task", "refId": int(r["node_id"] or 0),
+            "label": r["title_zh"] or r["title_en"], "labelEn": r["title_en"],
+            "taskCode": r["task_code"], "parentCode": r["parent_code"],
+            "layer": f"L{r['level']}", "dataGroup": "Task", "semanticRoles": roles,
+        }
+    # 0.1) 任务层级 + 任务→基础本体映射边（只取已展示任务）
+    if task_ids:
+        for code, parent in [(r["task_code"], r["parent_code"]) for r in task_rows]:
+            if parent and parent in task_ids:
+                edges.append({
+                    "source": f"task:{parent}", "target": f"task:{code}",
+                    "relation": "subtask_of", "type": "task_hierarchy",
+                })
 
     # 1) 本体节点 + 本体边（含实现状态）
     onodes = db.execute(text("SELECT * FROM ontology_node")).mappings().all()
     for r in onodes:
         d = dict(r)
         key = f"o:{d['id']}"
+        if key in nodes:  # 任务节点已由领域本体段加入，避免重复
+            continue
         nodes[key] = {
             "id": key, "kind": "ontology", "refId": d["id"],
             "label": d.get("label_zh") or d.get("code") or "", "labelEn": d.get("label_en"),
@@ -446,7 +488,8 @@ def graph_data(db: Session, *, max_clearance: int, domain: str | None, view_code
             "semanticRole": d.get("semantic_role"), "frozen": bool(d.get("frozen")),
         }
     oedges = db.execute(
-        text("SELECT source_id,target_id,relation_code,impl_status FROM ontology_edge")
+        text("SELECT source_id,target_id,relation_code,impl_status FROM ontology_edge "
+             "WHERE relation_code NOT IN ('TASK_SUBTASK','TASK_FOUNDATION')")
     ).mappings().all()
     for e in oedges:
         edges.append({
@@ -454,6 +497,19 @@ def graph_data(db: Session, *, max_clearance: int, domain: str | None, view_code
             "relation": e["relation_code"], "type": "ontology",
             "implStatus": e["impl_status"],
         })
+
+    # 1.1) 任务 → 基础本体映射边（必须在本体节点加载后构造）
+    if task_ids:
+        for r in db.execute(text(
+            "SELECT n.code,e.source_id,e.target_id FROM ontology_edge e "
+            "JOIN ontology_node n ON n.id=e.source_id WHERE e.relation_code='TASK_FOUNDATION'"
+        )).all():
+            src_code = (r[0] or "").replace("ART-", "")
+            if src_code in task_ids and f"o:{r[2]}" in nodes:
+                edges.append({
+                    "source": f"task:{src_code}", "target": f"o:{r[2]}",
+                    "relation": "maps_to_foundation", "type": "task_foundation",
+                })
 
     # 2) 知识实例节点（密级过滤 + 领域/视图/关键词裁剪）
     where = ["i.classification <= :mc", "i.deleted_at IS NULL"]
@@ -465,6 +521,9 @@ def graph_data(db: Session, *, max_clearance: int, domain: str | None, view_code
         where.append("i.layer=:ly"); params["ly"] = layer
     if keyword:
         where.append("i.label LIKE :kw"); params["kw"] = f"%{keyword}%"
+    if task_code:
+        where.append("i.id IN (SELECT instance_id FROM instance_task WHERE task_code LIKE :tc)")
+        params["tc"] = f"{task_code}%"
     inst_rows = db.execute(
         text(f"SELECT i.* FROM instance i WHERE {' AND '.join(where)} ORDER BY i.id LIMIT :lim"),
         {**params, "lim": max_nodes},
@@ -503,6 +562,15 @@ def graph_data(db: Session, *, max_clearance: int, domain: str | None, view_code
                     "type": "instance_ontology",
                 })
 
+    # 4.1) 实例 → 任务领域本体节点边
+    for r in db.execute(text("SELECT instance_id,task_code FROM instance_task")).all():
+        iid, code = r[0], r[1]
+        if iid in visible_inst and f"task:{code}" in nodes:
+            edges.append({
+                "source": f"i:{iid}", "target": f"task:{code}",
+                "relation": "instance_of_task", "type": "instance_task",
+            })
+
     # 5) 术语节点（进入本体的术语）+ 术语 realizes 边
     for r in db.execute(
         text("SELECT t.id, t.canonical, t.domain, l.ontology_node_id "
@@ -538,22 +606,68 @@ def graph_data(db: Session, *, max_clearance: int, domain: str | None, view_code
         "nodes": list(nodes.values()), "edges": uniq, "domains": domains,
         "stats": {
             "ontologyNodes": sum(1 for n in nodes.values() if n["kind"] == "ontology"),
+            "domainTasks": sum(1 for n in nodes.values() if n["kind"] == "task"),
             "instances": sum(1 for n in nodes.values() if n["kind"] == "instance"),
             "terms": sum(1 for n in nodes.values() if n["kind"] == "term"),
             "edges": len(uniq),
         },
-        "clipping": {"domain": domain, "viewCode": view_code, "layer": layer, "keyword": keyword},
+        "clipping": {"domain": domain, "viewCode": view_code, "layer": layer,
+                     "keyword": keyword, "taskCode": task_code},
     }
 
 
 def graph_neighbor(db: Session, kind: str, ref_id: int, max_clearance: int) -> dict:
     """单点邻居：返回节点详情 + 一跳邻居 + 证据链。"""
-    node_key = f"{kind[0]}:{ref_id}"
-    prefixes = {"ontology": "o", "instance": "i", "term": "t"}
-    p = prefixes.get(kind)
+    prefixes = {"ontology": "o", "instance": "i", "term": "t", "task": "task"}
+    p = prefixes.get(kind, kind[0])
+    node_key = f"{p}:{ref_id}"
     detail: dict = {"kind": kind, "refId": ref_id}
     neighbor_ids: list[str] = []
-    if kind == "instance":
+    if kind == "task":
+        # 任务节点 refId 即 ontology_node.id（ART-<code> 节点），任务码从节点反查
+        row = db.execute(text(
+            "SELECT t.task_code,t.parent_code,t.level,t.title_zh,t.title_en,t.semantic_roles_json,"
+            "t.foundation_group,t.source_doc,t.source_page "
+            "FROM domain_ontology_task t JOIN ontology_node n ON n.code='ART-'||t.task_code "
+            "WHERE n.id=:id"
+        ), {"id": ref_id}).mappings().first()
+        if not row:
+            # 兼容直接传任务码数字串以外的定位：尝试 task_code 等于 refId 文本
+            row = db.execute(text(
+                "SELECT task_code,parent_code,level,title_zh,title_en,semantic_roles_json,"
+                "foundation_group,source_doc,source_page FROM domain_ontology_task WHERE task_code=:c"
+            ), {"c": str(ref_id)}).mappings().first()
+        if row:
+            d = dict(row)
+            code = d["task_code"]
+            try:
+                roles = json.loads(d.get("semantic_roles_json") or "[]")
+            except (ValueError, TypeError):
+                roles = []
+            detail.update({
+                "label": d["title_zh"] or d["title_en"], "labelEn": d["title_en"],
+                "taskCode": code, "parentCode": d.get("parent_code"), "level": d["level"],
+                "semanticRoles": roles, "foundationGroup": d.get("foundation_group"),
+                "sourceDoc": d.get("source_doc"), "sourcePage": d.get("source_page"),
+            })
+            nids: list[str] = []
+            if d.get("parent_code"):
+                nids.append(f"task:{d['parent_code']}")
+            for r in db.execute(text(
+                "SELECT task_code FROM domain_ontology_task WHERE parent_code=:c ORDER BY task_code"
+            ), {"c": code}).all():
+                nids.append(f"task:{r[0]}")
+            for r in db.execute(text(
+                "SELECT n.id FROM ontology_node n JOIN ontology_edge e ON e.target_id=n.id "
+                "WHERE e.source_id=:id AND e.relation_code='TASK_FOUNDATION'"
+            ), {"id": ref_id}).all():
+                nids.append(f"o:{r[0]}")
+            for r in db.execute(text(
+                "SELECT instance_id FROM instance_task WHERE task_code=:c"
+            ), {"c": code}).all():
+                nids.append(f"i:{r[0]}")
+            neighbor_ids = list(dict.fromkeys(nids))
+    elif kind == "instance":
         row = db.execute(
             text("SELECT * FROM instance WHERE id=:id AND classification <= :mc"),
             {"id": ref_id, "mc": max_clearance},

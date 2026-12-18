@@ -14,7 +14,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.errors import BadRequestError, ConflictError, ForbiddenError, NotFoundError
-from app.domain.services import audit_service, lifecycle_service
+from app.domain.services import audit_service, domain_ontology_service, lifecycle_service
 from app.infrastructure.repositories import instance_repo, lifecycle_repo, review_repo
 
 VALID_TARGETS = {"extraction_result", "instance", "term_alignment", "conflict"}
@@ -72,6 +72,33 @@ def promote_result(db: Session, result: dict, *, classification: int,
             nid = _resolve_node(db, ref)
             if nid not in node_links:
                 node_links.append(nid)
+
+    # 领域本体维：任务码 → 任务节点 + 基础本体映射 + 七要素推荐视图
+    task_code = payload.get("taskCode") or domain_ontology_service.task_code_from_label(
+        str(payload.get("label") or ""))
+    tasks: list[str] = []
+    views: list[str] = []
+    domains: list[str] = []
+    if task_code:
+        task_row = db.execute(text(
+            "SELECT n.id,t.semantic_roles_json FROM domain_ontology_task t "
+            "LEFT JOIN ontology_node n ON n.code='ART-'||t.task_code "
+            "WHERE t.task_code=:c"), {"c": task_code}).first()
+        if task_row:
+            tasks.append(task_code)
+            if task_row[0] is not None and int(task_row[0]) not in node_links:
+                node_links.append(int(task_row[0]))
+            roles = json.loads(task_row[1] or "[]")
+            views = domain_ontology_service.role_views(roles)
+            domains = [r[0] for r in db.execute(text(
+                "SELECT DISTINCT foundation_group FROM domain_task_element "
+                "WHERE task_code=:c AND foundation_group IS NOT NULL"), {"c": task_code}).all()]
+            for nid in [r[0] for r in db.execute(text(
+                    "SELECT foundation_node_id FROM domain_task_element "
+                    "WHERE task_code=:c AND foundation_node_id IS NOT NULL"), {"c": task_code}).all()]:
+                if int(nid) not in node_links:
+                    node_links.append(int(nid))
+
     iid = instance_repo.promote(
         db,
         ontology_node_id=node_id,
@@ -84,7 +111,7 @@ def promote_result(db: Session, result: dict, *, classification: int,
         classification=classification,
         evidence_ids=evidence_ids,
         node_links=node_links,
-        views=[], domains=[], tasks=[],  # 视图/领域/任务维待人工归属补全（标"待定"）
+        views=views, domains=domains, tasks=tasks,
     )
     # 生命周期自动跟踪：candidate（review_status=pending 候选）
     lifecycle_service.track_candidate(

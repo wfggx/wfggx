@@ -73,6 +73,7 @@ def extract(messages: list[dict], json_schema: dict) -> dict:
     para_id = int(ctx.get("para_id", 0))
     page_no = int(ctx.get("page_no", 1))
     node_codes = set(ctx.get("node_codes", []))
+    task_nodes = {t.get("task_code"): t for t in ctx.get("task_nodes", []) if isinstance(t, dict)}
     items: list[dict[str, Any]] = []
 
     # 关系候选（中文，优先，语义更丰富）
@@ -130,14 +131,23 @@ def extract(messages: list[dict], json_schema: dict) -> dict:
         if not ev or quote in seen_quotes:
             continue
         seen_quotes.add(quote)
-        matched = next((c for c in node_codes if c.startswith("L0-000")), None) \
+        code_match = re.search(r"\bART\s+(\d+(?:\.\d+)*)\b", quote)
+        task_code = code_match.group(1) if code_match else None
+        task = task_nodes.get(task_code) if task_code else None
+        # 领域本体优先：命中 ART 任务码时绑定任务节点，并带入期望七要素
+        matched = (f"ART-{task_code}" if task_code and f"ART-{task_code}" in node_codes else None) \
+            or (task_code if task_code in node_codes else None) \
+            or next((c for c in node_codes if c.startswith("L0-000")), None) \
             or next((c for c in node_codes if c.startswith("L0-001")), None)
+        roles = (task.get("semanticRoles") if task else None) or ["SR-01", "SR-02"]
         items.append({
             "layer": "entity", "label": quote,
-            "semantic_roles": ["SR-01", "SR-02"], "source_channel": "llm",
+            "semantic_roles": roles, "source_channel": "llm",
             "ontology_node_id": matched,
-            "confidence": 0.68 if matched else 0.55,
-            "needs_review": True, "evidence": ev,
+            "taskCode": task_code,
+            "confidence": 0.82 if task else (0.68 if matched else 0.55),
+            "needs_review": not bool(task),
+            "evidence": ev,
         })
 
     return {"items": items[:20]}  # 单段上限，防噪声膨胀
