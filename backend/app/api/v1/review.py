@@ -1,8 +1,11 @@
 """复核端点（段7）：队列、决策、冲突报告。"""
 from __future__ import annotations
 
+import json
+
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser, require_role_at_least
@@ -27,11 +30,59 @@ class ConflictDecisionBody(BaseModel):
     note: str | None = None
 
 
-def _qdto(r: dict) -> dict:
+def _enrich(db: Session, rows: list[dict]) -> dict[int, dict]:
+    """批量补齐候选摘要（业务人员据此决策），按 target_id 分组，避免 N+1。"""
+    result_ids = [r["target_id"] for r in rows if r["target_type"] == "extraction_result"]
+    instance_ids = [r["target_id"] for r in rows if r["target_type"] == "instance"]
+    enriched: dict[int, dict] = {}
+
+    if result_ids:
+        marks = ",".join(f":r{i}" for i in range(len(result_ids)))
+        rp = {f"r{i}": v for i, v in enumerate(result_ids)}
+        for row in db.execute(
+            text(f"SELECT id, payload_json, confidence, conforms FROM extraction_result "
+                 f"WHERE id IN ({marks})"), rp,
+        ).mappings().all():
+            p = {}
+            try:
+                p = json.loads(row["payload_json"] or "{}")
+            except (ValueError, TypeError):
+                pass
+            enriched[row["id"]] = {
+                "label": (p.get("label") or "").strip() or None,
+                "confidence": row["confidence"], "conforms": bool(row["conforms"]),
+            }
+        # 证据：一条候选取一条代表性引文 + 计数
+        for ev in db.execute(
+            text(f"SELECT result_id, quote, page_no FROM evidence "
+                 f"WHERE result_id IN ({marks}) ORDER BY id"), rp,
+        ).mappings().all():
+            e = enriched.setdefault(ev["result_id"], {})
+            e.setdefault("evidenceQuote", (ev["quote"] or "")[:160] or None)
+            e.setdefault("pageNo", ev["page_no"])
+            e["evidenceCount"] = e.get("evidenceCount", 0) + 1
+
+    if instance_ids:
+        marks = ",".join(f":i{i}" for i in range(len(instance_ids)))
+        ip = {f"i{i}": v for i, v in enumerate(instance_ids)}
+        for row in db.execute(
+            text(f"SELECT id, label, confidence FROM instance WHERE id IN ({marks})"), ip,
+        ).mappings().all():
+            enriched.setdefault(row["id"], {}).update({
+                "label": row["label"], "confidence": row["confidence"],
+            })
+    return enriched
+
+
+def _qdto(r: dict, extra: dict | None = None) -> dict:
+    extra = extra or {}
     return ReviewQueueItem(
         id=r["id"], targetType=r["target_type"], targetId=r["target_id"],
         priority=r["priority"], status=r["status"], classification=r["classification"],
         createdAt=r.get("created_at"),
+        label=extra.get("label"), evidenceQuote=extra.get("evidenceQuote"),
+        pageNo=extra.get("pageNo"), confidence=extra.get("confidence"),
+        conforms=extra.get("conforms"), evidenceCount=extra.get("evidenceCount", 0),
     ).model_dump(by_alias=True)
 
 
@@ -43,8 +94,11 @@ def list_queue(
 ):
     rows, total = review_repo.list_queue(db, status, user.max_clearance, limit,
                                          max(0, (page - 1) * limit))
-    dto = ReviewQueuePage(items=[_qdto(r) for r in rows], total=total,
-                          page=page, limit=limit)
+    enriched = _enrich(db, rows)
+    dto = ReviewQueuePage(
+        items=[_qdto(r, enriched.get(r["target_id"])) for r in rows],
+        total=total, page=page, limit=limit,
+    )
     return ok(dto.model_dump(by_alias=True))
 
 

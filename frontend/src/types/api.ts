@@ -103,6 +103,12 @@ export interface ReviewItem {
   status: string
   classification: number
   createdAt: string
+  label?: string | null
+  evidenceQuote?: string | null
+  pageNo?: number | null
+  confidence?: number | null
+  conforms?: boolean | null
+  evidenceCount?: number
   [key: string]: unknown
 }
 

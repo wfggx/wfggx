@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ScanSearch, Play, Tags, Database, CheckCircle2 } from 'lucide-react'
-import { PageHead, Loading, ErrorBox, Empty, useAsync, useToast } from '@/components/ui'
+import { PageHead, Loading, ErrorBox, Empty, AsyncButton, useAsync, useToast } from '@/components/ui'
 import { documentsApi, extractionApi, termsApi, termExtractionApi } from '@/lib/api'
-import type { ExtractionResult, DocumentItem } from '@/types/api'
+import { label } from '@/lib/labels'
+import type { ExtractionResult, DocumentItem, ExtractionJob } from '@/types/api'
 
 export default function Extraction() {
   const toast = useToast()
@@ -11,15 +12,33 @@ export default function Extraction() {
   const [tab, setTab] = useState<'general' | 'term'>('general')
   const [docId, setDocId] = useState<number | null>(null)
   const [jobId, setJobId] = useState<number | null>(null)
+  const [job, setJob] = useState<ExtractionJob | null>(null)
   const [running, setRunning] = useState(false)
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [termSel, setTermSel] = useState<Set<string>>(new Set())
   const [termJobId, setTermJobId] = useState<number | null>(null)
 
   const results = useAsync(
-    () => jobId ? extractionApi.results(jobId) : Promise.resolve({ items: [] as ExtractionResult[] }),
-    [jobId]
+    () => jobId && job?.status === 'done'
+      ? extractionApi.results(jobId) as Promise<{ items: ExtractionResult[] }>
+      : Promise.resolve({ items: [] as ExtractionResult[] }),
+    [jobId, job?.status]
   )
+
+  // 抽取是异步任务：提交后轮询状态，运行中显示进度，完成后再加载结果
+  useEffect(() => {
+    if (jobId === null || job?.status === 'done') return
+    let alive = true
+    const timer = window.setInterval(async () => {
+      try {
+        const j = await extractionApi.getJob(jobId)
+        if (!alive) return
+        setJob(j)
+        if (j.status === 'done' || j.status === 'failed') window.clearInterval(timer)
+      } catch { /* 轮询失败不打断，下轮重试 */ }
+    }, 1500)
+    return () => { alive = false; window.clearInterval(timer) }
+  }, [jobId, job?.status])
   const termResults = useAsync(
     () => termJobId ? termExtractionApi.results(termJobId) : Promise.resolve({ items: [] as Record<string, unknown>[] }),
     [termJobId]
@@ -31,11 +50,11 @@ export default function Extraction() {
     try {
       const detail = await documentsApi.get(docId) as DocumentItem & { versionId?: number }
       if (!detail.versionId) { toast('文档无版本，请先导入并解析', 'error'); return }
-      const job = await extractionApi.createJob(docId, detail.versionId)
-      setJobId(job.id)
+      const j = await extractionApi.createJob(docId, detail.versionId)
+      setJobId(j.id)
+      setJob({ ...j, status: j.status || 'running' })
       setSelected(new Set())
-      toast('抽取任务已提交')
-      results.reload()
+      toast('抽取任务已提交，正在处理…')
     } catch (e) { toast((e as Error).message, 'error') }
     finally { setRunning(false) }
   }
@@ -94,7 +113,7 @@ export default function Extraction() {
         <div className="form-row mt-4">
           <div className="field" style={{ minWidth: 260, flex: 1, margin: 0 }}>
             <label className="field-label">选择文档</label>
-            <select className="select" value={docId ?? ''} onChange={e => { setDocId(Number(e.target.value) || null); setJobId(null); setTermJobId(null) }}>
+            <select className="select" value={docId ?? ''} onChange={e => { setDocId(Number(e.target.value) || null); setJobId(null); setJob(null); setTermJobId(null) }}>
               <option value="">— 请选择 —</option>
               {docList.map(d => <option key={d.id} value={d.id}>{d.title}</option>)}
             </select>
@@ -110,17 +129,26 @@ export default function Extraction() {
           <div className="card-title">
             <ScanSearch size={14} style={{ verticalAlign: 'middle' }} /> 抽取结果（{resultList.length}）
             <span className="row" style={{ float: 'right', gap: 8 }}>
-              <button className="btn btn-sm" disabled={jobId === null || selected.size === 0} onClick={() => doToTerms(false)}>
-                <Tags size={13} /> 选中进术语（{selected.size}）
-              </button>
-              <button className="btn btn-sm btn-primary" disabled={jobId === null} onClick={() => doToTerms(true)}>
-                <Database size={13} /> 全部进术语
-              </button>
+              <AsyncButton className="btn btn-sm" busyText="处理中…" disabled={jobId === null || selected.size === 0}
+                onRun={() => doToTerms(false)} icon={<Tags size={13} />}>选中进术语（{selected.size}）</AsyncButton>
+              <AsyncButton className="btn btn-sm btn-primary" busyText="处理中…" disabled={jobId === null || resultList.length === 0}
+                onRun={() => doToTerms(true)} icon={<Database size={13} />}>全部进术语</AsyncButton>
             </span>
           </div>
-          {jobId === null ? <Empty text="启动抽取任务后查看结果" /> :
-            results.loading ? <Loading /> : results.error ? <ErrorBox message={results.error} onRetry={results.reload} /> :
-            resultList.length === 0 ? <Empty text="暂无抽取结果" /> : (
+          {jobId === null ? <Empty text="选择文档并点击「启动抽取」，处理完成后自动显示结果" /> :
+            job?.status === 'running' || job?.status === 'queued' ? (
+              <div className="state-box">
+                <Loading text="正在抽取，请稍候…" />
+                {job?.progress != null && (
+                  <div className="text-sm text-muted mt-4">
+                    已处理 {Number((job.progress as Record<string, unknown>).done ?? 0)} / {Number((job.progress as Record<string, unknown>).total ?? 0)} 段
+                  </div>
+                )}
+              </div>
+            ) : job?.status === 'failed' ? (
+              <ErrorBox message={job.error ? String(job.error) : '抽取失败'} />
+            ) : results.loading ? <Loading /> : results.error ? <ErrorBox message={results.error} onRetry={results.reload} /> :
+            resultList.length === 0 ? <Empty text="本次未抽取到候选，可尝试术语定向抽取" /> : (
               <div style={{ maxHeight: 560, overflow: 'auto' }}>
                 <table className="data-table">
                   <thead><tr>
@@ -133,7 +161,7 @@ export default function Extraction() {
                       }} /></td>
                       <td className="mono text-muted">{i + 1}</td>
                       <td>{r.label || r.text || '—'}</td>
-                      <td><span className="badge badge-info">{r.sourceChannel || '—'}</span></td>
+                      <td><span className="badge badge-info">{label('sourceChannel', r.sourceChannel)}</span></td>
                       <td className="mono">{r.confidence != null ? `${(r.confidence * 100).toFixed(0)}%` : '—'}</td>
                       <td>{r.conforms ? <span className="badge badge-ok">合规</span> : <span className="badge badge-warn">待核</span>}</td>
                     </tr>

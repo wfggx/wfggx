@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Network, Filter, Maximize2, RotateCcw } from 'lucide-react'
-import { PageHead, Loading, ErrorBox, Empty, useAsync } from '@/components/ui'
+import { PageHead, Loading, ErrorBox, Empty, useAsync, useToast } from '@/components/ui'
 import { graphApi } from '@/lib/api'
+import { label } from '@/lib/labels'
 
 type GNode = {
   id: string; kind: 'ontology' | 'instance' | 'term'; refId: number;
@@ -46,11 +47,13 @@ function layout(nodes: GNode[], w: number, h: number) {
 }
 
 export default function Graph() {
+  const toast = useToast()
   const [domain, setDomain] = useState('')
   const [layer, setLayer] = useState('')
   const [keyword, setKeyword] = useState('')
   const [selected, setSelected] = useState<GNode | null>(null)
   const [detail, setDetail] = useState<Record<string, unknown> | null>(null)
+  const [detailLoading, setDetailLoading] = useState(false)
   const [applied, setApplied] = useState({ domain: '', layer: '', keyword: '' })
 
   const data = useAsync(
@@ -74,11 +77,15 @@ export default function Graph() {
   }, [nodes])
 
   async function onPick(n: GNode) {
-    setSelected(n)
+    setSelected(n); setDetail(null); setDetailLoading(true)
     try {
       const d = await graphApi.node(n.kind, n.refId) as Record<string, unknown>
       setDetail(d)
-    } catch { setDetail(null) }
+    } catch (e) {
+      toast((e as Error).message || '节点详情加载失败', 'error')
+    } finally {
+      setDetailLoading(false)
+    }
   }
 
   function apply() { setApplied({ domain, layer, keyword }) }
@@ -194,12 +201,13 @@ export default function Graph() {
         {selected && (
           <div className="card">
             <div className="card-title">{KIND_LABEL[selected.kind]} · {selected.label}</div>
+            {detailLoading && <Loading text="加载节点详情…" />}
             <div className="stack text-sm">
               <div className="spread"><span className="text-muted">ID</span><span className="mono">{selected.id}</span></div>
-              {selected.layer && <div className="spread"><span className="text-muted">层级</span><span>{selected.layer}</span></div>}
+              {selected.layer && <div className="spread"><span className="text-muted">层级</span><span>{label('layer', selected.layer)}</span></div>}
               {selected.dataGroup && <div className="spread"><span className="text-muted">数据组</span><span>{selected.dataGroup}</span></div>}
               {selected.domain && <div className="spread"><span className="text-muted">领域</span><span>{selected.domain}</span></div>}
-              {selected.lifecycleState && <div className="spread"><span className="text-muted">生命周期</span><span className="badge">{selected.lifecycleState}</span></div>}
+              {selected.lifecycleState && <div className="spread"><span className="text-muted">生命周期</span><span className="badge">{label('lifecycleState', selected.lifecycleState)}</span></div>}
               {detail && (detail.definition as string) && <div className="spread" style={{ display: 'block' }}>
                 <div className="text-muted">定义</div><div style={{ marginTop: 4 }}>{detail.definition as string}</div>
               </div>}

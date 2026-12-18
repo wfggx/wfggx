@@ -16,32 +16,32 @@ const navGroups: NavGroup[] = [
     label: '工作台',
     items: [
       { to: '/', label: '概览', icon: LayoutDashboard, end: true },
-      { to: '/acceptance', label: '上线验收', icon: ShieldCheck },
     ],
   },
   {
-    label: '知识加工链',
+    label: '知识加工（日常主链）',
     items: [
       { to: '/documents', label: '文档管理', icon: FileText },
-      { to: '/terms', label: '术语与本体', icon: BookMarked },
       { to: '/alignment', label: '术语对齐', icon: GitMerge },
+      { to: '/terms', label: '术语与本体', icon: BookMarked },
       { to: '/extraction', label: '要素抽取', icon: ScanSearch },
       { to: '/review', label: '复核队列', icon: ClipboardCheck },
       { to: '/instances', label: '知识实例', icon: Boxes },
     ],
   },
   {
-    label: '组织与分发',
+    label: '知识应用',
     items: [
       { to: '/views', label: '视图矩阵', icon: Table2 },
       { to: '/graph', label: '全要素语义网', icon: Network },
-      { to: '/impact', label: '影响分析', icon: GitBranch },
       { to: '/subsets', label: '裁剪包', icon: Package },
     ],
   },
   {
-    label: '系统',
+    label: '工具与系统',
     items: [
+      { to: '/impact', label: '影响分析', icon: GitBranch },
+      { to: '/acceptance', label: '上线验收', icon: ShieldCheck },
       { to: '/ops', label: '运维中心', icon: Activity },
     ],
   },

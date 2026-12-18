@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Lock, User as UserIcon } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
@@ -11,7 +11,8 @@ export default function Login() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
-  if (user) { navigate('/', { replace: true }); return null }
+  useEffect(() => { if (user) navigate('/', { replace: true }) }, [user, navigate])
+  if (user) return null
 
   async function submit(e: FormEvent) {
     e.preventDefault()

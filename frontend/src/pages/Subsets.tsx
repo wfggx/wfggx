@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Package, Download, Eye } from 'lucide-react'
-import { PageHead, Loading, ErrorBox, Empty, useAsync, useToast } from '@/components/ui'
+import { PageHead, Loading, ErrorBox, Empty, DataView, AsyncButton, useAsync, useToast } from '@/components/ui'
 import { subsetsApi } from '@/lib/api'
+import { label } from '@/lib/labels'
 import type { Subset } from '@/types/api'
 
 export default function Subsets() {
@@ -10,28 +11,18 @@ export default function Subsets() {
   const [name, setName] = useState('')
   const [maxClearance, setMaxClearance] = useState(3)
   const [preview, setPreview] = useState<Record<string, unknown> | null>(null)
-  const [busy, setBusy] = useState(false)
 
   const filter = { maxClearance, name: name || undefined }
 
   async function doPreview() {
-    setBusy(true)
-    try {
-      const res = await subsetsApi.preview(filter)
-      setPreview(res)
-      toast('预览生成完成')
-    } catch (e) { toast((e as Error).message, 'error') }
-    finally { setBusy(false) }
+    const res = await subsetsApi.preview(filter)
+    setPreview(res)
   }
 
   async function doCreate() {
-    setBusy(true)
-    try {
-      await subsetsApi.create({ ...filter, publish: false })
-      toast('裁剪包已创建')
-      list.reload()
-    } catch (e) { toast((e as Error).message, 'error') }
-    finally { setBusy(false) }
+    await subsetsApi.create({ ...filter, publish: false })
+    toast('裁剪包已创建')
+    list.reload()
   }
 
   async function doExport(s: Subset) {
@@ -67,13 +58,14 @@ export default function Subsets() {
             </select>
           </div>
           <div className="row">
-            <button className="btn" onClick={doPreview} disabled={busy}><Eye size={14} /> 预览</button>
-            <button className="btn btn-primary" onClick={doCreate} disabled={busy}>创建</button>
+            <AsyncButton className="btn" busyText="预览中…" onRun={doPreview} icon={<Eye size={14} />}>预览裁剪范围</AsyncButton>
+            <AsyncButton className="btn btn-primary" busyText="创建中…" onRun={doCreate}>创建裁剪包</AsyncButton>
           </div>
           {preview && (
-            <pre style={{ background: 'var(--color-surface-muted)', padding: 12, borderRadius: 8, overflowX: 'auto', fontSize: 11, marginTop: 16 }}>
-              {JSON.stringify(preview, null, 2).slice(0, 1200)}
-            </pre>
+            <div style={{ marginTop: 16 }}>
+              <div className="card-title">预览结果</div>
+              <DataView data={preview} />
+            </div>
           )}
         </div>
 
@@ -88,9 +80,9 @@ export default function Subsets() {
                     <tr key={s.id}>
                       <td className="mono">{s.id}</td>
                       <td>{s.name || '—'}</td>
-                      <td className="mono">{s.classification}</td>
+                      <td><span className="badge badge-info">{label('classification', s.classification)}</span></td>
                       <td><span className={`badge ${s.published ? 'badge-ok' : 'badge-warn'}`}>{s.published ? '已发布' : '草稿'}</span></td>
-                      <td><button className="btn btn-sm" onClick={() => doExport(s)}><Download size={13} /></button></td>
+                      <td><AsyncButton className="btn btn-sm" busyText="导出中…" onRun={() => doExport(s)} icon={<Download size={13} />}>导出</AsyncButton></td>
                     </tr>
                   ))}
                 </tbody>

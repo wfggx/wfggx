@@ -145,7 +145,8 @@ export const conflictsApi = {
 
 /** 复核队列 */
 export const reviewApi = {
-  queue: (status?: string) => api.get<Paged<ReviewItem>>('/review/queue', { status }),
+  queue: (status?: string, page?: number, limit?: number) =>
+    api.get<Paged<ReviewItem>>('/review/queue', { status, page, limit }),
   decide: (targetType: string, targetId: number, decision: string) =>
     api.post<unknown>(`/review/${targetType}/${targetId}/decision`, { decision }),
 }

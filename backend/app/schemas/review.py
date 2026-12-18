@@ -13,6 +13,13 @@ class ReviewQueueItem(BaseModel):
     status: str
     classification: int
     createdAt: str | None = Field(alias="createdAt", default=None)
+    # 候选摘要（业务人员据此决策，无需点开原始记录）
+    label: str | None = Field(default=None, alias="label")
+    evidenceQuote: str | None = Field(default=None, alias="evidenceQuote")
+    pageNo: int | None = Field(default=None, alias="pageNo")
+    confidence: float | None = Field(default=None, alias="confidence")
+    conforms: bool | None = Field(default=None, alias="conforms")
+    evidenceCount: int = Field(default=0, alias="evidenceCount")
 
 
 class ReviewQueuePage(BaseModel):

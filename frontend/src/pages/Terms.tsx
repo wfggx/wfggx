@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { BookMarked, Network, Plus, Layers } from 'lucide-react'
 import { PageHead, Loading, ErrorBox, Empty, useAsync, useToast } from '@/components/ui'
 import { termsApi } from '@/lib/api'
+import { label } from '@/lib/labels'
 
 export default function Terms() {
   const toast = useToast()
@@ -23,7 +24,11 @@ export default function Terms() {
       const r = termId
         ? await termsApi.toOntology(termId)
         : await termsApi.batchToOntology({ termIds: [...selected] })
-      toast(`已进入领域本体：${JSON.stringify(r).slice(0, 80)}`)
+      const created = (r as { created?: number; count?: number; promoted?: number })?.created
+        ?? (r as { count?: number })?.count ?? (r as { promoted?: number })?.promoted
+      toast(created != null
+        ? `已沉淀 ${created} 个术语为 L1 领域本体节点`
+        : '术语已进入领域本体')
       terms.reload(); nodes.reload(); setSelected(new Set())
     } catch (e) { toast((e as Error).message, 'error') }
   }
@@ -99,19 +104,20 @@ export default function Terms() {
       ) : (
         <div className="card">
           <div className="card-title"><Layers size={14} style={{ verticalAlign: 'middle' }} /> 本体节点（{(nodes.data?.items || []).length}）</div>
-          {nodes.loading ? <Loading /> : (nodes.data?.items || []).length === 0 ? <Empty text="暂无本体节点" /> : (
+          {nodes.loading ? <Loading /> : nodes.error ? <ErrorBox message={nodes.error} onRetry={nodes.reload} /> :
+            (nodes.data?.items || []).length === 0 ? <Empty text="暂无本体节点，可在术语库勾选术语后批量沉淀" /> : (
             <div style={{ maxHeight: 620, overflow: 'auto' }}>
               <table className="data-table">
-                <thead><tr><th>ID</th><th>名称</th><th>英文名</th><th>层级</th><th>数据组</th><th>七要素</th><th>冻结</th></tr></thead>
+                <thead><tr><th>ID</th><th>名称</th><th>英文名</th><th>层级</th><th>数据组</th><th>语义角色</th><th>冻结</th></tr></thead>
                 <tbody>{(nodes.data?.items || []).map((n: Record<string, unknown>) => (
                   <tr key={String(n.id)}>
                     <td className="mono">{String(n.id)}</td>
                     <td>{String(n.label_zh)}</td>
                     <td className="text-sm">{String(n.label_en ?? '—')}</td>
-                    <td><span className={`badge ${n.layer === 'L0' ? 'badge-info' : 'badge-ok'}`}>{String(n.layer)}</span></td>
+                    <td><span className={`badge ${n.layer === 'L0' ? 'badge-info' : 'badge-ok'}`}>{label('layer', n.layer)}</span></td>
                     <td>{String(n.data_group ?? '—')}</td>
-                    <td className="mono">{String(n.semantic_role ?? '—')}</td>
-                    <td>{n.frozen ? '🔒' : '—'}</td>
+                    <td className="text-sm">{String(n.semantic_role).split(',').map((r: string) => label('semanticRole', r.trim())).join('、') || '—'}</td>
+                    <td>{n.frozen ? '已冻结' : '—'}</td>
                   </tr>
                 ))}</tbody>
               </table>

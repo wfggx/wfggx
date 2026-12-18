@@ -1,29 +1,21 @@
 import { useState } from 'react'
 import { Database, History, ListFilter, Camera } from 'lucide-react'
-import { PageHead, KpiCard, Loading, ErrorBox, Empty, useAsync, useToast } from '@/components/ui'
+import { PageHead, KpiCard, Loading, ErrorBox, Empty, DataView, AsyncButton, useAsync } from '@/components/ui'
 import { opsApi } from '@/lib/api'
 import type { AuditItem } from '@/types/api'
 
 export default function Ops() {
-  const toast = useToast()
   const [tab, setTab] = useState<'audit' | 'backups' | 'snapshots'>('audit')
   const metrics = useAsync(() => opsApi.metrics(), [])
   const audit = useAsync(() => opsApi.audit({ limit: 50 }), [])
   const backups = useAsync(() => opsApi.backups(), [])
   const snapshots = useAsync(() => opsApi.snapshots(), [])
-  const [busy, setBusy] = useState(false)
 
   async function doBackup() {
-    setBusy(true)
-    try { await opsApi.backup(); toast('备份完成'); backups.reload() }
-    catch (e) { toast((e as Error).message, 'error') }
-    finally { setBusy(false) }
+    await opsApi.backup(); backups.reload()
   }
   async function doSnapshot() {
-    setBusy(true)
-    try { await opsApi.snapshot(); toast('快照已生成'); snapshots.reload() }
-    catch (e) { toast((e as Error).message, 'error') }
-    finally { setBusy(false) }
+    await opsApi.snapshot(); snapshots.reload()
   }
 
   const m = metrics.data
@@ -35,8 +27,8 @@ export default function Ops() {
         desc="审计追溯、指标监控、备份与快照"
         actions={
           <div className="row">
-            <button className="btn btn-sm" onClick={doBackup} disabled={busy}><Database size={14} /> 立即备份</button>
-            <button className="btn btn-sm" onClick={doSnapshot} disabled={busy}><Camera size={14} /> 生成快照</button>
+            <AsyncButton className="btn btn-sm" busyText="备份中…" onRun={doBackup} icon={<Database size={14} />}>立即备份</AsyncButton>
+            <AsyncButton className="btn btn-sm" busyText="生成中…" onRun={doSnapshot} icon={<Camera size={14} />}>生成快照</AsyncButton>
           </div>
         }
       />
@@ -46,7 +38,7 @@ export default function Ops() {
           <KpiCard label="北极星" value={m.northStar} hint={m.northStarLabel} />
           <KpiCard label="文档" value={m.scale?.documents ?? 0} />
           <KpiCard label="实例" value={m.scale?.instances ?? 0} />
-          <KpiCard label="审计记录" value={m.scale?.relations ?? 0} hint="关系数" />
+          <KpiCard label="审计记录" value={audit.data?.total ?? 0} hint="操作留痕总数" />
         </div>
       )}
 
@@ -80,19 +72,17 @@ export default function Ops() {
         )}
 
         {tab === 'backups' && (
-          backups.loading ? <Loading /> : (backups.data?.items || []).length === 0 ? <Empty text="暂无备份" /> : (
-            <pre style={{ background: 'var(--color-surface-muted)', padding: 16, borderRadius: 8, overflowX: 'auto', fontSize: 12 }}>
-              {JSON.stringify(backups.data, null, 2).slice(0, 2000)}
-            </pre>
-          )
+          backups.loading ? <Loading /> : backups.error ? <ErrorBox message={backups.error} onRetry={backups.reload} /> :
+            (backups.data?.items || []).length === 0 ? <Empty text="暂无备份，点击右上角「立即备份」创建" /> : (
+              <div style={{ padding: 8 }}><DataView data={backups.data} /></div>
+            )
         )}
 
         {tab === 'snapshots' && (
-          snapshots.loading ? <Loading /> : (snapshots.data?.items || []).length === 0 ? <Empty text="暂无快照" /> : (
-            <pre style={{ background: 'var(--color-surface-muted)', padding: 16, borderRadius: 8, overflowX: 'auto', fontSize: 12 }}>
-              {JSON.stringify(snapshots.data, null, 2).slice(0, 2000)}
-            </pre>
-          )
+          snapshots.loading ? <Loading /> : snapshots.error ? <ErrorBox message={snapshots.error} onRetry={snapshots.reload} /> :
+            (snapshots.data?.items || []).length === 0 ? <Empty text="暂无快照，点击右上角「生成快照」创建" /> : (
+              <div style={{ padding: 8 }}><DataView data={snapshots.data} /></div>
+            )
         )}
       </div>
     </div>

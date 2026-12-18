@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { GitMerge, Sparkles, Check, X } from 'lucide-react'
-import { PageHead, Loading, ErrorBox, Empty, useAsync, useToast } from '@/components/ui'
+import { PageHead, Loading, ErrorBox, Empty, AsyncButton, useAsync, useToast } from '@/components/ui'
 import { alignmentApi, documentsApi } from '@/lib/api'
 import type { AlignmentItem } from '@/types/api'
 
@@ -70,13 +70,15 @@ export default function Alignment() {
                     <td className="mono">{it.confidence != null ? `${(it.confidence * 100).toFixed(0)}%` : '—'}</td>
                     <td>
                       {it.decision
-                        ? <span className={`badge ${it.decision === 'accepted' ? 'badge-ok' : 'badge-warn'}`}>{it.decision}</span>
+                        ? <span className={`badge ${it.decision === 'accepted' ? 'badge-ok' : 'badge-warn'}`}>{it.decision === 'accepted' ? '已采纳' : it.decision === 'rejected' ? '已拒绝' : it.decision}</span>
                         : <span className="badge">待裁定</span>}
                     </td>
                     <td>
                       <div className="row">
-                        <button className="btn btn-sm" title="采纳" onClick={() => decide(it.id, 'accepted')}><Check size={13} /></button>
-                        <button className="btn btn-sm btn-danger" title="拒绝" onClick={() => decide(it.id, 'rejected')}><X size={13} /></button>
+                        <AsyncButton className="btn btn-sm" busyText="处理中…" title="采纳"
+                          disabled={Boolean(it.decision)} onRun={() => decide(it.id, 'accepted')} icon={<Check size={13} />}>采纳</AsyncButton>
+                        <AsyncButton className="btn btn-sm btn-danger" busyText="处理中…" title="拒绝"
+                          disabled={Boolean(it.decision)} onRun={() => decide(it.id, 'rejected')} icon={<X size={13} />}>拒绝</AsyncButton>
                       </div>
                     </td>
                   </tr>
