@@ -117,6 +117,9 @@ def _translation_dto(t: dict) -> dict:
         "paraId": t.get("para_id"), "sourceLang": t["source_lang"],
         "targetLang": t["target_lang"], "sourceText": t["source_text"],
         "translatedText": t["translated_text"], "method": t["method"],
+        "channel": t.get("channel") or "rule",
+        "degradedFrom": json.loads(t.get("degraded_from") or "[]"),
+        "model": t.get("model"),
         "confidence": t.get("confidence"), "status": t["status"],
         "createdAt": t["created_at"],
     }
@@ -125,20 +128,25 @@ def _translation_dto(t: dict) -> dict:
 def upsert_translation(db: Session, *, document_id: int, version_id: int | None,
                        para_id: int, source_lang: str, target_lang: str,
                        source_text: str, translated_text: str, method: str,
-                       confidence: float | None, user_id: int) -> int:
+                       confidence: float | None, user_id: int,
+                       channel: str = "rule", degraded_from: list | None = None,
+                       model: str | None = None) -> int:
     now = _now()
     db.execute(
         text(
             "INSERT INTO translation(document_id,version_id,para_id,source_lang,target_lang,"
-            "source_text,translated_text,method,confidence,status,created_by,created_at,updated_at) "
-            "VALUES(:d,:v,:p,:sl,:tl,:st,:tt,:m,:cf,'draft',:u,:ca,:ua) "
+            "source_text,translated_text,method,confidence,status,created_by,created_at,updated_at,"
+            "channel,degraded_from,model) "
+            "VALUES(:d,:v,:p,:sl,:tl,:st,:tt,:m,:cf,'draft',:u,:ca,:ua,:ch,:df,:md) "
             "ON CONFLICT(version_id,para_id,target_lang) DO UPDATE SET "
             "translated_text=excluded.translated_text, source_text=excluded.source_text,"
-            "method=excluded.method, confidence=excluded.confidence, updated_at=excluded.updated_at"
+            "method=excluded.method, confidence=excluded.confidence, updated_at=excluded.updated_at,"
+            "channel=excluded.channel, degraded_from=excluded.degraded_from, model=excluded.model"
         ),
         {"d": document_id, "v": version_id, "p": para_id, "sl": source_lang,
          "tl": target_lang, "st": source_text, "tt": translated_text, "m": method,
-         "cf": confidence, "u": user_id, "ca": now, "ua": now},
+         "cf": confidence, "u": user_id, "ca": now, "ua": now,
+         "ch": channel, "df": json.dumps(degraded_from or [], ensure_ascii=False), "md": model},
     )
     row = db.execute(
         text("SELECT id FROM translation WHERE version_id=:v AND para_id=:p AND target_lang=:tl"),

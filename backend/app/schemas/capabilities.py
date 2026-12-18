@@ -28,7 +28,7 @@ class TranslationGenerate(BaseModel):
 
     version_id: int | None = Field(alias="versionId", default=None)
     target_lang: str = Field(alias="targetLang", default="zh")
-    method: str = "rule"  # rule | llm
+    method: str = "auto"  # auto(三级降级链) | rule(强制离线规则)
     limit: int = 500
 
 

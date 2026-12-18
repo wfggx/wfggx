@@ -11,6 +11,10 @@ const CLASSIFICATIONS = [
 
 type DocPanel = 'paragraphs' | 'attributes' | 'translation'
 
+const CHANNEL_LABEL: Record<string, string> = {
+  cloud: '云端模型', ollama: 'Ollama 本地', rule: '规则兜底',
+}
+
 export default function Documents() {
   const toast = useToast()
   const list = useAsync(() => documentsApi.list(), [])
@@ -21,6 +25,9 @@ export default function Documents() {
   const [file, setFile] = useState<File | null>(null)
   const [importing, setImporting] = useState(false)
   const [parsing, setParsing] = useState(false)
+  const [transMethod, setTransMethod] = useState<'auto' | 'rule'>('auto')
+  const [generating, setGenerating] = useState(false)
+  const [genInfo, setGenInfo] = useState<Record<string, unknown> | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const paras = useAsync(
@@ -77,11 +84,23 @@ export default function Documents() {
 
   async function genTranslation() {
     if (selected === null) return
+    setGenerating(true)
     try {
-      const r = await translationApi.generate(selected, { targetLang: 'zh', method: 'rule', limit: 300 }) as { generated?: number }
-      toast(`已生成译文 ${r.generated ?? 0} 段（规则通道，待人工校对）`)
+      const r = await translationApi.generate(selected, {
+        targetLang: 'zh', method: transMethod, limit: 300,
+      }) as unknown as Record<string, unknown>
+      setGenInfo(r)
+      const breakdown = r.channelBreakdown as Record<string, number> | undefined
+      const parts = breakdown
+        ? Object.entries(breakdown).map(([k, v]) => `${CHANNEL_LABEL[k] || k} ${v}段`).join('，')
+        : ''
+      const degraded = Array.isArray(r.degradedFrom) && r.degradedFrom.length
+        ? ` · 部分段落降级：${(r.degradedFrom as string[][]).map(x => x.join('→')).join('；')}`
+        : ''
+      toast(`已生成 ${r.generated ?? 0} 段译文${parts ? `（${parts}）` : ''}${degraded}`, 'success')
       translations.reload()
     } catch (e) { toast((e as Error).message, 'error') }
+    finally { setGenerating(false) }
   }
 
   async function saveTranslation(tid: number, text: string) {
@@ -194,10 +213,27 @@ export default function Documents() {
 
           {panel === 'translation' && (
             <div className="stack">
-              <div className="row">
-                <button className="btn btn-primary" onClick={genTranslation}><Languages size={14} /> 生成中文译文（规则通道）</button>
+              <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
+                <select className="select" value={transMethod}
+                  onChange={e => setTransMethod(e.target.value as 'auto' | 'rule')}
+                  title="自动模式走 AI 三级降级链；强制规则模式离线可审计">
+                  <option value="auto">AI 三级降级（云端→Ollama→规则）</option>
+                  <option value="rule">强制规则通道（离线兜底）</option>
+                </select>
+                <button className="btn btn-primary" onClick={genTranslation} disabled={generating}>
+                  <Languages size={14} /> {generating ? '生成中…' : '生成中文译文'}
+                </button>
                 <span className="text-sm text-muted">译文按段落锚点并存，不改写原文；生成后可逐段校对批准</span>
               </div>
+              {genInfo && (
+                <div className="text-sm text-muted" style={{ paddingLeft: 2 }}>
+                  本次生成：主通道 <b>{CHANNEL_LABEL[String(genInfo.channel)] || String(genInfo.channel)}</b>
+                  {genInfo.model ? ` · 模型 ${String(genInfo.model)}` : ''}
+                  {genInfo.avgConfidence !== undefined ? ` · 平均置信度 ${String(genInfo.avgConfidence)}` : ''}
+                  {Array.isArray(genInfo.degradedFrom) && genInfo.degradedFrom.length > 0
+                    ? ` · 降级轨迹 ${(genInfo.degradedFrom as string[][]).map(x => x.join('→')).join('；')}` : ''}
+                </div>
+              )}
               {translations.loading ? <Loading /> : (translations.data?.items || []).length === 0 ?
                 <Empty text="暂无译文，点击上方按钮生成" /> : (
                   <div style={{ maxHeight: 520, overflow: 'auto' }}>
@@ -217,15 +253,21 @@ export default function Documents() {
 function TransRow({ t, onSave }: { t: Record<string, unknown>; onSave: (id: number, text: string) => void }) {
   const [text, setText] = useState(String(t.translatedText ?? ''))
   const status = String(t.status ?? 'draft')
+  const channel = String(t.channel ?? t.method ?? 'rule')
+  const degraded = Array.isArray(t.degradedFrom) ? (t.degradedFrom as string[]) : []
+  const conf = typeof t.confidence === 'number' ? t.confidence : null
   return (
     <div className="stack" style={{ borderBottom: '1px solid var(--color-border-soft)', paddingBottom: 10, marginBottom: 10 }}>
       <div className="spread text-sm">
-        <span className="code">P{String(t.pageNo ?? '—')} · 段{String(t.paraId ?? '—')}</span>
+        <span className="code">段{String(t.paraId ?? '—')} · {CHANNEL_LABEL[channel] || channel}{conf !== null ? ` · 置信 ${conf}` : ''}</span>
         <span className="row" style={{ gap: 8 }}>
-          <span className="badge badge-info">{String(t.method)}</span>
+          <span className={`badge ${channel === 'rule' ? 'badge-warn' : 'badge-info'}`}>{CHANNEL_LABEL[channel] || channel}</span>
           <span className={`badge ${status === 'approved' ? 'badge-ok' : 'badge-warn'}`}>{status}</span>
         </span>
       </div>
+      {degraded.length > 0 && (
+        <div className="text-xs text-muted">降级轨迹：{degraded.join(' → ')}（最终落到{CHANNEL_LABEL[channel] || channel}）</div>
+      )}
       <div className="text-sm text-muted">{String(t.sourceText ?? '')}</div>
       <div className="row">
         <textarea className="textarea" value={text} onChange={e => setText(e.target.value)} rows={2} style={{ flex: 1 }} />
