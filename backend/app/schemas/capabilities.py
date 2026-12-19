@@ -57,6 +57,16 @@ class TermCreate(BaseModel):
     alts: list[str] = Field(default_factory=list)
 
 
+class TermUpdate(BaseModel):
+    """人工编辑术语候选：中文主名称 + 英文详情。"""
+    model_config = ConfigDict(populate_by_name=True)
+
+    canonical: str | None = None
+    label_en: str | None = Field(alias="labelEn", default=None)
+    definition: str | None = None
+    domain: str | None = None
+
+
 class BatchOntologyBody(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 

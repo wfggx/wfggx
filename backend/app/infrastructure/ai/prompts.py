@@ -21,7 +21,8 @@ EXTRACTION_SYSTEM = """你是军事条令知识抽取助手。任务：从给定
 6. 若文本出现陆军通用任务清单（ART）任务码，taskCode 必须填该任务码，ontology_node_id 优先绑定对应 ART 任务节点。
 7. semantic_roles 必须覆盖该任务在领域本体中的期望七要素；缺失时标 needs_review=true，不得臆造证据。
 8. confidence 反映抽取确定性（0~1）；不确定时给低分而非高分。
-9. 输出必须是符合给定 JSON Schema 的纯 JSON，不含解释文字、不含 markdown 代码块标记。
+9. label 必须是中文主名称；原文为英文时把英文原文填入 labelEn，label 字段禁止填英文。
+10. 输出必须是符合给定 JSON Schema 的纯 JSON，不含解释文字、不含 markdown 代码块标记。
 
 七要素定义：SR-01 实体 / SR-02 任务 / SR-03 规则 / SR-04 环境 / SR-05 目标 / SR-06 效果 / SR-07 关系
 
@@ -56,6 +57,7 @@ CANDIDATE_SCHEMA: dict = {
                 "properties": {
                     "layer": {"type": "string", "enum": ["term", "entity", "relation"]},
                     "label": {"type": "string"},
+                    "labelEn": {"type": "string", "nullable": True},
                     "definition": {"type": "string", "nullable": True},
                     "ontology_node_id": {"type": "string", "nullable": True},
                     "taskCode": {"type": "string", "nullable": True},

@@ -41,23 +41,64 @@ def _get_display(db: Session, code: str) -> dict:
         return {}
 
 
-def _instances_for_view(db: Session, code: str, max_clearance: int, cap: int) -> list[dict]:
+def _instances_for_view(db: Session, code: str, max_clearance: int, cap: int,
+                        domain: str | None = None, data_type: str | None = None,
+                        link: str | None = None) -> list[dict]:
+    where = ["iv.view_code=:c", "i.classification <= :mc", "i.deleted_at IS NULL"]
+    params: dict = {"c": code, "mc": max_clearance, "cap": cap}
+    if domain:
+        where.append("EXISTS (SELECT 1 FROM instance_domain d WHERE d.instance_id=i.id "
+                     "AND d.domain_group=:dm)")
+        params["dm"] = domain
+    if data_type:
+        if data_type.startswith("SR-"):
+            where.append("ond.semantic_role=:dt")
+        else:
+            where.append("i.layer=:dt")
+        params["dt"] = data_type
+    if link:
+        where.append("EXISTS (SELECT 1 FROM instance_node_link il "
+                     "JOIN ontology_edge e ON e.source_id=il.ontology_node_id "
+                     "OR e.target_id=il.ontology_node_id "
+                     "WHERE il.instance_id=i.id AND e.relation_code=:lk)")
+        params["lk"] = link
     rows = db.execute(
         text(
-            "SELECT i.id, i.label, i.ontology_node_id, i.layer, "
+            "SELECT i.id, i.label, i.label_en, i.ontology_node_id, i.layer, "
             "ond.semantic_role AS semantic_role, i.classification, i.lifecycle_state, i.confidence, "
             "i.source_channel, ond.label_zh AS node_label, ond.data_group AS node_group "
             "FROM instance_view iv JOIN instance i ON i.id=iv.instance_id "
             "LEFT JOIN ontology_node ond ON ond.id=i.ontology_node_id "
-            "WHERE iv.view_code=:c AND i.classification <= :mc AND i.deleted_at IS NULL "
-            "ORDER BY i.id LIMIT :cap"
+            f"WHERE {' AND '.join(where)} ORDER BY i.id LIMIT :cap"
         ),
-        {"c": code, "mc": max_clearance, "cap": cap},
+        params,
     ).mappings().all()
     return [dict(r) for r in rows]
 
 
-def projection(db: Session, code: str, max_clearance: int) -> dict:
+def facets(db: Session, max_clearance: int) -> dict:
+    """视图选择维度：领域 / 类型 / 链路。"""
+    domains = [r[0] for r in db.execute(text(
+        "SELECT DISTINCT d.domain_group FROM instance_domain d "
+        "JOIN instance i ON i.id=d.instance_id WHERE i.classification<=:mc "
+        "AND d.domain_group IS NOT NULL ORDER BY d.domain_group"), {"mc": max_clearance}).all()]
+    types = [r[0] for r in db.execute(text(
+        "SELECT DISTINCT ond.semantic_role FROM instance i "
+        "JOIN ontology_node ond ON ond.id=i.ontology_node_id "
+        "WHERE i.classification<=:mc AND ond.semantic_role IS NOT NULL "
+        "ORDER BY ond.semantic_role"), {"mc": max_clearance}).all()]
+    links = [r[0] for r in db.execute(text(
+        "SELECT DISTINCT e.relation_code FROM ontology_edge e "
+        "JOIN instance_node_link il ON il.ontology_node_id=e.source_id "
+        "OR il.ontology_node_id=e.target_id "
+        "JOIN instance i ON i.id=il.instance_id WHERE i.classification<=:mc "
+        "ORDER BY e.relation_code"), {"mc": max_clearance}).all()]
+    return {"domains": domains, "types": types, "links": links}
+
+
+def projection(db: Session, code: str, max_clearance: int,
+               domain: str | None = None, data_type: str | None = None,
+               link: str | None = None) -> dict:
     view = _get_view(db, code)
     if not view:
         raise NotFoundError("视图不存在")
@@ -95,9 +136,10 @@ def projection(db: Session, code: str, max_clearance: int) -> dict:
         })
         return base
 
-    instances = _instances_for_view(db, code, max_clearance, cap)
+    instances = _instances_for_view(db, code, max_clearance, cap, domain, data_type, link)
     task_dim = _task_dimension(db, instances)
     base["taskDimension"] = task_dim
+    base["clipping"] = {"domain": domain, "type": data_type, "link": link}
 
     if mode == "stats":
         data = _stats_projection(db, max_clearance, instances)

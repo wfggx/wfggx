@@ -48,8 +48,10 @@ def patch_attributes(db: Session, document_id: int, data: dict,
 # ---------- 术语 ----------
 
 def list_terms(db: Session, search: str | None, language: str | None,
-               limit: int, offset: int, max_clearance: int) -> dict:
-    items, total = repo.list_terms(db, search, language, limit, offset, max_clearance)
+               limit: int, offset: int, max_clearance: int,
+               workflow_status: str | None = None) -> dict:
+    items, total = repo.list_terms(db, search, language, limit, offset,
+                                   max_clearance, workflow_status)
     return {"items": items, "total": total, "page": offset // max(1, limit) + 1, "limit": limit}
 
 
@@ -68,6 +70,61 @@ def create_term(db: Session, *, canonical: str, language: str, definition: str |
     return {"id": tid, "canonical": canonical, "language": language}
 
 
+def update_term(db: Session, term_id: int, *, canonical: str | None, label_en: str | None,
+                definition: str | None, domain: str | None,
+                user_id: int, user_name: str, max_clearance: int) -> dict:
+    """人工编辑术语候选；确认后或已进本体的术语不可改写。"""
+    term = db.execute(
+        text("SELECT * FROM term WHERE id=:t AND deleted_at IS NULL AND classification <= :mc"),
+        {"t": term_id, "mc": max_clearance},
+    ).mappings().first()
+    if not term:
+        raise NotFoundError("术语不存在")
+    linked = db.execute(text(
+        "SELECT COUNT(*) FROM term_ontology_link WHERE term_id=:t"), {"t": term_id}).scalar_one()
+    if (term.get("workflow_status") or "confirmed") != "candidate" or linked:
+        raise ConflictError("该术语已确认或已进入领域本体，不可修订；请新建候选")
+    if canonical is not None and canonical.strip() and not any(
+        "\u4e00" <= ch <= "\u9fff" for ch in canonical
+    ):
+        raise BadRequestError("领域本体主名称必须使用中文，英文名请填写在英文名称字段")
+    before = {"canonical": term["canonical"], "labelEn": term.get("label_en"),
+              "definition": term.get("definition"), "domain": term.get("domain")}
+    updated = repo.update_term(db, term_id, canonical=canonical, label_en=label_en,
+                               definition=definition, domain=domain)
+    audit_service.record(db, user_id, user_name, "term_edit", "term",
+                         resource_id=str(term_id), before=before,
+                         after={k: updated.get(k) for k in before})
+    db.commit()
+    return updated
+
+
+def confirm_term(db: Session, term_id: int, user_id: int, user_name: str,
+                 max_clearance: int) -> dict:
+    """最终确认候选术语：发布为稳定的冻结领域本体节点。"""
+    term = db.execute(
+        text("SELECT * FROM term WHERE id=:t AND deleted_at IS NULL AND classification <= :mc"),
+        {"t": term_id, "mc": max_clearance},
+    ).mappings().first()
+    if not term:
+        raise NotFoundError("术语不存在")
+    if not any("\u4e00" <= ch <= "\u9fff" for ch in term["canonical"]):
+        raise BadRequestError("请先填写中文主名称再确认")
+    linked = db.execute(text(
+        "SELECT ontology_node_id FROM term_ontology_link WHERE term_id=:t LIMIT 1"),
+        {"t": term_id}).first()
+    if linked:
+        raise ConflictError("该术语已发布到领域本体，不可重复确认")
+    node_id = repo.confirm_term(db, term_id, user_id)
+    audit_service.record(db, user_id, user_name, "term_confirm", "term",
+                         resource_id=str(term_id),
+                         after={"canonical": term["canonical"], "ontologyNodeId": node_id,
+                                "frozen": True})
+    db.commit()
+    return {"termId": term_id, "canonical": term["canonical"],
+            "ontologyNodeId": node_id, "frozen": True}
+
+
 def to_ontology(db: Session, term_id: int, user_id: int, user_name: str,
                 max_clearance: int) -> dict:
     term = db.execute(
@@ -76,6 +133,8 @@ def to_ontology(db: Session, term_id: int, user_id: int, user_name: str,
     ).mappings().first()
     if not term:
         raise NotFoundError("术语不存在")
+    if (term.get("workflow_status") or "confirmed") == "candidate":
+        raise ConflictError("候选术语需先人工编辑并最终确认，才能形成领域本体")
     node_id = repo.ensure_ontology_node_for_term(db, term_id, user_id)
     audit_service.record(db, user_id, user_name, "term_to_ontology", "term",
                          resource_id=str(term_id), after={"ontologyNodeId": node_id})
@@ -95,7 +154,7 @@ def batch_to_ontology(db: Session, term_ids: list[int], all_terms: bool,
         try:
             to_ontology(db, tid, user_id, user_name, max_clearance)
             done += 1
-        except NotFoundError:
+        except (NotFoundError, ConflictError):
             skipped += 1
     return {"converted": done, "skipped": skipped, "termCount": len(term_ids)}
 

@@ -120,6 +120,7 @@ export interface ReviewItem {
 export interface Instance {
   id: number
   label: string
+  labelEn?: string | null
   ontologyNodeId: number | null
   layer: string | null
   sourceChannel: string

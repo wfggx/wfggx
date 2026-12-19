@@ -68,8 +68,8 @@ try {
   await page.waitForURL(url => !url.pathname.includes('/login'))
 
   await checkPage('DOCUMENTS', '/documents', 10, '搜索标题/文号…', 'ADRP')
-  await checkPage('INSTANCES', '/instances', 20, '搜索标签…', 'joint')
-  await checkPage('TERMS', '/terms', 20, 'canonical 或别名', 'joint')
+  await checkPage('INSTANCES', '/instances', 20, '搜索标签…', '战术')
+  await checkPage('TERMS', '/terms', 20, 'canonical 或别名', '联合作战')
 
   checks.noJsErrors = errors.length === 0
   log('\n=== CHECKS ===')

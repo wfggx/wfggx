@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { Network, Filter, Maximize2, RotateCcw } from 'lucide-react'
-import { PageHead, Loading, ErrorBox, Empty, useAsync, useToast } from '@/components/ui'
+import { PageHead, Loading, ErrorBox, Empty, AsyncButton, useAsync, useToast } from '@/components/ui'
 import { graphApi } from '@/lib/api'
 import { label } from '@/lib/labels'
 
@@ -13,8 +13,9 @@ type GNode = {
 type GEdge = { source: string; target: string; relation: string; type: string; implStatus?: string }
 type GraphData = {
   nodes: GNode[]; edges: GEdge[]; domains: string[];
-  stats: { ontologyNodes: number; domainTasks: number; instances: number; terms: number; edges: number };
-  clipping: Record<string, unknown>;
+  stats?: { ontologyNodes: number; domainTasks: number; instances: number; terms: number; edges: number };
+  root?: string;
+  clipping?: Record<string, unknown>;
 }
 
 const KIND_COLOR: Record<string, string> = {
@@ -28,26 +29,83 @@ const KIND_LABEL: Record<string, string> = {
 }
 const SKELETON_EDGES = new Set(['ontology', 'term_ontology'])
 const TASK_EDGES = new Set(['task_hierarchy', 'task_foundation'])
+const RELATION_OPTIONS = [
+  ['ontology', '本体关系'], ['task_hierarchy', '任务层级'], ['task_foundation', '任务映射'],
+  ['instance_ontology', '实例挂接'], ['instance_task', '实例→任务'], ['term_ontology', '术语实现'],
+]
+const STYLE_OPTIONS = [
+  ['cluster', '分簇'], ['ring', '同心环'], ['layer', '分层'], ['radial', '辐射'],
+]
 
 /**
  * 分层布局：本体节点中心圈（带标签），实例按本体归属分簇环绕，术语外圈。
  * 相对旧的"实例全挤一个圈"，分簇后密集标签显著减少，配合缩放拖拽可读。
  */
-function layout(nodes: GNode[], edges: GEdge[], w: number, h: number) {
+function layout(nodes: GNode[], edges: GEdge[], w: number, h: number,
+                style = 'cluster', rootId?: string) {
   const cx = w / 2, cy = h / 2
-  const ontology = nodes.filter(n => n.kind === 'ontology')
-  const tasks = nodes.filter(n => n.kind === 'task')
-  const instances = nodes.filter(n => n.kind === 'instance')
-  const terms = nodes.filter(n => n.kind === 'term')
   const pos: Record<string, { x: number; y: number }> = {}
-
-  // 本体节点：中心圈，按层级分层（L0 内圈，L1 外圈）
-  const l0 = ontology.filter(n => n.layer === 'L0')
-  const l1 = ontology.filter(n => ontology.filter(x => x.layer === 'L0').length && n.layer !== 'L0')
   const ring = (arr: GNode[], r: number, offset: number) => arr.forEach((n, i) => {
     const a = (i / Math.max(1, arr.length)) * Math.PI * 2 + offset
     pos[n.id] = { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r }
   })
+  if (style === 'ring') {
+    const groups: Record<string, GNode[]> = {}
+    nodes.forEach(n => (groups[n.kind] || (groups[n.kind] = [])).push(n))
+    const order = ['ontology', 'task', 'instance', 'term']
+    order.forEach((k, i) => ring(groups[k] || [], Math.min(w, h) * (0.12 + i * 0.11), i * 0.2))
+    return pos
+  }
+  if (style === 'layer') {
+    const groups: Record<string, GNode[]> = {}
+    nodes.forEach(n => (groups[n.kind] || (groups[n.kind] = [])).push(n))
+    const order = ['ontology', 'task', 'instance', 'term']
+    order.forEach((k, li) => {
+      const arr = groups[k] || []
+      arr.forEach((n, i) => {
+        pos[n.id] = { x: w * (i + 1) / (arr.length + 1), y: h * (li + 1) / (order.length + 1) }
+      })
+    })
+    return pos
+  }
+  if (style === 'radial') {
+    const adj: Record<string, string[]> = {}
+    edges.forEach(e => {
+      if (!adj[e.source]) adj[e.source] = []
+      if (!adj[e.target]) adj[e.target] = []
+      adj[e.source].push(e.target)
+      adj[e.target].push(e.source)
+    })
+    const root = (rootId && nodes.some(n => n.id === rootId))
+      ? rootId : nodes[0]?.id
+    const dist: Record<string, number> = root ? { [root]: 0 } : {}
+    const queue = root ? [root] : []
+    while (queue.length) {
+      const cur = queue.shift() as string
+      for (const nxt of adj[cur] || []) {
+        if (dist[nxt] != null) continue
+        dist[nxt] = dist[cur] + 1; queue.push(nxt)
+      }
+    }
+    const maxD = Math.max(1, ...Object.values(dist))
+    nodes.forEach(n => {
+      const d = dist[n.id] ?? maxD
+      const arr = nodes.filter(x => (dist[x.id] ?? maxD) === d)
+      const idx = arr.findIndex(x => x.id === n.id)
+      const a = (idx / Math.max(1, arr.length)) * Math.PI * 2 + d * 0.3
+      const rr = Math.min(w, h) * (0.08 + (d / maxD) * 0.38)
+      pos[n.id] = { x: cx + Math.cos(a) * rr, y: cy + Math.sin(a) * rr }
+    })
+    return pos
+  }
+  const ontology = nodes.filter(n => n.kind === 'ontology')
+  const tasks = nodes.filter(n => n.kind === 'task')
+  const instances = nodes.filter(n => n.kind === 'instance')
+  const terms = nodes.filter(n => n.kind === 'term')
+
+  // 本体节点：中心圈，按层级分层（L0 内圈，L1 外圈）
+  const l0 = ontology.filter(n => n.layer === 'L0')
+  const l1 = ontology.filter(n => ontology.filter(x => x.layer === 'L0').length && n.layer !== 'L0')
   ring(l0, Math.min(w, h) * 0.10, 0)
   ring(l1, Math.min(w, h) * 0.20, 0.2)
 
@@ -106,6 +164,11 @@ export default function Graph() {
   const [taskCode, setTaskCode] = useState('')
   const [keyword, setKeyword] = useState('')
   const [selected, setSelected] = useState<GNode | null>(null)
+  const [style, setStyle] = useState('cluster')
+  const [hops, setHops] = useState(2)
+  const [relations, setRelations] = useState<string[]>([])
+  const [subgraph, setSubgraph] = useState<GraphData | null>(null)
+  const [subLoading, setSubLoading] = useState(false)
   const [detail, setDetail] = useState<Record<string, unknown> | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
   // 视图缩放/平移：viewBox = [x, y, w, h]
@@ -129,9 +192,13 @@ export default function Graph() {
   )
 
   const W = 900, H = 620
-  const nodes = data.data?.nodes || []
-  const edges = data.data?.edges || []
-  const positions = useMemo(() => layout(nodes, edges, W, H), [nodes, edges])
+  const active = subgraph || data.data
+  const nodes = active?.nodes || []
+  const edges = active?.edges || []
+  const positions = useMemo(
+    () => layout(nodes, edges, W, H, style, subgraph?.root as string || selected?.id),
+    [nodes, edges, style, subgraph, selected]
+  )
   const nodeById = useMemo(() => {
     const m: Record<string, GNode> = {}
     nodes.forEach(n => (m[n.id] = n))
@@ -174,11 +241,24 @@ export default function Graph() {
     }
   }
 
-  function apply() { setApplied({ domain, layer, taskCode, keyword }); resetView() }
+  function apply() { setApplied({ domain, layer, taskCode, keyword }); setSubgraph(null); resetView() }
   function reset() {
     setDomain(''); setLayer(''); setTaskCode(''); setKeyword('')
     setApplied({ domain: '', layer: '', taskCode: '', keyword: '' })
-    setSelected(null); setDetail(null); resetView()
+    setSelected(null); setDetail(null); setSubgraph(null); resetView()
+  }
+  async function applySubgraph() {
+    if (!selected) { toast('请先点击一个节点作为起点', 'error'); return }
+    setSubLoading(true)
+    try {
+      const res = await graphApi.subgraph(selected.id, hops, relations) as GraphData
+      setSubgraph(res); resetView()
+      toast(`已按 ${hops} 跳裁剪：${res.nodes.length} 节点 / ${res.edges.length} 边`, 'success')
+    } catch (e) { toast((e as Error).message, 'error') }
+    finally { setSubLoading(false) }
+  }
+  function toggleRelation(r: string) {
+    setRelations(prev => prev.includes(r) ? prev.filter(x => x !== r) : [...prev, r])
   }
 
   // ---- 缩放 / 平移 ----
@@ -288,12 +368,45 @@ export default function Graph() {
         )}
       </div>
 
+      <div className="card">
+        <div className="card-title"><Network size={14} style={{ verticalAlign: 'middle' }} /> 展示样式与链路裁剪</div>
+        <div className="form-row">
+          <div className="field" style={{ minWidth: 130, margin: 0 }}>
+            <label className="field-label">展示样式</label>
+            <select className="select" value={style} onChange={e => setStyle(e.target.value)}>
+              {STYLE_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </div>
+          <div className="field" style={{ minWidth: 110, margin: 0 }}>
+            <label className="field-label">跳数</label>
+            <select className="select" value={hops} onChange={e => setHops(Number(e.target.value))}>
+              {[1, 2, 3, 4].map(n => <option key={n} value={n}>{n} 跳</option>)}
+            </select>
+          </div>
+          <div className="field" style={{ flex: 1, margin: 0 }}>
+            <label className="field-label">链路类型（不选=全部）</label>
+            <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
+              {RELATION_OPTIONS.map(([v, l]) => (
+                <label key={v} className="text-sm" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  <input type="checkbox" checked={relations.includes(v)} onChange={() => toggleRelation(v)} />{l}
+                </label>
+              ))}
+            </div>
+          </div>
+          <AsyncButton className="btn btn-primary" busyText="裁剪中…" onRun={applySubgraph}>按当前节点裁剪</AsyncButton>
+          <button className="btn" onClick={() => { setSubgraph(null); setRelations([]); resetView() }}>恢复全图</button>
+        </div>
+        <p className="text-sm text-muted mt-4">
+          先在图中点击一个起点节点，再选择展示样式、跳数和链路类型；当前起点：{selected ? selected.label : '未选择'}。
+        </p>
+      </div>
+
       <div className="grid" style={{ gridTemplateColumns: selected ? '1.6fr 1fr' : '1fr' }}>
         <div className="card">
           <div className="card-title">
             <Network size={14} style={{ verticalAlign: 'middle' }} /> 语义网（{nodes.length} 节点 / {edges.length} 边）
           </div>
-          {data.loading ? <Loading /> : data.error ? <ErrorBox message={data.error} onRetry={data.reload} /> :
+          {data.loading || subLoading ? <Loading /> : data.error ? <ErrorBox message={data.error} onRetry={data.reload} /> :
             nodes.length === 0 ? <Empty text="当前裁剪条件下无节点" /> : (
               <div className="graph-wrap">
                 <div className="graph-toolbar">

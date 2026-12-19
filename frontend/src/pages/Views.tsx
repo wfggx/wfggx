@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Table2, Grid3x3, AlertCircle, Network, BarChart3 } from 'lucide-react'
+import { Table2, Grid3x3, AlertCircle, Network, BarChart3, Filter } from 'lucide-react'
 import { PageHead, Loading, ErrorBox, Empty, useAsync } from '@/components/ui'
 import { viewsApi } from '@/lib/api'
 import { label } from '@/lib/labels'
@@ -30,10 +30,18 @@ export default function Views() {
   const [vp, setVp] = useState<number | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
   const [cov, setCov] = useState<string | null>(null)
+  const [domain, setDomain] = useState('')
+  const [dataType, setDataType] = useState('')
+  const [link, setLink] = useState('')
+  const facets = useAsync(() => viewsApi.facets(), [])
 
   const proj = useAsync(
-    () => selected ? viewsApi.projection(selected) as Promise<Projection> : Promise.resolve(null),
-    [selected]
+    () => selected ? viewsApi.projection(selected, {
+      ...(domain ? { domain } : {}),
+      ...(dataType ? { type: dataType } : {}),
+      ...(link ? { link } : {}),
+    }) as Promise<Projection> : Promise.resolve(null),
+    [selected, domain, dataType, link]
   )
 
   if (viewpoints.error || views.error) return <><PageHead title="视图矩阵" /><ErrorBox message={viewpoints.error || views.error} /></>
@@ -65,6 +73,31 @@ export default function Views() {
             <button key={c} className={`btn btn-sm ${cov === c ? 'btn-primary' : ''}`}
               onClick={() => setCov(cov === c ? null : c)}>{l}</button>
           ))}
+        </div>
+        <div className="card-title mt-4"><Filter size={14} style={{ verticalAlign: 'middle' }} /> 按领域 / 类型 / 链路选择展示数据</div>
+        <div className="form-row">
+          <div className="field" style={{ minWidth: 150, margin: 0 }}>
+            <label className="field-label">领域</label>
+            <select className="select" value={domain} onChange={e => setDomain(e.target.value)}>
+              <option value="">全部领域</option>
+              {(facets.data?.domains || []).map(x => <option key={x} value={x}>{x}</option>)}
+            </select>
+          </div>
+          <div className="field" style={{ minWidth: 150, margin: 0 }}>
+            <label className="field-label">类型</label>
+            <select className="select" value={dataType} onChange={e => setDataType(e.target.value)}>
+              <option value="">全部类型</option>
+              {(facets.data?.types || []).map(x => <option key={x} value={x}>{x}</option>)}
+            </select>
+          </div>
+          <div className="field" style={{ minWidth: 180, flex: 1, margin: 0 }}>
+            <label className="field-label">链路</label>
+            <select className="select" value={link} onChange={e => setLink(e.target.value)}>
+              <option value="">全部链路</option>
+              {(facets.data?.links || []).map(x => <option key={x} value={x}>{x}</option>)}
+            </select>
+          </div>
+          <button className="btn" onClick={() => { setDomain(''); setDataType(''); setLink('') }}>清除筛选</button>
         </div>
       </div>
 

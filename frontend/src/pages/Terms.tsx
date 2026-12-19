@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BookMarked, Network, Plus, Layers } from 'lucide-react'
+import { BookMarked, Network, Plus, Layers, Pencil, CheckCircle2, ShieldCheck } from 'lucide-react'
 import { PageHead, Loading, ErrorBox, Empty, Pagination, useAsync, useToast, useDebounced } from '@/components/ui'
 import { termsApi } from '@/lib/api'
 import { label } from '@/lib/labels'
@@ -13,12 +13,18 @@ export default function Terms() {
   const [ontoPage, setOntoPage] = useState(1)
   const [ontoLimit, setOntoLimit] = useState(20)
   const [selected, setSelected] = useState<Set<number>>(new Set())
-  const [tab, setTab] = useState<'terms' | 'ontology'>('terms')
+  const [tab, setTab] = useState<'terms' | 'candidates' | 'ontology'>('terms')
   const [newTerm, setNewTerm] = useState('')
+  const [editing, setEditing] = useState<Record<string, unknown> | null>(null)
+  const [form, setForm] = useState({ canonical: '', labelEn: '', definition: '', domain: '' })
 
   const terms = useAsync(
-    () => termsApi.list({ page: termPage, limit: termLimit, ...(search ? { search } : {}) }),
-    [search, termPage, termLimit]
+    () => termsApi.list({
+      page: termPage, limit: termLimit,
+      ...(search ? { search } : {}),
+      ...(tab === 'candidates' ? { workflowStatus: 'candidate' } : {}),
+    }),
+    [search, termPage, termLimit, tab]
   )
   const nodes = useAsync(
     () => tab === 'ontology'
@@ -51,6 +57,32 @@ export default function Terms() {
     } catch (e) { toast((e as Error).message, 'error') }
   }
 
+  function startEdit(t: Record<string, unknown>) {
+    setEditing(t)
+    setForm({
+      canonical: String(t.canonical ?? ''),
+      labelEn: String(t.labelEn ?? ''),
+      definition: String(t.definition ?? ''),
+      domain: String(t.domain ?? ''),
+    })
+  }
+
+  async function saveEdit() {
+    if (!editing) return
+    try {
+      await termsApi.update(Number(editing.id), form)
+      toast('候选术语已修订', 'success'); setEditing(null); terms.reload()
+    } catch (e) { toast((e as Error).message, 'error') }
+  }
+
+  async function confirmCandidate(t: Record<string, unknown>) {
+    try {
+      const r = await termsApi.confirm(Number(t.id)) as Record<string, unknown>
+      toast(`已确认并发布为冻结领域本体节点 #${r.ontologyNodeId ?? '—'}`, 'success')
+      terms.reload(); nodes.reload()
+    } catch (e) { toast((e as Error).message, 'error') }
+  }
+
   return (
     <div className="stack">
       <PageHead title="术语与领域本体" desc="术语库管理，并将术语批量沉淀为 L1 领域本体节点" />
@@ -58,11 +90,12 @@ export default function Terms() {
       <div className="card">
         <div className="tabs">
           <button className={`tab ${tab === 'terms' ? 'active' : ''}`} onClick={() => setTab('terms')}><BookMarked size={14} /> 术语库</button>
+          <button className={`tab ${tab === 'candidates' ? 'active' : ''}`} onClick={() => setTab('candidates')}><Pencil size={14} /> 待确认候选</button>
           <button className={`tab ${tab === 'ontology' ? 'active' : ''}`} onClick={() => setTab('ontology')}><Layers size={14} /> 领域本体节点</button>
         </div>
       </div>
 
-      {tab === 'terms' ? (
+      {tab !== 'ontology' ? (
         <>
           <div className="card">
             <div className="form-row">
@@ -85,26 +118,40 @@ export default function Terms() {
             </div>
           </div>
           <div className="card">
-            <div className="card-title"><BookMarked size={14} style={{ verticalAlign: 'middle' }} /> 术语（{terms.data?.total ?? 0}）</div>
+            <div className="card-title"><BookMarked size={14} style={{ verticalAlign: 'middle' }} />
+              {tab === 'candidates' ? '待人工确认的抽取候选' : '术语'}（{terms.data?.total ?? 0}）</div>
+            {tab === 'candidates' && (
+              <p className="text-sm text-muted">抽取生成的候选可人工修订；点击“确认发布”后才成为冻结领域本体，之后用户使用时不可再改。</p>
+            )}
             {terms.loading ? <Loading /> : terms.error ? <ErrorBox message={terms.error} onRetry={terms.reload} /> :
               items.length === 0 ? <Empty text={search ? '没有匹配的术语' : '暂无术语'} /> : (
                 <>
                   <div style={{ maxHeight: 600, overflow: 'auto' }}>
                     <table className="data-table">
-                      <thead><tr><th></th><th>标准术语</th><th>别名/缩写</th><th>语言</th><th>领域</th><th>本体归属</th><th>操作</th></tr></thead>
+                      <thead><tr><th></th><th>中文主名称</th><th>英文名（详情）</th><th>领域</th><th>状态</th><th>本体归属</th><th>操作</th></tr></thead>
                       <tbody>{items.map((t: Record<string, unknown>) => {
                         const linked = (t.ontologyNodeIds as number[]) || []
+                        const candidate = t.workflowStatus === 'candidate'
                         return (
                           <tr key={String(t.id)}>
                             <td><input type="checkbox" checked={selected.has(Number(t.id))} onChange={e => {
                               const s = new Set(selected); e.target.checked ? s.add(Number(t.id)) : s.delete(Number(t.id)); setSelected(s)
                             }} /></td>
                             <td><b>{String(t.canonical)}</b></td>
-                            <td className="text-sm">{(t.alts as string[])?.slice(0, 3).join(' / ') || '—'}</td>
-                            <td className="mono">{String(t.language)}</td>
+                            <td className="text-sm">{String(t.labelEn ?? '—')}</td>
                             <td>{String(t.domain ?? '—')}</td>
-                            <td>{linked.length > 0 ? <span className="badge badge-ok">L1 #{linked[0]}</span> : <span className="badge badge-warn">未归属</span>}</td>
-                            <td><button className="btn btn-sm" onClick={() => toOntology(Number(t.id))}><Network size={12} /> 进本体</button></td>
+                            <td>{candidate ? <span className="badge badge-warn">待确认</span> : <span className="badge badge-ok">已确认</span>}</td>
+                            <td>{linked.length > 0 ? <span className="badge badge-info">L1 #{linked[0]} · 冻结</span> : <span className="badge">未归属</span>}</td>
+                            <td className="row" style={{ gap: 4 }}>
+                              {candidate ? (
+                                <>
+                                  <button className="btn btn-sm" onClick={() => startEdit(t)}><Pencil size={12} /> 修订</button>
+                                  <button className="btn btn-sm btn-primary" onClick={() => confirmCandidate(t)}><CheckCircle2 size={12} /> 确认发布</button>
+                                </>
+                              ) : linked.length > 0 ? <span className="text-xs text-muted"><ShieldCheck size={12} /> 稳定只读</span> : (
+                                <button className="btn btn-sm" onClick={() => toOntology(Number(t.id))}><Network size={12} /> 进本体</button>
+                              )}
+                            </td>
                           </tr>
                         )
                       })}</tbody>
@@ -115,6 +162,25 @@ export default function Terms() {
                 </>
               )}
           </div>
+          {editing && (
+            <div className="card">
+              <div className="card-title"><Pencil size={14} style={{ verticalAlign: 'middle' }} /> 修订候选 · #{String(editing.id)}</div>
+              <div className="form-row">
+                <div className="field" style={{ minWidth: 200, margin: 0 }}><label className="field-label">中文主名称</label>
+                  <input className="input" value={form.canonical} onChange={e => setForm({ ...form, canonical: e.target.value })} /></div>
+                <div className="field" style={{ minWidth: 200, margin: 0 }}><label className="field-label">英文名（详情）</label>
+                  <input className="input" value={form.labelEn} onChange={e => setForm({ ...form, labelEn: e.target.value })} /></div>
+                <div className="field" style={{ minWidth: 140, margin: 0 }}><label className="field-label">领域</label>
+                  <input className="input" value={form.domain} onChange={e => setForm({ ...form, domain: e.target.value })} /></div>
+              </div>
+              <div className="field mt-4" style={{ margin: 0 }}><label className="field-label">定义</label>
+                <input className="input" value={form.definition} onChange={e => setForm({ ...form, definition: e.target.value })} /></div>
+              <div className="row mt-4" style={{ gap: 8 }}>
+                <button className="btn btn-primary" onClick={saveEdit}>保存修订</button>
+                <button className="btn" onClick={() => setEditing(null)}>取消</button>
+              </div>
+            </div>
+          )}
         </>
       ) : (
         <div className="card">

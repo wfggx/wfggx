@@ -62,6 +62,7 @@ try {
 
   await page.getByRole('button', { name: '适应' }).click()
   const svg = page.locator('.graph-wrap svg')
+  await svg.scrollIntoViewIfNeeded()
   const box = await svg.boundingBox()
   if (box) {
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)

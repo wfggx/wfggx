@@ -24,6 +24,7 @@ def detail(db: Session, iid: int, max_clearance: int) -> dict:
     return {
         "id": inst["id"],
         "label": inst["label"],
+        "labelEn": inst.get("label_en"),
         "ontologyNodeId": inst["ontology_node_id"],
         "layer": inst["layer"],
         "sourceChannel": inst["source_channel"],
@@ -51,7 +52,7 @@ def search(db: Session, *, max_clearance: int, view_code: str | None,
     )
     return {
         "items": [{
-            "id": r["id"], "label": r["label"],
+            "id": r["id"], "label": r["label"], "labelEn": r.get("label_en"),
             "ontologyNodeId": r["ontology_node_id"], "layer": r["layer"],
             "sourceChannel": r["source_channel"], "confidence": r["confidence"],
             "reviewStatus": r["review_status"], "classification": r["classification"],
@@ -64,7 +65,8 @@ def search(db: Session, *, max_clearance: int, view_code: str | None,
 def patch_dimensions(db: Session, iid: int, *, user_id: int, user_name: str,
                      max_clearance: int, node_links: list[int] | None,
                      views: list[str] | None, domains: list[str] | None,
-                     tasks: list[str] | None, classification: int | None) -> dict:
+                     tasks: list[str] | None, classification: int | None,
+                     label: str | None = None, label_en: str | None = None) -> dict:
     """人工覆盖四维归属（写审计 + 密级守卫）。"""
     inst = instance_repo.get_instance(db, iid)
     if not inst:
@@ -75,12 +77,20 @@ def patch_dimensions(db: Session, iid: int, *, user_id: int, user_name: str,
         raise ForbiddenError("无权限提升密级")
     before = instance_repo.get_dimensions(db, iid)
     before["classification"] = inst["classification"]
+    if label is not None and not any("\u4e00" <= ch <= "\u9fff" for ch in label):
+        from app.core.errors import BadRequestError
+        raise BadRequestError("实例主名称必须使用中文，英文名请填写在英文名称字段")
+    before["label"] = inst["label"]
+    before["labelEn"] = inst.get("label_en")
     instance_repo.patch_dimensions(
         db, iid, node_links=node_links, views=views, domains=domains,
-        tasks=tasks, classification=classification,
+        tasks=tasks, classification=classification, label=label, label_en=label_en,
     )
     after = instance_repo.get_dimensions(db, iid)
     after["classification"] = classification if classification is not None else inst["classification"]
+    updated_inst = instance_repo.get_instance(db, iid) or inst
+    after["label"] = updated_inst["label"]
+    after["labelEn"] = updated_inst.get("label_en")
     audit_service.record(db, user_id, user_name, "instance_patch", "instance",
                          resource_id=str(iid), before=before, after=after)
     return detail(db, iid, max_clearance)

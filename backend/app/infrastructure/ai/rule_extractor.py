@@ -43,6 +43,16 @@ def _role_for(text: str) -> list[str]:
     return sorted(roles)
 
 
+def _label_pair(value: str) -> tuple[str, str | None]:
+    """统一中文主名称：英文原文只作为 labelEn 详情。"""
+    from app.domain.services import label_service
+
+    value = (value or "").strip()
+    zh = label_service.zh_label(value)
+    en = value if not label_service.has_zh(value) else None
+    return zh, en
+
+
 def _evidence(text: str, para_id: int, page_no: int, quote: str, start: int, end: int) -> dict | None:
     """校验引文与原文 char 区间逐字一致，否则不产出（C8 硬门禁）。"""
     if start < 0 or end > len(text) or text[start:end] != quote or not quote.strip():
@@ -96,8 +106,9 @@ def extract(messages: list[dict], json_schema: dict) -> dict:
         ev = _evidence(text, para_id, page_no, quote, m.start(), m.end())
         if not ev:
             continue
+        label_zh, label_en = _label_pair(quote)
         items.append({
-            "layer": "relation", "label": quote,
+            "layer": "relation", "label": label_zh, "labelEn": label_en,
             "semantic_roles": ["SR-07"], "source_channel": "llm",
             "confidence": 0.55, "needs_review": True,
             "relation": {"type": m.group(2), "domain_node_id": None, "range_node_id": None},
@@ -115,8 +126,9 @@ def extract(messages: list[dict], json_schema: dict) -> dict:
             continue
         # 命中本体节点清单则提高置信并绑定节点
         matched = next((c for c in node_codes if c.lower() in quote.lower()), None)
+        label_zh, label_en = _label_pair(quote)
         items.append({
-            "layer": "entity", "label": quote,
+            "layer": "entity", "label": label_zh, "labelEn": label_en,
             "semantic_roles": _role_for(text), "source_channel": "llm",
             "ontology_node_id": matched,
             "confidence": 0.62 if matched else 0.5,
@@ -140,8 +152,9 @@ def extract(messages: list[dict], json_schema: dict) -> dict:
             or next((c for c in node_codes if c.startswith("L0-000")), None) \
             or next((c for c in node_codes if c.startswith("L0-001")), None)
         roles = (task.get("semanticRoles") if task else None) or ["SR-01", "SR-02"]
+        label_zh, label_en = _label_pair(quote)
         items.append({
-            "layer": "entity", "label": quote,
+            "layer": "entity", "label": label_zh, "labelEn": label_en,
             "semantic_roles": roles, "source_channel": "llm",
             "ontology_node_id": matched,
             "taskCode": task_code,

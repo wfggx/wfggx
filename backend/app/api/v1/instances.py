@@ -19,6 +19,8 @@ class InstancePatch(BaseModel):
     domains: list[str] | None = None
     tasks: list[str] | None = None
     classification: int | None = None
+    label: str | None = None
+    labelEn: str | None = None
 
 
 @router.get("")
@@ -58,7 +60,7 @@ def patch_instance(
         db, instance_id, user_id=user.id, user_name=user.username,
         max_clearance=user.max_clearance, node_links=body.nodeLinks,
         views=body.views, domains=body.domains, tasks=body.tasks,
-        classification=body.classification,
+        classification=body.classification, label=body.label, label_en=body.labelEn,
     )
     db.commit()
     return ok(result)

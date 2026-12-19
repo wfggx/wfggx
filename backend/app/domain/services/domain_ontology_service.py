@@ -75,6 +75,12 @@ def expected_roles(title: str) -> list[str]:
 
 
 def task_title_zh(code: str, title_en: str, level: int) -> str:
+    """主名称必须是中文；英文只保留在 title_en 详情字段。"""
+    from app.domain.services import label_service
+
+    translated = label_service.zh_label(title_en)
+    if translated and translated != title_en:
+        return translated
     section = ".".join(code.split(".")[:2]) if code.count(".") >= 1 else code
     prefix = _SECTION_ZH.get(section)
     if level <= 1 and prefix:

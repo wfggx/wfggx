@@ -13,7 +13,8 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def promote(db: Session, *, ontology_node_id: int, label: str, layer: str | None,
+def promote(db: Session, *, ontology_node_id: int, label: str, label_en: str | None = None,
+            layer: str | None,
             source_channel: str, confidence: float | None, version_id: int | None,
             result_id: int, classification: int, evidence_ids: list[int],
             node_links: list[int], views: list[str], domains: list[str],
@@ -21,11 +22,11 @@ def promote(db: Session, *, ontology_node_id: int, label: str, layer: str | None
     """approved 候选提升为正式实例，并写入四维归属。返回 instance_id。"""
     r = db.execute(
         text(
-            "INSERT INTO instance(ontology_node_id,label,layer,source_channel,confidence,"
+            "INSERT INTO instance(ontology_node_id,label,label_en,layer,source_channel,confidence,"
             "review_status,classification,lifecycle_state,version_id,result_id,created_at,updated_at) "
-            "VALUES(:on,:lb,:ly,:sc,:cf,'approved',:cl,'candidate',:vi,:ri,:ca,:ua)"
+            "VALUES(:on,:lb,:lbe,:ly,:sc,:cf,'approved',:cl,'candidate',:vi,:ri,:ca,:ua)"
         ),
-        {"on": ontology_node_id, "lb": label, "ly": layer, "sc": source_channel,
+        {"on": ontology_node_id, "lb": label, "lbe": label_en, "ly": layer, "sc": source_channel,
          "cf": confidence, "cl": classification, "vi": version_id, "ri": result_id,
          "ca": _now(), "ua": _now()},
     )
@@ -118,7 +119,16 @@ def search(db: Session, *, max_clearance: int, view_code: str | None, node_id: i
 
 def patch_dimensions(db: Session, iid: int, *, node_links: list[int] | None,
                      views: list[str] | None, domains: list[str] | None,
-                     tasks: list[str] | None, classification: int | None) -> None:
+                     tasks: list[str] | None, classification: int | None,
+                     label: str | None = None, label_en: str | None = None) -> None:
+    if label is not None or label_en is not None:
+        sets, params = [], {}
+        if label is not None:
+            sets.append("label=:lb"); params["lb"] = label
+        if label_en is not None:
+            sets.append("label_en=:lbe"); params["lbe"] = label_en
+        sets.append("updated_at=:u"); params["u"] = _now(); params["i"] = iid
+        db.execute(text(f"UPDATE instance SET {','.join(sets)} WHERE id=:i"), params)
     if classification is not None:
         db.execute(
             text("UPDATE instance SET classification=:c, updated_at=:u WHERE id=:i"),

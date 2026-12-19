@@ -111,6 +111,10 @@ export const termsApi = {
     api.get<Paged<Record<string, unknown>>>('/terms', params),
   create: (body: Record<string, unknown>) =>
     api.post<Record<string, unknown>>('/terms', body),
+  update: (termId: number, body: Record<string, unknown>) =>
+    api.patch<Record<string, unknown>>(`/terms/${termId}`, body),
+  confirm: (termId: number) =>
+    api.post<Record<string, unknown>>(`/terms/${termId}/confirm`, {}),
   toOntology: (termId: number, body?: Record<string, unknown>) =>
     request<Record<string, unknown>>(`/terms/${termId}/to-ontology`, {
       method: 'POST', body: body || {},
@@ -168,10 +172,12 @@ export const instancesApi = {
 export const viewsApi = {
   viewpoints: () => api.get<Viewpoint[]>('/viewpoints'),
   views: (params?: Record<string, string | number>) => api.get<DoDAFView[]>('/views', params),
+  facets: () => api.get<{ domains: string[]; types: string[]; links: string[] }>('/view-facets'),
   blueprint: (code: string) => api.get<Record<string, unknown>>(`/views/${code}/blueprint`),
   rows: (code: string) => api.get<Paged<Record<string, unknown>>>(`/views/${code}/rows`),
   /** 严格按 mode 的结构化视图投影 */
-  projection: (code: string) => api.get<Record<string, unknown>>(`/views/${code}/projection`),
+  projection: (code: string, params?: Record<string, string | number>) =>
+    api.get<Record<string, unknown>>(`/views/${code}/projection`, params),
 }
 
 /** 任务领域本体（ADRP 1-03 / ART 任务清单） */
@@ -192,6 +198,10 @@ export const graphApi = {
     api.get<Record<string, unknown>>('/graph', params),
   node: (kind: string, id: number) =>
     api.get<Record<string, unknown>>(`/graph/node/${kind}/${id}`),
+  subgraph: (nodeKey: string, hops: number, relations: string[]) =>
+    api.get<Record<string, unknown>>('/graph/subgraph', {
+      nodeKey, hops, relations: relations.join(','),
+    }),
 }
 
 /** 影响分析 */

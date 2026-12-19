@@ -14,7 +14,7 @@ from app.domain.services import capabilities_service as svc
 from app.domain.services import projection_service, translation_service
 from app.infrastructure.repositories import capabilities_repo as repo
 from app.schemas.capabilities import (
-    AttributesPatch, BatchOntologyBody, TermCreate, TermExtractionCreate,
+    AttributesPatch, BatchOntologyBody, TermCreate, TermExtractionCreate, TermUpdate,
     ToInstancesBody, ToTermsBody, TranslationGenerate, TranslationUpdate,
 )
 
@@ -124,12 +124,14 @@ def extraction_to_terms(
 @router.get("/terms")
 def list_terms(
     search: str | None = None, language: str | None = None,
+    workflowStatus: str | None = None,
     page: int = 1, limit: int = 50,
     db: Session = Depends(get_db),
     user: CurrentUser = Depends(get_current_user),
 ):
     limit = min(max(limit, 1), 200)
-    return ok(svc.list_terms(db, search, language, limit, (page - 1) * limit, user.max_clearance))
+    return ok(svc.list_terms(db, search, language, limit, (page - 1) * limit,
+                             user.max_clearance, workflowStatus))
 
 
 @router.post("/terms", status_code=201)
@@ -143,6 +145,29 @@ def create_term(
         domain=body.domain, classification=body.classification, alts=body.alts,
         user_id=user.id, user_name=user.username,
     ))
+
+
+@router.patch("/terms/{term_id}")
+def update_term(
+    term_id: int,
+    body: TermUpdate,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_role_at_least("engineer")),
+):
+    return ok(svc.update_term(
+        db, term_id, canonical=body.canonical, label_en=body.label_en,
+        definition=body.definition, domain=body.domain,
+        user_id=user.id, user_name=user.username, max_clearance=user.max_clearance,
+    ))
+
+
+@router.post("/terms/{term_id}/confirm")
+def confirm_term(
+    term_id: int,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_role_at_least("engineer")),
+):
+    return ok(svc.confirm_term(db, term_id, user.id, user.username, user.max_clearance))
 
 
 @router.post("/terms/{term_id}/to-ontology")
@@ -230,13 +255,26 @@ def term_results_to_instances(
 
 
 # ---------- 严格视图投影 ----------
-@router.get("/views/{view_code}/projection")
-def view_projection(
-    view_code: str,
+@router.get("/view-facets")
+def view_facets(
     db: Session = Depends(get_db),
     user: CurrentUser = Depends(get_current_user),
 ):
-    return ok(projection_service.projection(db, view_code, user.max_clearance))
+    """视图选择维度：领域 / 类型 / 链路。"""
+    return ok(projection_service.facets(db, user.max_clearance))
+
+
+@router.get("/views/{view_code}/projection")
+def view_projection(
+    view_code: str,
+    domain: str | None = None,
+    type: str | None = None,
+    link: str | None = None,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user),
+):
+    return ok(projection_service.projection(
+        db, view_code, user.max_clearance, domain=domain, data_type=type, link=link))
 
 
 # ---------- 全要素语义网 ----------
@@ -256,6 +294,23 @@ def graph_data(
         db, max_clearance=user.max_clearance, domain=domain, view_code=viewCode,
         layer=layer, keyword=keyword, max_nodes=min(max(1, maxNodes), 1000),
         task_code=taskCode, max_tasks=min(max(1, maxTasks), 500),
+    ))
+
+
+@router.get("/graph/subgraph")
+def graph_subgraph(
+    nodeKey: str,
+    hops: int = 2,
+    relations: str | None = None,
+    maxNodes: int = 600,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """按起点/跳数/链路类型裁剪子图。relations 为逗号分隔的 type 或 relation。"""
+    rels = [x.strip() for x in (relations or "").split(",") if x.strip()]
+    return ok(repo.graph_subgraph(
+        db, node_key=nodeKey, hops=min(max(1, hops), 4), relations=rels,
+        max_clearance=user.max_clearance, max_nodes=min(max(1, maxNodes), 1200),
     ))
 
 
