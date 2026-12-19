@@ -190,27 +190,60 @@ def adopt_results_to_terms(db: Session, job_id: int, result_ids: list[int] | Non
 # ---------- 术语定向抽取 → 保存进知识实例 ----------
 
 def _load_terms_for_extraction(db: Session, terms: list[str], max_clearance: int) -> list[dict]:
-    """待抽取术语：显式给定 or 术语库全量（canonical + 别名）。"""
+    """待抽取术语：显式给定 or 术语库全量（canonical + 英文别名 + 别名）。
+
+    M14 后术语主名称统一为中文，而原文多为英文条令。抽取必须同时以中文主名与
+    ``label_en`` 作为 surface，否则中文 surface 去英文文档匹配会 0 命中。
+    """
     out: list[dict] = []
+    seen: set[tuple[str, str]] = set()
+
+    def add(surface: str, canonical: str, term_id: int | None) -> None:
+        surface = (surface or "").strip()
+        if len(surface) < 2:
+            return
+        key = (surface.lower(), canonical)
+        if key in seen:
+            return
+        seen.add(key)
+        out.append({"surface": surface, "canonical": canonical, "term_id": term_id})
+
     if terms:
+        # 显式给定：既可能是中文主名，也可能是英文别名；查库补全另一语种 surface
         for t in terms:
-            t = t.strip()
-            if t:
-                out.append({"surface": t, "canonical": t, "term_id": None})
+            t = (t or "").strip()
+            if not t:
+                continue
+            row = db.execute(
+                text("SELECT id, canonical, label_en FROM term WHERE deleted_at IS NULL "
+                     "AND classification <= :mc AND (canonical = :t OR label_en = :t) LIMIT 1"),
+                {"mc": max_clearance, "t": t},
+            ).mappings().first()
+            if row:
+                canonical = row["canonical"]
+                tid = row["id"]
+                add(t, canonical, tid)
+                if row["label_en"]:
+                    add(row["label_en"], canonical, tid)
+            else:
+                add(t, t, None)
         return out
+
     rows = db.execute(
-        text("SELECT id, canonical FROM term WHERE deleted_at IS NULL AND classification <= :mc"),
+        text("SELECT id, canonical, label_en FROM term WHERE deleted_at IS NULL AND classification <= :mc"),
         {"mc": max_clearance},
-    ).all()
-    for tid, canonical in rows:
-        out.append({"surface": canonical, "canonical": canonical, "term_id": tid})
+    ).mappings().all()
+    for row in rows:
+        add(row["canonical"], row["canonical"], row["id"])
+        if row["label_en"]:
+            add(row["label_en"], row["canonical"], row["id"])
     alts = db.execute(
         text("SELECT a.label, a.term_id, t.canonical FROM term_alt_label a "
              "JOIN term t ON t.id=a.term_id WHERE t.deleted_at IS NULL AND t.classification <= :mc"),
         {"mc": max_clearance},
     ).all()
     for label, tid, canonical in alts:
-        out.append({"surface": label, "canonical": canonical, "term_id": tid})
+        add(label, canonical, tid)
     return out
 
 
