@@ -383,9 +383,31 @@ def save_term_results_to_instances(db: Session, job_id: int,
 
 
 def _assign_term_views_domains(db: Session, instance_id: int, result: dict) -> None:
-    """为术语实例补齐四维归属：视图/领域按术语定义推断（标为待定亦可查）。"""
+    """为术语实例补齐归属：领域/节点按术语的真实语义映射，视图挂 AV-2 集成字典。
+
+    修复：术语抽取 payload 只含 term_id，不含 domain；原实现读 payload['domain']
+    永远取不到，导致领域与本体节点挂接缺失。现从 term_id 反查 term.domain 与
+    term_ontology_link（realizes 映射到 L0 本体节点），均为真实语义关联。
+    """
     payload = json.loads(result.get("payload_json") or "{}")
+    term_id = payload.get("term_id")
     domain = payload.get("domain")
+    if term_id:
+        row = db.execute(
+            text("SELECT domain FROM term WHERE id=:t"), {"t": term_id}
+        ).mappings().first()
+        if row and row["domain"]:
+            domain = row["domain"]
+        # 术语 realizes 的本体节点 -> 实例节点挂接
+        links = db.execute(
+            text("SELECT ontology_node_id FROM term_ontology_link WHERE term_id=:t"),
+            {"t": term_id},
+        ).all()
+        for (nid,) in links:
+            db.execute(
+                text("INSERT OR IGNORE INTO instance_node_link(instance_id,ontology_node_id) VALUES(:i,:n)"),
+                {"i": instance_id, "n": nid},
+            )
     if domain:
         db.execute(
             text("INSERT OR IGNORE INTO instance_domain(instance_id,domain_group) VALUES(:i,:d)"),
