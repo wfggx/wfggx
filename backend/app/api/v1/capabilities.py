@@ -11,11 +11,11 @@ from app.api.deps import CurrentUser, get_current_user, require_role_at_least
 from app.core.errors import ok
 from app.db.session import get_db
 from app.domain.services import capabilities_service as svc
-from app.domain.services import projection_service, translation_service
-from app.infrastructure.repositories import capabilities_repo as repo
+from app.domain.services import audit_service, projection_service, translation_service
+from app.infrastructure.repositories import capabilities_repo as repo, view_edit_repo
 from app.schemas.capabilities import (
     AttributesPatch, BatchOntologyBody, TermCreate, TermExtractionCreate, TermUpdate,
-    ToInstancesBody, ToTermsBody, TranslationGenerate, TranslationUpdate,
+    ToInstancesBody, ToTermsBody, TranslationGenerate, TranslationUpdate, ViewEditsBody,
 )
 
 # ---------- 文档子资源（挂在 /documents 语义下，独立 router 聚合路径） ----------
@@ -275,6 +275,49 @@ def view_projection(
 ):
     return ok(projection_service.projection(
         db, view_code, user.max_clearance, domain=domain, data_type=type, link=link))
+
+
+@router.get("/views/{view_code}/edits")
+def get_view_edits(
+    view_code: str,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """读取视图人工修订层（节点坐标/标签、手工关系）。"""
+    return ok(view_edit_repo.load(db, view_code))
+
+
+@router.post("/views/{view_code}/edits")
+def save_view_edits(
+    view_code: str,
+    body: ViewEditsBody,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_role_at_least("engineer")),
+):
+    before = view_edit_repo.load(db, view_code)
+    after = view_edit_repo.save(db, view_code, body.nodes, body.edges, user.id)
+    audit_service.record(
+        db, user.id, user.username, "view_edits_save", "dodaf_view",
+        resource_id=view_code, before=before, after=after, clearance=0,
+    )
+    db.commit()
+    return ok(after)
+
+
+@router.post("/views/{view_code}/edits/reset")
+def reset_view_edits(
+    view_code: str,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_role_at_least("engineer")),
+):
+    before = view_edit_repo.load(db, view_code)
+    view_edit_repo.reset(db, view_code)
+    audit_service.record(
+        db, user.id, user.username, "view_edits_reset", "dodaf_view",
+        resource_id=view_code, before=before, after={"nodes": [], "edges": []}, clearance=0,
+    )
+    db.commit()
+    return ok({"nodes": [], "edges": []})
 
 
 # ---------- 全要素语义网 ----------

@@ -80,7 +80,8 @@ export const translationApi = {
 
 /** 术语对齐 */
 export const alignmentApi = {
-  list: (docId: number) => api.get<Paged<AlignmentItem>>(`/documents/${docId}/term-alignment`),
+  list: (docId: number, params?: Record<string, string | number>) =>
+    api.get<Paged<AlignmentItem>>(`/documents/${docId}/term-alignment`, params),
   analyze: (docId: number) =>
     request<unknown>(`/documents/${docId}/term-alignment/analyze`, { method: 'POST', body: {} }),
   decide: (candidateId: number, decision: string) =>
@@ -178,6 +179,15 @@ export const viewsApi = {
   /** 严格按 mode 的结构化视图投影 */
   projection: (code: string, params?: Record<string, string | number>) =>
     api.get<Record<string, unknown>>(`/views/${code}/projection`, params),
+  edits: (code: string) => api.get<ViewEdits>(`/views/${code}/edits`),
+  saveEdits: (code: string, body: ViewEdits) =>
+    api.post<ViewEdits>(`/views/${code}/edits`, body),
+  resetEdits: (code: string) => api.post<ViewEdits>(`/views/${code}/edits/reset`, {}),
+}
+
+export interface ViewEdits {
+  nodes: { nodeId: string; label?: string; kind?: string; group?: string; x: number; y: number; deleted?: boolean }[]
+  edges: { source: string; target: string; relation?: string; deleted?: boolean }[]
 }
 
 /** 任务领域本体（ADRP 1-03 / ART 任务清单） */

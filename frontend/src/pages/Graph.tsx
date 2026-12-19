@@ -34,7 +34,7 @@ const RELATION_OPTIONS = [
   ['instance_ontology', '实例挂接'], ['instance_task', '实例→任务'], ['term_ontology', '术语实现'],
 ]
 const STYLE_OPTIONS = [
-  ['cluster', '分簇'], ['ring', '同心环'], ['layer', '分层'], ['radial', '辐射'],
+  ['cluster', '分簇'], ['ring', '同心环'], ['layer', '分层'], ['radial', '辐射'], ['force', '力导向'],
 ]
 
 /**
@@ -65,6 +65,61 @@ function layout(nodes: GNode[], edges: GEdge[], w: number, h: number,
       arr.forEach((n, i) => {
         pos[n.id] = { x: w * (i + 1) / (arr.length + 1), y: h * (li + 1) / (order.length + 1) }
       })
+    })
+    return pos
+  }
+  if (style === 'force') {
+    // 力导向：均匀抽样最多 420 个节点做 Fruchterman-Reingold 迭代，
+    // 其余节点按黄金角铺在外圈，避免千级节点 O(n²) 卡顿。
+    const golden = Math.PI * (3 - Math.sqrt(5))
+    const step = Math.max(1, Math.ceil(nodes.length / 420))
+    const core = nodes.filter((_, i) => i % step === 0)
+    const coreIds = new Set(core.map(n => n.id))
+    const rest = nodes.filter(n => !coreIds.has(n.id))
+    const n = core.length
+    const p = core.map((_, i) => {
+      const a = i * golden
+      const r = Math.sqrt((i + 0.5) / Math.max(1, n)) * Math.min(w, h) * 0.40
+      return { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r, vx: 0, vy: 0 }
+    })
+    const index: Record<string, number> = {}
+    core.forEach((node, i) => { index[node.id] = i })
+    const pairs = edges.map(e => [index[e.source], index[e.target]] as const)
+      .filter(([a, b]) => a !== undefined && b !== undefined && a !== b)
+    const iterations = 72
+    for (let k = 0; k < iterations; k++) {
+      const temp = 1 - k / iterations
+      for (let i = 0; i < n; i++) {
+        for (let j = i + 1; j < n; j++) {
+          let dx = p[i].x - p[j].x, dy = p[i].y - p[j].y
+          let d2 = dx * dx + dy * dy
+          if (d2 < 1) { dx = (i % 2 ? 1 : -1) * 0.7; dy = (j % 2 ? 1 : -1) * 0.7; d2 = dx * dx + dy * dy }
+          const d = Math.sqrt(d2)
+          const f = Math.min(70, 1600 / d2) * temp
+          const fx = dx / d * f, fy = dy / d * f
+          p[i].vx += fx; p[i].vy += fy; p[j].vx -= fx; p[j].vy -= fy
+        }
+      }
+      for (const [a, b] of pairs) {
+        const dx = p[b].x - p[a].x, dy = p[b].y - p[a].y
+        const d = Math.max(1, Math.sqrt(dx * dx + dy * dy))
+        const f = Math.min(12, (d - 46) / d * 0.7) * temp
+        const fx = dx / d * f, fy = dy / d * f
+        p[a].vx += fx; p[a].vy += fy; p[b].vx -= fx; p[b].vy -= fy
+      }
+      for (let i = 0; i < n; i++) {
+        p[i].vx += (cx - p[i].x) * 0.0025 * temp
+        p[i].vy += (cy - p[i].y) * 0.0025 * temp
+        p[i].x = Math.max(26, Math.min(w - 26, p[i].x + p[i].vx))
+        p[i].y = Math.max(26, Math.min(h - 26, p[i].y + p[i].vy))
+        p[i].vx *= 0.82; p[i].vy *= 0.82
+      }
+    }
+    core.forEach((node, i) => { pos[node.id] = { x: p[i].x, y: p[i].y } })
+    rest.forEach((node, i) => {
+      const a = i * golden
+      const r = Math.min(w, h) * 0.47
+      pos[node.id] = { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r }
     })
     return pos
   }

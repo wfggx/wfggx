@@ -13,6 +13,8 @@ class AlignmentItem(BaseModel):
     match_type: str = Field(alias="matchType")
     target_term_id: int | None = Field(alias="targetTermId", default=None)
     target_canonical: str | None = Field(alias="targetCanonical", default=None)
+    target_definition: str | None = Field(alias="targetDefinition", default=None)
+    target_label_en: str | None = Field(alias="targetLabelEn", default=None)
     confidence: float | None = None
     needs_review: bool = Field(alias="needsReview", default=False)
     decision: str

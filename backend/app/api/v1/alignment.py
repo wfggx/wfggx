@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser, require_role_at_least
 from app.core.config import get_settings
-from app.core.errors import ok
+from app.core.errors import BadRequestError, ok
 from app.db.session import get_db
 from app.domain.clearance import CLEARANCE_LABELS
 from app.domain.services import alignment_service
@@ -29,6 +29,7 @@ def _align_dto(row: dict) -> dict:
         id=row["id"], paraId=row.get("para_id"), pageNo=row.get("page_no"),
         surface=row["surface"], matchType=row["match_type"],
         targetTermId=row.get("target_term_id"), targetCanonical=row.get("target_canonical"),
+        targetDefinition=row.get("target_definition"), targetLabelEn=row.get("target_label_en"),
         confidence=row.get("confidence"),
         needsReview=bool((row.get("confidence") or 0) < _settings.confidence_threshold),
         decision=row["decision"],
@@ -79,8 +80,13 @@ def decide_alignment(
     db: Session = Depends(get_db),
     user: CurrentUser = Depends(require_role_at_least("engineer")),
 ):
+    # 兼容前端历史取值 accepted；领域服务统一使用 approved/rejected
+    decision = {"accepted": "approved", "approved": "approved",
+                "rejected": "rejected"}.get(body.decision)
+    if not decision:
+        raise BadRequestError("decision 只能是 accepted/approved/rejected")
     updated = alignment_service.decide(
-        db, candidate_id=candidate_id, decision=body.decision, note=body.note,
+        db, candidate_id=candidate_id, decision=decision, note=body.note,
         user_id=user.id, user_name=user.username,
     )
     return ok(_align_dto(updated))

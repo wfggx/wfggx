@@ -22,6 +22,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.errors import NotFoundError
+from app.infrastructure.repositories import view_edit_repo
 
 
 def _get_view(db: Session, code: str) -> dict | None:
@@ -158,7 +159,57 @@ def projection(db: Session, code: str, max_clearance: int,
     else:
         base["data"] = _graph_projection(mode, instances, task_dim)
     base["instanceCount"] = len(instances)
+    edits = view_edit_repo.load(db, code)
+    if isinstance(base.get("data"), dict):
+        base["data"] = _apply_edits(base["data"], edits)
+    base["edits"] = edits
+    base["editable"] = True
     return base
+
+
+def _apply_edits(data: dict, edits: dict) -> dict:
+    """把人工修订层叠加到投影图上：坐标/标签覆盖、删除节点、新增节点与边。"""
+    if "nodes" not in data:
+        return data
+    overrides = {e["nodeId"]: e for e in edits.get("nodes", []) if not e.get("deleted")}
+    removed = {e["nodeId"] for e in edits.get("nodes", []) if e.get("deleted")}
+    nodes: list[dict] = []
+    existing: set[str] = set()
+    for n in data.get("nodes", []):
+        if n.get("id") in removed:
+            continue
+        existing.add(n.get("id"))
+        ov = overrides.get(n.get("id"))
+        if ov:
+            n = dict(n)
+            if ov.get("label"):
+                n["label"] = ov["label"]
+            if ov.get("group"):
+                n["group"] = ov["group"]
+            n["x"] = ov["x"]
+            n["y"] = ov["y"]
+        nodes.append(n)
+    for nid, ov in overrides.items():
+        if nid in existing:
+            continue
+        nodes.append({
+            "id": nid, "label": ov.get("label") or nid,
+            "group": ov.get("group") or "手工节点",
+            "kind": ov.get("kind") or "manual",
+            "x": ov["x"], "y": ov["y"], "manual": True,
+        })
+    links = [l for l in data.get("links", [])
+             if l.get("source") not in removed and l.get("target") not in removed]
+    for e in edits.get("edges", []):
+        if e.get("deleted") or e["source"] in removed or e["target"] in removed:
+            continue
+        if any(l.get("source") == e["source"] and l.get("target") == e["target"]
+               for l in links):
+            continue
+        links.append({"source": e["source"], "target": e["target"],
+                      "relation": e.get("relation") or "manual", "manual": True})
+    return {**data, "nodes": nodes, "links": links,
+            "edited": bool(edits.get("nodes") or edits.get("edges"))}
 
 
 def _task_dimension(db: Session, instances: list[dict]) -> dict:

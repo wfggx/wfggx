@@ -67,6 +67,11 @@ class TermUpdate(BaseModel):
     domain: str | None = None
 
 
+class ViewEditsBody(BaseModel):
+    nodes: list[dict] = []
+    edges: list[dict] = []
+
+
 class BatchOntologyBody(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 

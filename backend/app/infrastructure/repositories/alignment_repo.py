@@ -82,7 +82,8 @@ def list_candidates(db: Session, version_id: int, decision: str | None, match_ty
     ).scalar_one()
     rows = db.execute(
         text(
-            f"SELECT c.*, t.canonical AS target_canonical, p.page_no AS page_no "
+            f"SELECT c.*, t.canonical AS target_canonical, t.definition AS target_definition, "
+            f"t.label_en AS target_label_en, p.page_no AS page_no "
             f"FROM term_alignment_candidate c "
             f"LEFT JOIN term t ON t.id=c.target_term_id "
             f"LEFT JOIN paragraph p ON p.id=c.para_id "

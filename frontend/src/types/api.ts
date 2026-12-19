@@ -67,11 +67,17 @@ export interface DocProfile {
 /** 术语对齐 */
 export interface AlignmentItem {
   id: number
-  term_id?: number
-  term?: string
-  candidate?: string
-  decision?: string | null
+  paraId?: number
+  pageNo?: number
+  surface: string
+  matchType: string
+  targetTermId?: number
+  targetCanonical?: string
+  targetDefinition?: string
+  targetLabelEn?: string
   confidence?: number
+  needsReview?: boolean
+  decision?: string | null
   [key: string]: unknown
 }
 
