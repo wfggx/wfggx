@@ -74,6 +74,33 @@ def test_view_edit_roundtrip_and_reset(db):
     assert view_edit_repo.load(s, "OV-6c") == {"nodes": [], "edges": []}
 
 
+def test_semantic_edit_layer_with_style(db):
+    """语义网编辑层用 __semantic__ key 隔离，支持尺寸/颜色持久化与覆盖。"""
+    from app.infrastructure.repositories import view_edit_repo
+
+    s, _ = db
+    key = "__semantic__"
+    assert view_edit_repo.load(s, key) == {"nodes": [], "edges": []}
+    view_edit_repo.save(
+        s, key,
+        [{"nodeId": "o:12", "label": "机动", "kind": "ontology", "x": 310, "y": 220,
+          "size": 16, "color": "#ff4d4f"},
+         {"nodeId": "manual:abc", "label": "手工点", "kind": "manual", "x": 100, "y": 90}],
+        [{"source": "o:12", "target": "manual:abc", "relation": "manual"}],
+        user_id=1,
+    )
+    got = view_edit_repo.load(s, key)
+    assert len(got["nodes"]) == 2
+    sem = next(n for n in got["nodes"] if n["nodeId"] == "o:12")
+    assert sem["size"] == 16 and sem["color"] == "#ff4d4f"
+    assert sem["label"] == "机动"
+    assert got["edges"][0]["relation"] == "manual"
+    # 与视图 key 隔离
+    assert view_edit_repo.load(s, "OV-6c") == {"nodes": [], "edges": []}
+    view_edit_repo.reset(s, key)
+    assert view_edit_repo.load(s, key) == {"nodes": [], "edges": []}
+
+
 def test_projection_applies_edit_layer():
     from app.domain.services import projection_service as ps
 

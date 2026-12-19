@@ -321,7 +321,14 @@ table.data-table { width: 100%; border-collapse: collapse; font-size: var(--text
 .action-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; background: var(--color-surface-muted); border: 1px solid var(--color-border); border-radius: var(--radius-md); cursor: pointer; transition: border-color .15s; }
 .action-item:hover { border-color: var(--color-accent); }
 .graph-wrap { position: relative; }
-.graph-toolbar { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+.graph-toolbar { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+.graph-node { transition: opacity .12s ease; }
+.graph-node:hover circle { filter: brightness(1.15); }
+.node-edit-panel .form-row { flex-wrap: wrap; gap: 8px; }
+.node-edit-panel input[type=range] { padding: 4px 6px; accent-color: var(--color-accent); }
+.node-edit-panel input[type=color] { padding: 2px 4px; height: 34px; cursor: pointer; }
+.node-edit-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.node-edit-links .chat-icon-btn { line-height: 1; padding: 0 3px; }
 
 /* ===== 战术数据台 · HUD 增强（仅用现有 tokens，兼容明暗主题） ===== */
 .sidebar { box-shadow: inset -1px 0 0 var(--color-border-soft); }

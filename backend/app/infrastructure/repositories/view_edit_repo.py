@@ -13,7 +13,7 @@ def _now() -> str:
 
 def load(db: Session, view_code: str) -> dict:
     nodes = db.execute(
-        text("SELECT node_id, label, kind, group_name, x, y, deleted "
+        text("SELECT node_id, label, kind, group_name, x, y, deleted, size, color "
              "FROM view_node_edit WHERE view_code=:c ORDER BY id"),
         {"c": view_code},
     ).mappings().all()
@@ -27,6 +27,7 @@ def load(db: Session, view_code: str) -> dict:
             "nodeId": r["node_id"], "label": r["label"], "kind": r["kind"],
             "group": r["group_name"], "x": r["x"], "y": r["y"],
             "deleted": bool(r["deleted"]),
+            "size": r["size"], "color": r["color"],
         } for r in nodes],
         "edges": [{
             "source": r["source"], "target": r["target"],
@@ -40,17 +41,20 @@ def save(db: Session, view_code: str, nodes: list[dict], edges: list[dict],
     now = _now()
     for n in nodes:
         db.execute(text(
-            "INSERT INTO view_node_edit(view_code,node_id,label,kind,group_name,x,y,deleted,updated_by,updated_at) "
-            "VALUES(:c,:n,:l,:k,:g,:x,:y,:d,:u,:t) "
+            "INSERT INTO view_node_edit(view_code,node_id,label,kind,group_name,x,y,deleted,size,color,updated_by,updated_at) "
+            "VALUES(:c,:n,:l,:k,:g,:x,:y,:d,:sz,:co,:u,:t) "
             "ON CONFLICT(view_code,node_id) DO UPDATE SET "
             "label=excluded.label, kind=excluded.kind, group_name=excluded.group_name, "
             "x=excluded.x, y=excluded.y, deleted=excluded.deleted, "
+            "size=excluded.size, color=excluded.color, "
             "updated_by=excluded.updated_by, updated_at=excluded.updated_at"
         ), {
             "c": view_code, "n": n["nodeId"], "l": n.get("label"),
             "k": n.get("kind"), "g": n.get("group"),
             "x": float(n["x"]), "y": float(n["y"]),
             "d": 1 if n.get("deleted") else 0, "u": user_id, "t": now,
+            "sz": (float(n["size"]) if n.get("size") is not None else None),
+            "co": n.get("color"),
         })
     for e in edges:
         db.execute(text(

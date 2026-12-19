@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
-import { Network, Filter, Maximize2, RotateCcw } from 'lucide-react'
+import { Network, Filter, Maximize2, RotateCcw, Pencil } from 'lucide-react'
 import { PageHead, Loading, ErrorBox, Empty, AsyncButton, useAsync, useToast } from '@/components/ui'
 import { graphApi } from '@/lib/api'
 import { label } from '@/lib/labels'
 import { layout, KIND_COLOR, KIND_LABEL, SKELETON_EDGES, TASK_EDGES,
-  RELATION_OPTIONS, STYLE_OPTIONS, type GNode, type GraphData } from './graph/graphLayout'
+  RELATION_OPTIONS, STYLE_OPTIONS, type GNode, type GEdge, type GraphData } from './graph/graphLayout'
+import { useNodeDrag } from '@/components/graphNode/useNodeDrag'
+import { useGraphEdits } from '@/components/graphNode/useGraphEdits'
+import GraphNode from '@/components/graphNode/GraphNode'
+import NodeEditPanel from '@/components/graphNode/NodeEditPanel'
 
 export default function Graph() {
   const toast = useToast()
@@ -12,7 +16,7 @@ export default function Graph() {
   const [layer, setLayer] = useState('')
   const [taskCode, setTaskCode] = useState('')
   const [keyword, setKeyword] = useState('')
-  const [selected, setSelected] = useState<GNode | null>(null)
+  const [selected, setSelected] = useState<string | null>(null)
   const [style, setStyle] = useState('cluster')
   const [hops, setHops] = useState(2)
   const [relations, setRelations] = useState<string[]>([])
@@ -25,10 +29,11 @@ export default function Graph() {
   const svgRef = useRef<SVGSVGElement | null>(null)
   const viewRef = useRef(view)
   const zoomRef = useRef<(factor: number, cx?: number, cy?: number) => void>(() => {})
-  const drag = useRef<{ x: number; y: number; vx: number; vy: number; vw: number; vh: number; moved: boolean } | null>(null)
-  const [dragging, setDragging] = useState(false)
+  const pan = useRef<{ x: number; y: number; vx: number; vy: number; vw: number; vh: number; moved: boolean } | null>(null)
+  const [panning, setPanning] = useState(false)
   const [applied, setApplied] = useState({ domain: '', layer: '', taskCode: '', keyword: '' })
   const [showWeak, setShowWeak] = useState(false)
+  const [editMode, setEditMode] = useState(false)
 
   const data = useAsync(
     () => graphApi.data({
@@ -44,44 +49,45 @@ export default function Graph() {
 
   const W = 900, H = 620
   const active = subgraph || data.data
-  const nodes = active?.nodes || []
-  const edges = active?.edges || []
-  const positions = useMemo(
-    () => layout(nodes, edges, W, H, style, subgraph?.root as string || selected?.id),
-    [nodes, edges, style, subgraph, selected]
+  const baseNodes = useMemo(() => (active?.nodes || []).map(n => ({
+    id: n.id, label: n.label, kind: n.kind, layer: n.layer,
+    dataGroup: n.dataGroup, domain: n.domain, refId: n.refId,
+  })), [active])
+  const baseEdges = useMemo<GEdge[]>(() => active?.edges || [], [active])
+  // 布局只依赖样式/数据，不依赖 selected——避免选中节点时重算布局并清空人工编辑
+  const layoutPositions = useMemo(
+    () => layout(baseNodes as GNode[], baseEdges, W, H, style, subgraph?.root as string || undefined),
+    [baseNodes, baseEdges, style, subgraph]
   )
+
+  const edits = useGraphEdits(baseNodes, baseEdges, {
+    load: () => graphApi.edits(),
+    save: body => graphApi.saveEdits(body),
+    reset: () => graphApi.resetEdits(),
+  }, layoutPositions)
+
+  const nodes = edits.nodes as GNode[]
+  const edges = edits.edges
+  const positions = edits.positions
   const nodeById = useMemo(() => {
     const m: Record<string, GNode> = {}
-    nodes.forEach(n => (m[n.id] = n))
+    nodes.forEach(n => (m[n.id] = n as GNode))
     return m
   }, [nodes])
-  // 任务边/实例边默认抽样，放大展开，选中时只看一跳；避免数百条线糊成粗弧。
-  const visibleEdgeIndexes = useMemo(() => {
-    const ids = new Set<number>()
-    const zoomed = view.w <= W * 0.55
-    const taskBudget = zoomed ? 90 : 14
-    const instBudget = zoomed ? 40 : 8
-    let taskCount = 0, instCount = 0
-    edges.forEach((e, i) => {
-      if (SKELETON_EDGES.has(e.type)) return
-      const touching = !!selected && (e.source === selected.id || e.target === selected.id)
-      const isTask = TASK_EDGES.has(e.type)
-      if (selected) {
-        // 选中本体/任务时只显示一跳骨架，实例挂接数量用详情面板表达
-        if (touching && (isTask || selected.kind === 'instance' || selected.kind === 'term') && ids.size < 16) ids.add(i)
-        return
-      }
-      if (isTask) {
-        if (taskCount < taskBudget) { ids.add(i); taskCount++ }
-      } else if (instCount < instBudget) {
-        ids.add(i); instCount++
-      }
-    })
-    return ids
-  }, [edges, selected, view.w, W])
+  const selectedNode = selected ? nodeById[selected] : null
+
+  // 拖动节点：编辑模式下启用；画布平移与节点拖动共存
+  const nodeDrag = useNodeDrag({
+    svgRef, viewBox: view, positions,
+    setPositions: edits.setPositions,
+    enabled: editMode,
+    bounds: { w: W, h: H, pad: 14 },
+    onNodePointerDown: id => { setSelected(id) },
+    onNodeClick: id => { if (!editMode && nodeById[id]) void onPick(nodeById[id]) },
+  })
 
   async function onPick(n: GNode) {
-    setSelected(n); setDetail(null); setDetailLoading(true)
+    setSelected(n.id); setDetail(null); setDetailLoading(true)
     try {
       const d = await graphApi.node(n.kind, n.refId) as Record<string, unknown>
       setDetail(d)
@@ -99,10 +105,10 @@ export default function Graph() {
     setSelected(null); setDetail(null); setSubgraph(null); resetView()
   }
   async function applySubgraph() {
-    if (!selected) { toast('请先点击一个节点作为起点', 'error'); return }
+    if (!selectedNode) { toast('请先点击一个节点作为起点', 'error'); return }
     setSubLoading(true)
     try {
-      const res = await graphApi.subgraph(selected.id, hops, relations) as GraphData
+      const res = await graphApi.subgraph(selectedNode.id, hops, relations) as GraphData
       setSubgraph(res); resetView()
       toast(`已按 ${hops} 跳裁剪：${res.nodes.length} 节点 / ${res.edges.length} 边`, 'success')
     } catch (e) { toast((e as Error).message, 'error') }
@@ -124,7 +130,6 @@ export default function Graph() {
   }
   viewRef.current = view
   zoomRef.current = zoom
-  // React 的 onWheel 默认被动监听，preventDefault 会报错；这里用原生非被动监听。
   useEffect(() => {
     const el = svgRef.current
     if (!el) return
@@ -139,39 +144,90 @@ export default function Graph() {
     el.addEventListener('wheel', handler, { passive: false })
     return () => el.removeEventListener('wheel', handler)
   }, [data.loading, nodes.length])
+
+  // 节点拖动优先，否则画布平移
   function onPointerDown(e: PointerEvent<SVGSVGElement>) {
     if (e.button !== 0) return
-    drag.current = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, vw: view.w, vh: view.h, moved: false }
+    const id = nodeDrag.nodeIdFrom(e)
+    if (id) {
+      nodeDrag.handlers.onPointerDown(e) // 记录 tap（编辑模式还会进入拖动）
+      if (editMode) return
+    }
+    pan.current = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, vw: view.w, vh: view.h, moved: false }
   }
   function onPointerMove(e: PointerEvent<SVGSVGElement>) {
-    const d = drag.current
+    if (nodeDrag.isDragging()) { nodeDrag.handlers.onPointerMove(e); return }
+    const d = pan.current
     if (!d) return
     if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) return
-    if (!d.moved) {
-      d.moved = true
-      setDragging(true)
-      e.currentTarget.setPointerCapture(e.pointerId)
-    }
+    if (!d.moved) { d.moved = true; setPanning(true); e.currentTarget.setPointerCapture(e.pointerId) }
     const rect = e.currentTarget.getBoundingClientRect()
     const dx = (e.clientX - d.x) / rect.width * d.vw
     const dy = (e.clientY - d.y) / rect.height * d.vh
     setView({ x: d.vx - dx, y: d.vy - dy, w: d.vw, h: d.vh })
   }
   function onPointerUp(e: PointerEvent<SVGSVGElement>) {
-    const d = drag.current
+    if (nodeDrag.isDragging() || nodeDrag.hasTap()) {
+      nodeDrag.handlers.onPointerUp(e) // 内部触发 onNodeClick（未拖动时）
+    }
+    const d = pan.current
     if (d?.moved && e.currentTarget.hasPointerCapture(e.pointerId)) {
       e.currentTarget.releasePointerCapture(e.pointerId)
     }
-    drag.current = null
-    setDragging(false)
+    pan.current = null
+    setPanning(false)
   }
+
+  // 任务边/实例边默认抽样，放大展开，选中时只看一跳
+  const visibleEdgeIndexes = useMemo(() => {
+    const ids = new Set<number>()
+    const zoomed = view.w <= W * 0.55
+    const taskBudget = zoomed ? 90 : 14
+    const instBudget = zoomed ? 40 : 8
+    let taskCount = 0, instCount = 0
+    edges.forEach((e, i) => {
+      if (SKELETON_EDGES.has(e.type || '')) return
+      const touching = !!selected && (e.source === selected || e.target === selected)
+      const isTask = TASK_EDGES.has(e.type || '')
+      if (selected) {
+        if (touching && (isTask || nodeById[e.source]?.kind === 'instance' || nodeById[e.source]?.kind === 'term' || nodeById[e.target]?.kind === 'instance') && ids.size < 16) ids.add(i)
+        return
+      }
+      if (isTask) { if (taskCount < taskBudget) { ids.add(i); taskCount++ } }
+      else if (instCount < instBudget) { ids.add(i); instCount++ }
+    })
+    return ids
+  }, [edges, selected, view.w, W, nodeById])
+
+  async function saveEdits() {
+    try {
+      await edits.save()
+      toast('语义网修订已保存', 'success')
+    } catch (e) { toast((e as Error).message, 'error') }
+  }
+  async function resetEdits() {
+    try {
+      await edits.reset()
+      toast('已恢复默认布局与内容', 'success')
+    } catch (e) { toast((e as Error).message, 'error') }
+  }
+
+  const baseRadius = (n: GNode) => n.kind === 'ontology' ? 8 : n.kind === 'task' ? 6 : n.kind === 'term' ? 5 : 3
 
   return (
     <div className="stack">
       <PageHead
         title="全要素语义网"
-        desc="本体节点 + 知识实例 + 术语构成一张语义网，按业务领域边界裁剪与浏览"
-        actions={<button className="btn btn-sm" onClick={reset}><RotateCcw size={13} /> 重置</button>}
+        desc="本体节点 + 知识实例 + 术语构成一张语义网，按业务领域边界裁剪与浏览；可进入编辑模式拖动/改名/增删节点与关系"
+        actions={
+          <div className="row" style={{ gap: 8 }}>
+            <button className={`btn btn-sm ${editMode ? 'btn-primary' : ''}`}
+              onClick={() => setEditMode(v => !v)}>
+              <Pencil size={13} /> {editMode ? '退出编辑' : '编辑节点'}
+            </button>
+            <button className="btn btn-sm" onClick={reset}><RotateCcw size={13} /> 重置</button>
+          </div>
+        }
       />
 
       <div className="card">
@@ -188,12 +244,7 @@ export default function Graph() {
             <label className="field-label">层级</label>
             <select className="select" value={layer} onChange={e => setLayer(e.target.value)}>
               <option value="">全部层级</option>
-              <option value="L0">L0 基础本体</option>
-              <option value="L1">L1 任务域</option>
-              <option value="L2">L2 任务</option>
-              <option value="L3">L3 任务</option>
-              <option value="L4">L4 任务</option>
-              <option value="L5">L5 任务</option>
+              {['L0', 'L1', 'L2', 'L3', 'L4', 'L5'].map(l => <option key={l} value={l}>{l} {l === 'L0' ? '基础本体' : '任务'}</option>)}
             </select>
           </div>
           <div className="field" style={{ minWidth: 140, margin: 0 }}>
@@ -248,14 +299,16 @@ export default function Graph() {
           <button className="btn" onClick={() => { setSubgraph(null); setRelations([]); resetView() }}>恢复全图</button>
         </div>
         <p className="text-sm text-muted mt-4">
-          先在图中点击一个起点节点，再选择展示样式、跳数和链路类型；当前起点：{selected ? selected.label : '未选择'}。
+          先在图中点击一个节点作为起点，再选择展示样式、跳数和链路类型；当前起点：{selectedNode ? selectedNode.label : '未选择'}。
+          {editMode && ' 编辑模式：拖动节点改位置，双击改名，右侧面板可增删节点与关系。'}
         </p>
       </div>
 
-      <div className="grid" style={{ gridTemplateColumns: selected ? '1.6fr 1fr' : '1fr' }}>
+      <div className="grid" style={{ gridTemplateColumns: (selectedNode || editMode) ? '1.6fr 1fr' : '1fr' }}>
         <div className="card">
           <div className="card-title">
             <Network size={14} style={{ verticalAlign: 'middle' }} /> 语义网（{nodes.length} 节点 / {edges.length} 边）
+            {nodes.length !== (baseNodes.length) && <span className="badge badge-warn" style={{ marginLeft: 8 }}>已人工修订</span>}
           </div>
           {data.loading || subLoading ? <Loading /> : data.error ? <ErrorBox message={data.error} onRetry={data.reload} /> :
             nodes.length === 0 ? <Empty text="当前裁剪条件下无节点" /> : (
@@ -268,12 +321,13 @@ export default function Graph() {
                     <input type="checkbox" checked={showWeak} onChange={e => setShowWeak(e.target.checked)} />
                     弱关系（同本体族）
                   </label>
-                  <span className="text-xs text-muted">滚轮缩放 · 拖拽平移 · 点击节点看详情</span>
+                  <span className="text-xs text-muted">滚轮缩放 · {editMode ? '拖动节点改位置 · 双击改名' : '拖拽平移 · 点击节点看详情'}</span>
                 </div>
                 <svg ref={svgRef} viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
                   onPointerDown={onPointerDown} onPointerMove={onPointerMove}
                   onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
-                  style={{ width: '100%', height: 560, background: 'var(--color-surface-muted)', borderRadius: 'var(--radius-md)', touchAction: 'none', cursor: dragging ? 'grabbing' : 'grab' }}>
+                  style={{ width: '100%', height: 560, background: 'var(--color-surface-muted)', borderRadius: 'var(--radius-md)', touchAction: 'none',
+                    cursor: editMode ? (nodeDrag.draggingId ? 'grabbing' : 'grab') : (panning ? 'grabbing' : 'grab') }}>
                   <defs>
                     {(Object.keys(KIND_COLOR)).map(k => (
                       <marker key={k} id={`arrow-${k}`} viewBox="0 0 10 10" refX="9" refY="5"
@@ -285,38 +339,44 @@ export default function Graph() {
                   {edges.map((e, i) => {
                     const s = positions[e.source], t = positions[e.target]
                     if (!s || !t) return null
-                    const touching = selected && (e.source === selected.id || e.target === selected.id)
-                    // 基础本体骨架边始终绘制；任务边/实例边按 visibleEdgeIndexes 抽样绘制
-                    const isSkeleton = SKELETON_EDGES.has(e.type)
-                    if (!isSkeleton && !visibleEdgeIndexes.has(i)) return null
+                    const touching = selected && (e.source === selected || e.target === selected)
+                    const isSkeleton = SKELETON_EDGES.has(e.type || '')
+                    const isManual = !!e.manual
+                    if (!isSkeleton && !isManual && !visibleEdgeIndexes.has(i)) return null
                     const dim = selected && !touching
-                    const instanceEdge = !isSkeleton
+                    const instanceEdge = !isSkeleton && !isManual
                     return <line key={i} x1={s.x} y1={s.y} x2={t.x} y2={t.y} pointerEvents="none"
-                      stroke={KIND_COLOR[nodeById[e.source]?.kind] || 'var(--color-border)'}
-                      strokeWidth={touching && !instanceEdge ? 2 : e.type === 'ontology' ? 1.4 : 0.8}
+                      stroke={isManual ? 'var(--color-warn)' : KIND_COLOR[nodeById[e.source]?.kind || ''] || 'var(--color-border)'}
+                      strokeWidth={touching && !instanceEdge ? 2 : isManual ? 1.8 : e.type === 'ontology' ? 1.4 : 0.8}
                       opacity={dim ? 0.06 : touching && !instanceEdge ? 0.85 : instanceEdge ? 0.32 : e.type === 'ontology' ? 0.5 : 0.22}
-                      strokeDasharray={e.type === 'term_ontology' ? '3 3' : undefined} />
+                      strokeDasharray={isManual ? '5 3' : e.type === 'term_ontology' ? '3 3' : undefined} />
                   })}
                   {nodes.map(n => {
                     const p = positions[n.id]
                     if (!p) return null
-                    const r = n.kind === 'ontology' ? 8 : n.kind === 'task' ? 6 : n.kind === 'term' ? 5 : 3
-                    const isSel = selected?.id === n.id
-                    const showLabel = n.kind === 'ontology' || n.kind === 'task' || isSel || view.w < W * 0.5
+                    const r = edits.sizes[n.id] ?? baseRadius(n as GNode)
+                    const showLabel = (n as GNode).kind === 'ontology' || (n as GNode).kind === 'task'
+                      || selected === n.id || view.w < W * 0.5
+                    const svgColor = edits.colors[n.id]
+                    // type=color 需转成具体色值；此处若保存的是 CSS 变量字符串直接用
+                    const color = svgColor || KIND_COLOR[(n as GNode).kind || ''] || 'var(--color-data-primary)'
                     return (
-                      <g key={n.id} onClick={() => onPick(n)} style={{ cursor: 'pointer' }}>
-                        <title>{n.label}</title>
-                        {isSel && <circle cx={p.x} cy={p.y} r={r + 6} fill="none"
-                          stroke="var(--color-signal)" strokeWidth="2" opacity="0.9" />}
-                        <circle cx={p.x} cy={p.y} r={r} fill={KIND_COLOR[n.kind]}
-                          opacity={selected && !isSel ? 0.3 : (n.kind === 'ontology' || n.kind === 'task') ? 0.95 : 0.75} />
-                        {showLabel && (
-                          <text x={p.x} y={p.y - r - 4} textAnchor="middle" pointerEvents="none"
-                            fontSize={n.kind === 'ontology' ? 11 : n.kind === 'task' ? 10 : 9} fill="var(--color-fg-2)">
-                            {n.label.length > 12 ? n.label.slice(0, 12) + '…' : n.label}
-                          </text>
-                        )}
-                      </g>
+                      <GraphNode key={n.id}
+                        node={{
+                          id: n.id, label: edits.labels[n.id] ?? n.label, x: p.x, y: p.y, r,
+                          color, kind: (n as GNode).kind,
+                          selected: selected === n.id,
+                          dimmed: !!selected && selected !== n.id,
+                          manual: !!(n as { manual?: boolean }).manual,
+                          showLabel,
+                        }}
+                        onDoubleClick={id => {
+                          if (!editMode) return
+                          setSelected(id)
+                          const cur = edits.labels[id] ?? nodeById[id]?.label ?? ''
+                          const next = window.prompt('重命名节点', cur)
+                          if (next != null && next.trim()) edits.rename(id, next.trim())
+                        }} />
                     )
                   })}
                 </svg>
@@ -332,22 +392,39 @@ export default function Graph() {
             )}
         </div>
 
-        {selected && (
+        {editMode ? (
+          <NodeEditPanel
+            nodes={nodes.map(n => ({ id: n.id, label: n.label, kind: (n as GNode).kind,
+              manual: !!(n as { manual?: boolean }).manual }))}
+            selected={selected}
+            labels={edits.labels} sizes={edits.sizes} colors={edits.colors}
+            onRename={edits.rename} onResize={edits.resize} onRecolor={edits.recolor}
+            onAddNode={label => { const id = edits.addNode(label); if (id) setSelected(id) }}
+            onRemoveNode={id => { edits.removeNode(id); setSelected(null) }}
+            onAddLink={(s, t) => {
+              if (!edits.addEdge(s, t)) toast('关系已存在或端点无效', 'error')
+            }}
+            onRemoveLink={edits.removeEdge}
+            links={edges}
+            onSave={saveEdits} onReset={resetEdits} saving={edits.saving}
+            title="语义网节点编辑"
+          />
+        ) : selectedNode ? (
           <div className="card">
-            <div className="card-title">{KIND_LABEL[selected.kind]} · {selected.label}</div>
+            <div className="card-title">{KIND_LABEL[selectedNode.kind || ''] || '节点'} · {edits.labels[selectedNode.id] ?? selectedNode.label}</div>
             {detailLoading && <Loading text="加载节点详情…" />}
             <div className="stack text-sm">
-              <div className="spread"><span className="text-muted">ID</span><span className="mono">{selected.id}</span></div>
-              {selected.taskCode && <div className="spread"><span className="text-muted">任务码</span><span className="mono">ART {selected.taskCode}</span></div>}
-              {selected.parentCode && <div className="spread"><span className="text-muted">上级任务</span><span className="mono">ART {selected.parentCode}</span></div>}
-              {selected.semanticRoles && selected.semanticRoles.length > 0 && (
+              <div className="spread"><span className="text-muted">ID</span><span className="mono">{selectedNode.id}</span></div>
+              {selectedNode.taskCode && <div className="spread"><span className="text-muted">任务码</span><span className="mono">ART {selectedNode.taskCode}</span></div>}
+              {selectedNode.parentCode && <div className="spread"><span className="text-muted">上级任务</span><span className="mono">ART {selectedNode.parentCode}</span></div>}
+              {selectedNode.semanticRoles && selectedNode.semanticRoles.length > 0 && (
                 <div className="spread"><span className="text-muted">期望七要素</span>
-                  <span>{selected.semanticRoles.map(r => label('semanticRole', r)).join('、')}</span></div>
+                  <span>{selectedNode.semanticRoles.map(r => label('semanticRole', r)).join('、')}</span></div>
               )}
-              {selected.layer && <div className="spread"><span className="text-muted">层级</span><span>{label('layer', selected.layer)}</span></div>}
-              {selected.dataGroup && <div className="spread"><span className="text-muted">数据组</span><span>{selected.dataGroup}</span></div>}
-              {selected.domain && <div className="spread"><span className="text-muted">领域</span><span>{selected.domain}</span></div>}
-              {selected.lifecycleState && <div className="spread"><span className="text-muted">生命周期</span><span className="badge">{label('lifecycleState', selected.lifecycleState)}</span></div>}
+              {selectedNode.layer && <div className="spread"><span className="text-muted">层级</span><span>{label('layer', selectedNode.layer)}</span></div>}
+              {selectedNode.dataGroup && <div className="spread"><span className="text-muted">数据组</span><span>{selectedNode.dataGroup}</span></div>}
+              {selectedNode.domain && <div className="spread"><span className="text-muted">领域</span><span>{selectedNode.domain}</span></div>}
+              {selectedNode.lifecycleState && <div className="spread"><span className="text-muted">生命周期</span><span className="badge">{label('lifecycleState', selectedNode.lifecycleState)}</span></div>}
               {detail && (detail.definition as string) && <div className="spread" style={{ display: 'block' }}>
                 <div className="text-muted">定义</div><div style={{ marginTop: 4 }}>{detail.definition as string}</div>
               </div>}
@@ -361,12 +438,17 @@ export default function Graph() {
                   ))}
                 </>
               )}
-              {detail && Array.isArray(detail.neighborIds) && (
-                <div className="spread"><span className="text-muted">一跳邻居</span><span className="mono">{(detail.neighborIds as unknown[]).length}</span></div>
-              )}
+              {(() => {
+                const neighborCount = edges.filter(e => e.source === selectedNode!.id || e.target === selectedNode!.id).length
+                const apiNeighbors = detail && Array.isArray(detail.neighborIds) ? (detail.neighborIds as unknown[]).length : 0
+                return (
+                  <div className="spread"><span className="text-muted">一跳邻居</span>
+                    <span className="mono">{Math.max(neighborCount, apiNeighbors)}</span></div>
+                )
+              })()}
             </div>
           </div>
-        )}
+        ) : null}
       </div>
     </div>
   )

@@ -341,6 +341,51 @@ def reset_view_edits(
 
 
 # ---------- 全要素语义网 ----------
+SEMANTIC_EDIT_KEY = "__semantic__"
+
+
+@router.get("/graph/edits")
+def get_graph_edits(
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """读取全要素语义网的人工编辑层（节点坐标/标签/尺寸/颜色、手工关系）。"""
+    return ok(view_edit_repo.load(db, SEMANTIC_EDIT_KEY))
+
+
+@router.post("/graph/edits")
+def save_graph_edits(
+    body: ViewEditsBody,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_role_at_least("engineer")),
+):
+    """保存语义网人工编辑层（投影修订，不改写抽取源数据）。"""
+    before = view_edit_repo.load(db, SEMANTIC_EDIT_KEY)
+    after = view_edit_repo.save(db, SEMANTIC_EDIT_KEY, body.nodes, body.edges, user.id)
+    audit_service.record(
+        db, user.id, user.username, "graph_edits_save", "semantic_graph",
+        resource_id=SEMANTIC_EDIT_KEY, before=before, after=after, clearance=0,
+    )
+    db.commit()
+    return ok(after)
+
+
+@router.post("/graph/edits/reset")
+def reset_graph_edits(
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_role_at_least("engineer")),
+):
+    """清空语义网人工编辑层，恢复布局算法默认位置。"""
+    before = view_edit_repo.load(db, SEMANTIC_EDIT_KEY)
+    view_edit_repo.reset(db, SEMANTIC_EDIT_KEY)
+    audit_service.record(
+        db, user.id, user.username, "graph_edits_reset", "semantic_graph",
+        resource_id=SEMANTIC_EDIT_KEY, before=before, after={"nodes": [], "edges": []}, clearance=0,
+    )
+    db.commit()
+    return ok({"nodes": [], "edges": []})
+
+
 @router.get("/graph")
 def graph_data(
     domain: str | None = None,

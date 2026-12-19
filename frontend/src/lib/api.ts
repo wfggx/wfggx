@@ -186,7 +186,7 @@ export const viewsApi = {
 }
 
 export interface ViewEdits {
-  nodes: { nodeId: string; label?: string; kind?: string; group?: string; x: number; y: number; deleted?: boolean }[]
+  nodes: { nodeId: string; label?: string; kind?: string; group?: string; x: number; y: number; deleted?: boolean; size?: number; color?: string }[]
   edges: { source: string; target: string; relation?: string; deleted?: boolean }[]
 }
 
@@ -212,6 +212,9 @@ export const graphApi = {
     api.get<Record<string, unknown>>('/graph/subgraph', {
       nodeKey, hops, relations: relations.join(','),
     }),
+  edits: () => api.get<ViewEdits>('/graph/edits'),
+  saveEdits: (body: ViewEdits) => api.post<ViewEdits>('/graph/edits', body),
+  resetEdits: () => api.post<ViewEdits>('/graph/edits/reset', {}),
 }
 
 /** 影响分析 */
