@@ -137,9 +137,12 @@ export default function Documents() {
             <select className="select" value={classification} onChange={e => setClassification(Number(e.target.value))}>
               {CLASSIFICATIONS.map(c => <option key={c.v} value={c.v}>{c.label}（{c.v}）</option>)}
             </select></div>
-          <div className="field"><label className="field-label">文件（TXT / PDF）</label>
-            <input ref={fileRef} className="input" type="file" accept=".txt,.pdf"
-              onChange={e => setFile(e.target.files?.[0] || null)} /></div>
+          <div className="field"><label className="field-label">文件（TXT / PDF / Word / Excel）</label>
+            <input ref={fileRef} className="input" type="file" accept=".txt,.pdf,.docx,.xlsx"
+              onChange={e => setFile(e.target.files?.[0] || null)} />
+            <div className="text-xs text-muted" style={{ marginTop: 4 }}>
+              支持 .txt / .pdf / .docx / .xlsx；旧版 .doc / .xls 请先另存为新格式；PDF 按真实页、Word 按分页符、Excel 按工作表抽取
+            </div></div>
           <button className="btn btn-primary" onClick={doImport} disabled={importing}>{importing ? '导入中…' : '导入'}</button>
         </div>
 

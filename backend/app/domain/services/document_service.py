@@ -12,12 +12,17 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.errors import BadRequestError, ConflictError, ContractViolationError
-from app.domain.services import audit_service
+from app.domain.services import audit_service, doc_extract
 from app.domain.services.parser import parse, verify_anchors
 from app.infrastructure.repositories import document_repo
 
 _settings = get_settings()
-ALLOWED_EXT = {".txt", ".pdf"}
+ALLOWED_EXT = doc_extract.SUPPORTED_EXT  # txt / pdf / docx / xlsx 统一支持
+
+
+def _normalized_path(src_path: Path) -> Path:
+    """规范化文本落盘路径：与原始文件同目录，{hash}.normalized.txt。"""
+    return src_path.with_name(src_path.stem + ".normalized.txt")
 
 
 def import_document(
@@ -27,7 +32,9 @@ def import_document(
     """段1：导入。SHA-256 去重 + 幂等，登记 document + version。"""
     ext = Path(filename).suffix.lower()
     if ext not in ALLOWED_EXT:
-        raise BadRequestError("仅支持 txt/pdf 文件")
+        raise BadRequestError(
+            f"暂不支持 {ext or '无扩展名'} 格式，支持：TXT / PDF / Word(.docx) / Excel(.xlsx)"
+        )
     if classification < 0 or classification > _settings.max_clearance_level:
         raise BadRequestError("密级超出范围")
     file_hash = hashlib.sha256(content).hexdigest()
@@ -57,25 +64,33 @@ def import_document(
             result["version_id"] = row[0]
         return result
 
-    # 落盘原文（txt 直接存；pdf 仅登记，解析阶段再提取）
+    # 落盘原始二进制（溯源用）+ 抽取为带页标记的规范化文本（解析用）
     src_dir = Path(_settings.upload_dir)
     src_dir.mkdir(parents=True, exist_ok=True)
     src_path = src_dir / f"{file_hash}{ext}"
     if not src_path.exists():
         src_path.write_bytes(content)
 
-    page_count = None
+    # 统一抽取：txt 原样，pdf/docx/xlsx 转为带 ===== PAGE n ===== 的规范化文本
+    extracted = doc_extract.extract(content, filename)
+    norm_path = _normalized_path(src_path)
+    norm_path.write_text(extracted.text, encoding="utf-8")
+
+    # 页数：pdf/docx/xlsx 由抽取器给出；txt 由 parse 计算（兼容旧流程）
+    page_count = extracted.page_count or None
     if ext == ".txt":
-        text_content = content.decode("utf-8", errors="replace")
-        _, pages = parse(text_content)
+        _, pages = parse(extracted.text)
         page_count = len(pages)
 
+    # fmt 存“落盘文本形态”：PDF 保留 pdf，其余（txt/docx/xlsx 抽取后均为规范化文本）存 txt。
+    # 这样无需改动 document 表 CHECK (fmt IN ('pdf','txt'))；真实原始格式由 source_path 扩展名推断。
+    stored_fmt = "pdf" if ext == ".pdf" else "txt"
     doc = document_repo.create_document(
         db,
         title=title or Path(filename).stem,
         doc_no=None, revision_no=None, issuing_org=None,
         language="auto", classification=classification,
-        file_hash=file_hash, source_path=str(src_path), fmt=ext.lstrip("."),
+        file_hash=file_hash, source_path=str(src_path), fmt=stored_fmt,
         page_count=page_count,
     )
     ver = document_repo.create_version(
@@ -135,9 +150,22 @@ def parse_structure(
         }
 
     src_path = Path(doc["source_path"])
-    if not src_path.exists() or src_path.suffix.lower() != ".txt":
-        raise BadRequestError("仅支持对已导入的 txt 原文解析分段")
-    raw = src_path.read_text(encoding="utf-8", errors="replace")
+    norm_path = _normalized_path(src_path)
+    warnings: list[str] = []
+    if norm_path.exists():
+        # 新流程：导入时已抽取为带页标记的规范化文本
+        raw = norm_path.read_text(encoding="utf-8", errors="replace")
+    elif src_path.exists() and src_path.suffix.lower() == ".txt":
+        # 兼容旧数据：历史导入的 TXT 没有规范化文本，直接读原文
+        raw = src_path.read_text(encoding="utf-8", errors="replace")
+    elif src_path.exists():
+        # 旧版导入的 pdf/docx/xlsx 仅有原始二进制，现场补抽取
+        extracted = doc_extract.extract(src_path.read_bytes(), src_path.name)
+        norm_path.write_text(extracted.text, encoding="utf-8")
+        warnings.extend(extracted.warnings)
+        raw = extracted.text
+    else:
+        raise BadRequestError("原始文件不存在，无法解析分段")
     segments, pages = parse(raw)
     if segments and not verify_anchors(raw, segments):
         raise ContractViolationError("段落字符锚点校验失败，拒绝入库")
@@ -157,7 +185,7 @@ def parse_structure(
 
     result = {
         "version_id": version_id, "paragraph_count": pc,
-        "structure_node_count": sc, "pages_covered": len(pages), "warnings": [],
+        "structure_node_count": sc, "pages_covered": len(pages), "warnings": warnings,
     }
     if not segments:
         result["warnings"].append("未解析出任何段落")

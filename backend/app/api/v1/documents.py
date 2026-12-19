@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 
+from pathlib import Path
+
 from fastapi import APIRouter, Depends, Form, Header, Request, UploadFile
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -18,12 +20,22 @@ from app.schemas.document import DocumentData, ImportResult, ParseResult, Profil
 router = APIRouter(prefix="/documents", tags=["document"])
 
 
+def _source_fmt(row: dict) -> str:
+    """从原始文件路径推断真实格式（docx/xlsx 抽取后以 txt 形态落库）。"""
+    sp = row.get("source_path")
+    if sp:
+        ext = Path(sp).suffix.lower().lstrip(".")
+        if ext in {"docx", "xlsx", "pdf", "txt"}:
+            return ext
+    return row["fmt"]
+
+
 def _doc_dto(row: dict) -> dict:
     return DocumentData(
         id=row["id"], title=row["title"], docNo=row.get("doc_no"),
         classification=row["classification"],
         classificationLabel=CLEARANCE_LABELS.get(row["classification"], ""),
-        fmt=row["fmt"], pageCount=row.get("page_count"),
+        fmt=_source_fmt(row), pageCount=row.get("page_count"),
         versionId=row.get("version_id"), createdAt=row["created_at"],
     ).model_dump(by_alias=True)
 
