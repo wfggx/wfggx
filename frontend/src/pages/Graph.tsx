@@ -28,16 +28,18 @@ export default function Graph() {
   const drag = useRef<{ x: number; y: number; vx: number; vy: number; vw: number; vh: number; moved: boolean } | null>(null)
   const [dragging, setDragging] = useState(false)
   const [applied, setApplied] = useState({ domain: '', layer: '', taskCode: '', keyword: '' })
+  const [showWeak, setShowWeak] = useState(false)
 
   const data = useAsync(
     () => graphApi.data({
       maxNodes: 400,
+      showWeak,
       ...(applied.domain ? { domain: applied.domain } : {}),
       ...(applied.layer ? { layer: applied.layer } : {}),
       ...(applied.taskCode ? { taskCode: applied.taskCode } : {}),
       ...(applied.keyword ? { keyword: applied.keyword } : {}),
     }) as Promise<GraphData>,
-    [applied.domain, applied.layer, applied.taskCode, applied.keyword]
+    [applied.domain, applied.layer, applied.taskCode, applied.keyword, showWeak]
   )
 
   const W = 900, H = 620
@@ -262,6 +264,10 @@ export default function Graph() {
                   <button className="btn btn-sm" onClick={() => zoom(0.8)} title="放大">＋</button>
                   <button className="btn btn-sm" onClick={() => zoom(1.25)} title="缩小">－</button>
                   <button className="btn btn-sm" onClick={resetView} title="重置视图">适应</button>
+                  <label className="text-xs text-muted" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, cursor: 'pointer' }}>
+                    <input type="checkbox" checked={showWeak} onChange={e => setShowWeak(e.target.checked)} />
+                    弱关系（同本体族）
+                  </label>
                   <span className="text-xs text-muted">滚轮缩放 · 拖拽平移 · 点击节点看详情</span>
                 </div>
                 <svg ref={svgRef} viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}

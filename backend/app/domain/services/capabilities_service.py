@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import BadRequestError, ConflictError, NotFoundError
 from app.domain.services import audit_service
+from app.domain.services.term_match import build_pattern, normalize_key
 from app.infrastructure.repositories import capabilities_repo as repo
 from app.infrastructure.repositories import document_repo, extraction_repo
 
@@ -288,11 +289,12 @@ def run_term_extraction(db: Session, *, document_id: int, version_id: int,
         text_content = p["text"]
         for td in term_defs:
             surface = td["surface"]
-            if not surface or len(surface) < 2:
+            pattern = build_pattern(surface)
+            if not pattern:
                 continue
-            flags = 0 if re.search(r"[\u4e00-\u9fff]", surface) else re.IGNORECASE
-            for m in re.finditer(re.escape(surface), text_content, flags):
-                key = (p["id"], surface.lower())
+            for m in pattern.finditer(text_content):
+                # 用原文实际命中串归一化去重：同一术语的复数/连字符变体只记一次
+                key = (p["id"], td["canonical"], normalize_key(m.group(0)))
                 if key in seen:
                     continue
                 seen.add(key)

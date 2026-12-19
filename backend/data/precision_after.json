@@ -1,0 +1,90 @@
+{
+  "extraction": {
+    "english_surfaces": 191,
+    "sampled_paragraphs": 3000,
+    "gold_hits": 294,
+    "old_algorithm_hits": 276,
+    "old_algorithm_recall": 0.9388,
+    "new_algorithm_recall": 1.0,
+    "old_algorithm_missed": 18,
+    "old_miss_rate": 0.0612,
+    "old_algorithm_substring_fp": 27,
+    "top_improved": [
+      {
+        "surface": "objective",
+        "extra": 6
+      },
+      {
+        "surface": "lethal direct fire attack",
+        "extra": 4
+      },
+      {
+        "surface": "nonlethal direct fire attacks",
+        "extra": 3
+      },
+      {
+        "surface": "joint operations",
+        "extra": 2
+      },
+      {
+        "surface": "joint force",
+        "extra": 1
+      },
+      {
+        "surface": "joint force commander",
+        "extra": 1
+      },
+      {
+        "surface": "area commands defense movement coordinator",
+        "extra": 1
+      }
+    ]
+  },
+  "alignment": {
+    "stored_total": 1300,
+    "stored_distribution": {
+      "domain_extension": 15,
+      "existing": 470,
+      "new": 803,
+      "synonym_acronym": 12
+    },
+    "stored_new_ratio": 0.6177,
+    "recomputed_total": 326,
+    "recomputed_distribution": {
+      "new": 96,
+      "existing": 230
+    },
+    "recomputed_new_ratio": 0.2945,
+    "terms_with_en_label": 191,
+    "en_labels_in_dict": 191,
+    "en_label_dict_coverage": 1.0
+  },
+  "ontology": {
+    "duplicate_canonical_groups": 0,
+    "duplicate_terms": 0,
+    "duplicate_samples": [],
+    "term_total": 191,
+    "term_ontology_linked": 191,
+    "term_ontology_coverage": 1.0,
+    "ontology_nodes": 1103,
+    "semantic_edges": 23,
+    "task_edges": 2412,
+    "semantic_edge_density": 0.0209
+  },
+  "graph": {
+    "instances": 526,
+    "instance_instance_relation_table": true,
+    "instance_instance_edges": 1547,
+    "instance_instance_relation_dist": {
+      "CO_PARAGRAPH": 74,
+      "SAME_ONTOLOGY": 1324,
+      "SAME_TASK": 149
+    },
+    "co_occurrence_pairs": 74,
+    "co_occurrence_paragraphs": 74,
+    "dimension_edges": 2596,
+    "avg_degree": 7.876,
+    "isolated_instances": 0,
+    "isolated_ratio": 0.0
+  }
+}

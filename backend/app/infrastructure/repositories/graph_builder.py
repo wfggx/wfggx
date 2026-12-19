@@ -94,7 +94,7 @@ def add_instance_nodes(nodes: dict[str, dict], inst_rows: list, visible_inst: se
 
 
 def add_instance_edges(db: Session, edges: list[dict], nodes: dict[str, dict],
-                       visible_inst: set[int]) -> None:
+                       visible_inst: set[int], *, include_weak: bool = False) -> None:
     # 3) 实例 → 本体节点挂载边
     for r in db.execute(text("SELECT instance_id, ontology_node_id FROM instance_node_link")).all():
         iid, nid = r[0], r[1]
@@ -120,6 +120,26 @@ def add_instance_edges(db: Session, edges: list[dict], nodes: dict[str, dict],
                 "source": f"i:{iid}", "target": f"task:{code}",
                 "relation": "instance_of_task", "type": "instance_task",
             })
+    # 4.2) 实例 ↔ 实例 共现语义边（精准度底座）
+    # 默认只展示强信号（CO_PARAGRAPH/SAME_TASK）；弱信号 SAME_ONTOLOGY 数量大，
+    # 仅在 include_weak=True 时展示，避免默认视图过密（精准度≠堆边数）。
+    strong = ("CO_PARAGRAPH", "SAME_TASK")
+    try:
+        for r in db.execute(text(
+            "SELECT source_id,target_id,relation_code,confidence FROM instance_relation"
+        )).all():
+            sid, tid, rel, conf = r[0], r[1], r[2], r[3]
+            if not include_weak and rel not in strong:
+                continue
+            if sid in visible_inst and tid in visible_inst:
+                edges.append({
+                    "source": f"i:{sid}", "target": f"i:{tid}",
+                    "relation": rel, "type": "instance_instance",
+                    "confidence": conf,
+                })
+    except Exception:
+        # 迁移未执行时降级：不阻断图谱
+        pass
 
 
 def add_term_nodes(nodes: dict[str, dict], edges: list[dict], term_rows: list) -> None:

@@ -18,6 +18,9 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.errors import BadRequestError, NotFoundError
 from app.domain.services import audit_service
+from app.domain.services.term_match import (
+    build_pattern, is_stopword_surface, normalize_key,
+)
 from app.infrastructure.repositories import alignment_repo, document_repo
 
 _settings = get_settings()
@@ -29,11 +32,16 @@ _EXTEND_SIGNAL = re.compile(r"扩展|延伸|拓展|包括|涵盖|适用于|exten
 
 
 def _classify_surface(surface: str, para_text: str, canonical_map: dict[str, int],
-                      alias_map: dict[str, list[dict]]) -> tuple[str, int | None, float]:
-    """返回 (match_type, target_term_id, confidence)。"""
-    key = surface.strip().lower()
+                      alias_map: dict[str, list[dict]],
+                      hit_key: str | None = None) -> tuple[str, int | None, float]:
+    """返回 (match_type, target_term_id, confidence)。
+
+    hit_key 为提取阶段记录的归一化命中 key；有则直接复用，避免从 surface
+    原文反推导致词形不一致（如复数/连字符原文无法命中词典）。
+    """
+    key = hit_key or normalize_key(surface)
     hits: dict[int, dict] = {}
-    # canonical 完全一致（existing）
+    # canonical 完全一致（existing，含 label_en 英文别名）
     if key in canonical_map:
         hits[canonical_map[key]] = {"kind": "existing"}
     # 别名/缩写命中（synonym_acronym）
@@ -58,21 +66,30 @@ def _classify_surface(surface: str, para_text: str, canonical_map: dict[str, int
 
 def _extract_surfaces(text: str, canonical_map: dict[str, int],
                       alias_map: dict[str, list[dict]]) -> dict[str, str]:
-    """扫描段落，返回 {surface原文: 命中key小写}。"""
+    """扫描段落，返回 {surface原文: 归一化命中key}。
+
+    词典命中走词形归一匹配（单复数/连字符/大小写），并把命中 key 一并返回，
+    供 _classify_surface 直接复用——这是修复"对齐错配"的关键。
+    """
     found: dict[str, str] = {}
-    # 词典命中（canonical + alias）
+    # 词典命中（canonical 中文主名 + label_en 英文别名 + alt_label）
     for key in set(canonical_map) | set(alias_map):
         if not key or len(key) < 2:
             continue
-        for m in re.finditer(re.escape(key), text, re.IGNORECASE):
+        pat = build_pattern(key)
+        if not pat:
+            continue
+        for m in pat.finditer(text):
             surface = text[m.start():m.end()]
+            # 词典命中优先：不被后续构词模式覆盖
             found[surface] = key
-    # 领域构词模式（补充 new 候选）
+    # 领域构词模式（补充 new 候选）——过滤停用词/散文片段误报
     for rx in (_DOMAIN_CN, _DOMAIN_EN):
         for m in rx.finditer(text):
             surface = m.group(0).strip()
-            if len(surface) >= 2:
-                found.setdefault(surface, surface.lower())
+            if len(surface) < 2 or is_stopword_surface(surface):
+                continue
+            found.setdefault(surface, normalize_key(surface))
     return found
 
 
@@ -102,7 +119,7 @@ def analyze(db: Session, *, document_id: int, idempotency_key: str | None,
     for p in paragraphs:
         para_text = p["text"]
         for surface, key in _extract_surfaces(para_text, canonical_map, alias_map).items():
-            match_type, tid, conf = _classify_surface(surface, para_text, canonical_map, alias_map)
+            match_type, tid, conf = _classify_surface(surface, para_text, canonical_map, alias_map, hit_key=key)
             needs_review = conf < _settings.confidence_threshold
             candidates.append({
                 "para_id": p["id"], "surface": surface, "match_type": match_type,

@@ -204,7 +204,7 @@ export const domainOntologyApi = {
 
 /** 全要素语义网（知识图谱） */
 export const graphApi = {
-  data: (params?: Record<string, string | number>) =>
+  data: (params?: Record<string, string | number | boolean>) =>
     api.get<Record<string, unknown>>('/graph', params),
   node: (kind: string, id: number) =>
     api.get<Record<string, unknown>>(`/graph/node/${kind}/${id}`),

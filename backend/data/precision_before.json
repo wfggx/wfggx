@@ -1,0 +1,89 @@
+{
+  "extraction": {
+    "english_surfaces": 195,
+    "sampled_paragraphs": 3000,
+    "literal_hits": 318,
+    "normalized_hits": 303,
+    "true_missed_hits": 19,
+    "miss_rate": 0.0627,
+    "substring_false_positives": 34,
+    "substring_fp_rate": 0.1069,
+    "top_improved": [
+      {
+        "surface": "nonlethal direct fire attack",
+        "extra": 7
+      },
+      {
+        "surface": "objective",
+        "extra": 6
+      },
+      {
+        "surface": "lethal direct fire attack",
+        "extra": 4
+      },
+      {
+        "surface": "joint force commander",
+        "extra": 1
+      },
+      {
+        "surface": "joint force",
+        "extra": 1
+      }
+    ]
+  },
+  "alignment": {
+    "total_candidates": 5625,
+    "distribution": {
+      "domain_extension": 3,
+      "existing": 84,
+      "new": 5525,
+      "synonym_acronym": 13
+    },
+    "new_ratio": 0.9822,
+    "new_stopword_false_positives": 784,
+    "new_stopword_fp_ratio": 0.1419,
+    "terms_with_en_label": 195,
+    "en_labels_in_alignment_dict": 0,
+    "en_label_dict_coverage": 0.0,
+    "alt_label_count": 16
+  },
+  "ontology": {
+    "duplicate_canonical_groups": 4,
+    "duplicate_terms": 8,
+    "duplicate_samples": [
+      {
+        "canonical": "交通控制计划",
+        "n": 2
+      },
+      {
+        "canonical": "执行着陆区操作",
+        "n": 2
+      },
+      {
+        "canonical": "进行区域侦察",
+        "n": 2
+      },
+      {
+        "canonical": "非致命直接火力攻击",
+        "n": 2
+      }
+    ],
+    "term_total": 195,
+    "term_ontology_linked": 16,
+    "term_ontology_coverage": 0.0821,
+    "ontology_nodes": 928,
+    "semantic_edges": 17,
+    "task_edges": 2412,
+    "semantic_edge_density": 0.0183
+  },
+  "graph": {
+    "instances": 526,
+    "instance_instance_relation_table": false,
+    "co_occurrence_pairs": 74,
+    "co_occurrence_paragraphs": 74,
+    "dimension_edges": 2596,
+    "avg_degree": 4.935,
+    "isolated_instances": 0,
+    "isolated_ratio": 0.0
+  }
+}

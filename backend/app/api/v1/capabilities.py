@@ -201,6 +201,26 @@ def ontology_nodes(
     return ok(svc.ontology_nodes(db, layer, search, limit, (page - 1) * limit))
 
 
+@router.post("/ontology/govern")
+def govern_ontology(
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_role_at_least("engineer")),
+):
+    """幂等治理：合并重复主名、补领域归属、补本体链接与语义边。"""
+    from app.domain.services import ontology_governance_service as gov
+    return ok(gov.govern(db, user_id=user.id, user_name=user.username))
+
+
+@router.post("/graph/rebuild-relations")
+def rebuild_graph_relations(
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_role_at_least("engineer")),
+):
+    """幂等重建实例间共现语义关系（修复图谱稀疏）。"""
+    from app.domain.services import graph_relation_service as grs
+    return ok(grs.rebuild_instance_relations(db, user_id=user.id, user_name=user.username))
+
+
 # ---------- 术语定向抽取 ----------
 @router.post("/term-extraction/jobs", status_code=202)
 def create_term_extraction(
@@ -330,6 +350,7 @@ def graph_data(
     taskCode: str | None = None,
     maxNodes: int = 400,
     maxTasks: int = 120,
+    showWeak: bool = False,
     db: Session = Depends(get_db),
     user: CurrentUser = Depends(get_current_user),
 ):
@@ -337,6 +358,7 @@ def graph_data(
         db, max_clearance=user.max_clearance, domain=domain, view_code=viewCode,
         layer=layer, keyword=keyword, max_nodes=min(max(1, maxNodes), 1000),
         task_code=taskCode, max_tasks=min(max(1, maxTasks), 500),
+        include_weak=showWeak,
     ))
 
 

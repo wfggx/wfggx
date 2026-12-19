@@ -25,7 +25,8 @@ def _build_domain_set(db: Session, domain: str | None) -> set[int] | None:
 
 def graph_data(db: Session, *, max_clearance: int, domain: str | None, view_code: str | None,
                layer: str | None, keyword: str | None, max_nodes: int,
-               task_code: str | None = None, max_tasks: int = 120) -> dict:
+               task_code: str | None = None, max_tasks: int = 120,
+               include_weak: bool = False) -> dict:
     """返回全要素语义网：基础本体 + 任务领域本体 + 知识实例 + 术语，按业务领域边界裁剪。"""
     domain_ids = _build_domain_set(db, domain)
     nodes: dict[str, dict] = {}
@@ -87,7 +88,7 @@ def graph_data(db: Session, *, max_clearance: int, domain: str | None, view_code
     gb.add_instance_nodes(nodes, inst_rows, visible_inst)
 
     # 3~4.1) 实例相关边
-    gb.add_instance_edges(db, edges, nodes, visible_inst)
+    gb.add_instance_edges(db, edges, nodes, visible_inst, include_weak=include_weak)
 
     # 5) 术语节点 + realizes 边
     term_rows = db.execute(

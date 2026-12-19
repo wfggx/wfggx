@@ -13,20 +13,31 @@ def _now() -> str:
 
 
 def load_term_dict(db: Session, max_clearance: int) -> tuple[list[dict], dict[str, list[dict]], dict[str, int]]:
-    """加载术语库：返回 (术语列表, 别名字面量→命中项, canonical小写→term_id)。
+    """加载术语库：返回 (术语列表, 别名字面量→命中项, 归一key→term_id)。
 
-    别名/缩写命中用于 synonym_acronym；canonical 命中用于 existing。
+    别名/缩写命中用于 synonym_acronym；canonical 中文主名与 label_en 英文别名
+    命中均视为 existing（英文条令原文靠 label_en 才能命中）。全部 key 走
+    term_match.normalize_key 归一，与抽取/对齐匹配规则保持一致。
     密级过滤在服务端强制（防止侧信道）。
     """
+    from app.domain.services.term_match import normalize_key
+
     rows = db.execute(
-        text("SELECT id, canonical, language, definition, domain, classification FROM term "
+        text("SELECT id, canonical, label_en, language, definition, domain, classification FROM term "
              "WHERE deleted_at IS NULL AND classification <= :mc ORDER BY id"),
         {"mc": max_clearance},
     ).mappings().all()
     terms = [dict(r) for r in rows]
     canonical_map: dict[str, int] = {}
     for t in terms:
-        canonical_map[t["canonical"].strip().lower()] = t["id"]
+        ck = normalize_key(t["canonical"])
+        if ck:
+            canonical_map[ck] = t["id"]
+        # 英文别名入典：归一后与中文主名同指一个 term_id
+        if t.get("label_en"):
+            ek = normalize_key(t["label_en"])
+            if ek:
+                canonical_map.setdefault(ek, t["id"])
     alias_rows = db.execute(
         text("SELECT a.term_id, a.label, a.label_type, t.canonical, t.classification "
              "FROM term_alt_label a JOIN term t ON t.id=a.term_id "
@@ -35,7 +46,7 @@ def load_term_dict(db: Session, max_clearance: int) -> tuple[list[dict], dict[st
     ).mappings().all()
     alias_map: dict[str, list[dict]] = {}
     for a in alias_rows:
-        key = a["label"].strip().lower()
+        key = normalize_key(a["label"])
         alias_map.setdefault(key, []).append({
             "term_id": a["term_id"], "label": a["label"],
             "label_type": a["label_type"], "canonical": a["canonical"],
