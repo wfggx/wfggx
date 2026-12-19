@@ -6,6 +6,7 @@ import {
   BookMarked, Network, ListTree,
 } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
+import ChatAssistant from '@/components/ChatAssistant'
 import type { LucideIcon } from 'lucide-react'
 
 interface NavItem { to: string; label: string; icon: LucideIcon; end?: boolean }
@@ -127,6 +128,7 @@ export default function Layout() {
           <Outlet />
         </main>
       </div>
+      <ChatAssistant />
     </div>
   )
 }

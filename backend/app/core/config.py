@@ -57,7 +57,7 @@ class Settings(BaseSettings):
     llm_api_key: str = ""
     llm_model: str = ""
     ollama_base_url: str = "http://127.0.0.1:11434"
-    ollama_model: str = "qwen2.5"
+    ollama_model: str = "qwen2.5:1.5b"
     circuit_failure_threshold: int = 3
     circuit_cooldown_seconds: int = 600
     extraction_concurrency: int = 2

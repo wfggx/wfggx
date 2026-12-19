@@ -239,6 +239,36 @@ export const opsApi = {
   snapshot: () => api.post<Record<string, unknown>>('/ops/metrics/snapshot', {}),
 }
 
+/** 对话助手（M19） */
+export interface ChatMessage {
+  id: number
+  role: 'user' | 'assistant'
+  content: string
+  intent?: string
+  intentLabel?: string
+  channel?: string
+  toolCalls?: { type: string; title: string; total: number }[]
+  citations?: { kind: string; id: number | string; label: string; path: string }[]
+  createdAt?: string
+}
+export interface ChatSession {
+  id: number
+  title: string
+  context?: Record<string, unknown>
+  updatedAt?: string
+  messageCount?: number
+  messages?: ChatMessage[]
+}
+export const chatApi = {
+  capabilities: () => api.get<Record<string, unknown>>('/chat/capabilities'),
+  listSessions: () => api.get<ChatSession[]>('/chat/sessions'),
+  createSession: (title = '新对话') => api.post<ChatSession>('/chat/sessions', { title }),
+  getSession: (id: number) => api.get<ChatSession>(`/chat/sessions/${id}`),
+  deleteSession: (id: number) => request<Record<string, unknown>>(`/chat/sessions/${id}`, { method: 'DELETE' }),
+  ask: (message: string, sessionId: number | null, context: Record<string, unknown>) =>
+    api.post<ChatMessage>('/chat/ask', { message, sessionId, context }),
+}
+
 /** 验收 */
 export const acceptanceApi = {
   report: () => api.get<AcceptanceReport>('/acceptance/report'),
