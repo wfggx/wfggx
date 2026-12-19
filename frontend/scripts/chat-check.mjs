@@ -50,7 +50,21 @@ try {
   checks.channelShown = meta.includes('本地模型') || meta.includes('确定性检索')
   log('意图标签:', meta.trim(), '| 回答长度:', firstAnswer.length)
 
-  // 3) 引用跳转按钮存在（若有引用）
+  // 3) 逐句核对面板：保真度徽章 + 可展开逐句原文回显
+  const fidelity = page.locator('.chat-fidelity').first()
+  checks.fidelityShown = await fidelity.count() > 0
+  const evToggle = page.locator('.chat-evidence-toggle').first()
+  checks.evidencePanelShown = await evToggle.count() > 0
+  if (await evToggle.count() > 0) {
+    await evToggle.click()
+    await page.locator('.chat-evidence-list').first().waitFor({ state: 'visible', timeout: 5000 })
+    checks.evidenceExpandable = await page.locator('.chat-evidence-row').first().isVisible()
+    const quoteText = (await page.locator('.chat-evidence-quote').first().textContent()) || ''
+    checks.evidenceQuoteShown = quoteText.length > 0
+    log('逐句核对: 引用原文长度', quoteText.length, '| 保真', (await fidelity.textContent())?.trim())
+  }
+
+  // 引用跳转按钮存在（若有引用）
   const cites = page.locator('.chat-cite')
   const citeCount = await cites.count()
   checks.citationsRendered = citeCount > 0

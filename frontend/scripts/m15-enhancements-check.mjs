@@ -36,8 +36,12 @@ try {
   await page.goto(`${BASE}/alignment`, { waitUntil: 'domcontentloaded' })
   await page.waitForSelector('select')
   const docSelect = page.locator('select').first()
-  await docSelect.selectOption({ index: 2 })
-  await page.waitForSelector('table.data-table tbody tr')
+  // 稳健选择：优先选有对齐数据的条令文档（ADRP/ATP），避免依赖固定索引
+  const opts = await docSelect.locator('option').evaluateAll(
+    els => els.map((e, i) => ({ i, value: e.value, text: e.textContent || '' })))
+  const target = opts.find(o => /ADRP|ATP|机动|斯特赖克/.test(o.text)) || opts.find(o => o.i > 0) || opts[0]
+  if (target) await docSelect.selectOption(target.value)
+  await page.waitForSelector('table.data-table tbody tr', { timeout: 15000 })
   await page.waitForTimeout(700)
   const align = await page.evaluate(() => {
     const row = document.querySelector('.data-table tbody tr')

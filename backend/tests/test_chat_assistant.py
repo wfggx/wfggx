@@ -109,7 +109,7 @@ class TestAnswerFallback:
         chat_service._organize_with_model = boom
         try:
             text = chat_service._deterministic_answer("联合作战", tool, "term")
-            assert "术语库中匹配" in text and "联合作战" in text
+            assert "联合作战" in text and "[F1]" in text
             assert "可跳转" in text
         finally:
             chat_service._organize_with_model = original

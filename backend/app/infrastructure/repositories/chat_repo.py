@@ -83,14 +83,15 @@ def delete_session(db: Session, session_id: int, user_id: int) -> bool:
 
 def add_message(db: Session, *, session_id: int, role: str, content: str,
                 intent: str | None = None, tool_calls: list | None = None,
-                citations: list | None = None) -> dict:
+                citations: list | None = None, evidence: dict | None = None) -> dict:
     now = _now()
     cur = db.execute(
         text("INSERT INTO chat_message(session_id,role,content,intent,tool_calls_json,"
-             "citations_json,created_at) VALUES(:s,:r,:co,:i,:t,:c,:ca)"),
+             "citations_json,evidence_json,created_at) VALUES(:s,:r,:co,:i,:t,:c,:e,:ca)"),
         {"s": session_id, "r": role, "co": content, "i": intent,
          "t": json.dumps(tool_calls or [], ensure_ascii=False),
-         "c": json.dumps(citations or [], ensure_ascii=False), "ca": now},
+         "c": json.dumps(citations or [], ensure_ascii=False),
+         "e": json.dumps(evidence or {}, ensure_ascii=False), "ca": now},
     )
     db.execute(text("UPDATE chat_session SET updated_at=:ua WHERE id=:s"),
                {"ua": now, "s": session_id})
@@ -124,6 +125,7 @@ def recent_messages(db: Session, session_id: int, turns: int = 6) -> list[dict]:
 def _message_dto(d: dict) -> dict:
     d["toolCalls"] = _loads(d.pop("tool_calls_json"))
     d["citations"] = _loads(d.pop("citations_json"))
+    d["evidence"] = _loads(d.pop("evidence_json"))
     return d
 
 

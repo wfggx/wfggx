@@ -240,6 +240,26 @@ export const opsApi = {
 }
 
 /** 对话助手（M19） */
+export interface EvidenceSentence {
+  claim: string
+  status: 'grounded' | 'partial' | 'ungrounded'
+  score: number
+  reasons: string[]
+  evidence: {
+    id: string
+    quote: string
+    doc?: string | null
+    page?: number | string | null
+    paragraph?: number | string | null
+    label?: string | null
+  } | null
+}
+export interface ChatEvidence {
+  fidelity: number
+  groundedRatio: number
+  factCount: number
+  sentences: EvidenceSentence[]
+}
 export interface ChatMessage {
   id: number
   role: 'user' | 'assistant'
@@ -249,6 +269,8 @@ export interface ChatMessage {
   channel?: string
   toolCalls?: { type: string; title: string; total: number }[]
   citations?: { kind: string; id: number | string; label: string; path: string }[]
+  evidence?: ChatEvidence
+  fidelity?: number
   createdAt?: string
 }
 export interface ChatSession {

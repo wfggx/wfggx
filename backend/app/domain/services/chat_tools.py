@@ -72,7 +72,8 @@ def query_terms(db: Session, q: str, mc: int, limit: int = 8) -> dict:
     rows, total = term_repo.list_terms(db, search=q or None, language=None,
                                        limit=limit, offset=0, max_clearance=mc)
     items = [{"id": r["id"], "term": r["canonical"], "labelEn": r.get("labelEn"),
-              "definition": (r.get("definition") or "")[:180], "domain": r.get("domain"),
+              "definition": (r.get("definition") or "")[:180],
+              "rawQuote": (r.get("definition") or ""), "domain": r.get("domain"),
               "status": r.get("workflowStatus")} for r in rows]
     cites = [_cite("term", r["id"], r["canonical"], f"/terms?q={r['id']}") for r in rows[:5]]
     text = f"术语库中匹配「{q}」共 {total} 条" if q else f"术语库共 {total} 条术语"
@@ -91,7 +92,9 @@ def query_instances(db: Session, q: str, mc: int, context: dict | None = None,
         review_status=None, lifecycle_state=None, limit=limit, offset=0,
     )
     items = [{"id": r["id"], "label": r.get("label"), "layer": r.get("layer"),
-              "lifecycle": r.get("lifecycle_state"), "confidence": r.get("confidence")}
+              "lifecycle": r.get("lifecycle_state"), "confidence": r.get("confidence"),
+              "text": f"{r.get('label') or '知识实例'}（{r.get('layer') or '要素'}，"
+                      f"{r.get('lifecycle_state') or '在用'}）"}
              for r in rows]
     cites = [_cite("instance", r["id"], r.get("label") or f"实例{r['id']}",
                    f"/instances?id={r['id']}") for r in rows[:5]]
@@ -116,7 +119,8 @@ def query_link(db: Session, q: str, mc: int, context: dict | None = None) -> dic
             "SELECT relation_code FROM ontology_edge UNION ALL SELECT relation_code FROM instance_relation"
             ") GROUP BY relation_code ORDER BY n DESC LIMIT 8"
         )).all()
-        items = [{"relation": r[0], "count": r[1]} for r in row]
+        items = [{"relation": r[0], "count": r[1],
+                  "text": f"{r[0]} 关系共 {r[1]} 条"} for r in row]
         summary = "当前知识网关系类型分布：" + "；".join(f"{r['relation']} {r['count']}条" for r in items)
         return {"type": "link", "title": "链路关系", "items": items, "total": len(items),
                 "citations": [], "text": summary}
@@ -124,7 +128,8 @@ def query_link(db: Session, q: str, mc: int, context: dict | None = None) -> dic
                                      max_clearance=mc, max_nodes=120, max_tasks=80)
     nodes = sub.get("nodes", [])
     edges = sub.get("edges", [])
-    items = [{"id": n.get("id"), "label": n.get("label"), "kind": n.get("kind")} for n in nodes[:12]]
+    items = [{"id": n.get("id"), "label": n.get("label"), "kind": n.get("kind"),
+              "text": f"{n.get('label') or '节点'}（{n.get('kind') or '要素'}）"} for n in nodes[:12]]
     cites = []
     for n in nodes[:5]:
         nid = str(n.get("id", ""))
@@ -146,13 +151,17 @@ def query_evidence(db: Session, q: str, mc: int, context: dict | None = None) ->
             "LEFT JOIN evidence e ON e.instance_id=i.id "
             "WHERE i.classification<=:mc AND i.deleted_at IS NULL "
             "GROUP BY i.id HAVING n>0 ORDER BY n DESC LIMIT 8"), {"mc": mc}).all()
-        items = [{"id": r[0], "label": r[1], "evidenceCount": r[2]} for r in rows]
+        items = [{"id": r[0], "label": r[1], "evidenceCount": r[2],
+                  "text": f"{r[1]} 有 {r[2]} 条证据"} for r in rows]
         text = "证据最充分的知识实例：" + "；".join(f"{r['label']}({r['evidenceCount']}条)" for r in items)
         return {"type": "evidence", "title": "证据溯源", "items": items, "total": len(items),
                 "citations": [_cite("instance", r["id"], r["label"], f"/instances?id={r['id']}") for r in items[:5]],
                 "text": text}
     ev = instance_repo.evidence_chain(db, int(iid))
-    items = [{"quote": (e.get("quote") or "")[:160], "doc": e.get("doc_title"),
+    # 保留完整原文 rawQuote 供事实保真层逐字回显；quote 仅用于短摘要
+    items = [{"quote": (e.get("quote") or "")[:160],
+              "rawQuote": (e.get("quote") or e.get("para_text") or ""),
+              "doc": e.get("doc_title"),
               "page": e.get("page_no"), "paragraph": e.get("paragraph_id")} for e in ev[:8]]
     cites = [_cite("instance", iid, f"实例{iid}证据", f"/instances?id={iid}")]
     text = f"实例 {iid} 共 {len(ev)} 条证据" + ("：" + "；".join(str(e["quote"])[:60] for e in items[:3]) if items else "")
@@ -169,16 +178,28 @@ def query_view(db: Session, q: str, mc: int, context: dict | None = None) -> dic
     if code:
         v = view_repo.get_view(db, code)
         if v:
-            items = [{"code": v.get("code"), "name": v.get("name"),
-                      "viewpoint": v.get("viewpoint"), "presentation": v.get("presentation")}]
+            name = v.get("name_zh") or v.get("name")
+            vp = v.get("coverage_label") or v.get("viewpoint") or "视图"
+            items = [{"code": v.get("code"), "name": name,
+                      "viewpoint": vp, "presentation": v.get("mode") or v.get("presentation"),
+                      "text": f"{v.get('code')} {name}（{vp}）"}]
             return {"type": "view", "title": f"视图 {code}", "items": items, "total": 1,
-                    "citations": [_cite("view", code, v.get("name") or code, f"/views?code={code}")],
-                    "text": f"{code}：{v.get('name')}（{v.get('viewpoint') or '视图'}）"}
+                    "citations": [_cite("view", code, name or code, f"/views?code={code}")],
+                    "text": f"{code}：{name}（{vp}）"}
     views = view_repo.list_views(db, viewpoint_id=None, coverage=None)
-    items = [{"code": v.get("code"), "name": v.get("name"), "viewpoint": v.get("viewpoint")} for v in views[:12]]
+    items = [{"code": v.get("code"), "name": v.get("name_zh") or v.get("name"),
+              "viewpoint": v.get("coverage_label") or v.get("viewpoint"),
+              "text": f"{v.get('code')} {v.get('name_zh') or v.get('name') or ''}"} for v in views[:12]]
     text = f"系统共 {len(views)} 个 DoDAF 视图，例如：" + "；".join(f"{r['code']} {r['name']}" for r in items[:6])
     return {"type": "view", "title": "视图模型", "items": items, "total": len(views),
             "citations": [], "text": text}
+
+
+STATS_LABELS = {
+    "document": "文档", "term": "术语", "ontology_node": "本体节点",
+    "instance": "知识实例", "instance_relation": "实例关系",
+    "term_alignment_candidate": "术语对齐候选", "task_ontology_node": "任务本体节点",
+}
 
 
 def query_stats(db: Session, mc: int) -> dict:
@@ -190,10 +211,13 @@ def query_stats(db: Session, mc: int) -> dict:
             n = db.execute(sql(f"SELECT count(*) FROM {t} WHERE "
                                 + ("classification<=:mc AND deleted_at IS NULL" if t in ("document", "term", "instance")
                                    else "1=1")), {"mc": mc}).scalar_one()
-            items.append({"table": t, "count": n})
+            # table 保留英文供 SQL 溯源，label 为中文供模型逐字引用（防止照搬英文表名）
+            label = STATS_LABELS.get(t, t)
+            items.append({"table": t, "label": label, "count": n,
+                          "text": f"{label}共 {n} 条"})
         except Exception:
             pass
-    text = "知识底座现状：" + "；".join(f"{r['table']} {r['count']}" for r in items)
+    text = "知识底座现状：" + "；".join(f"{r['label']} {r['count']}" for r in items)
     return {"type": "stats", "title": "数据统计", "items": items, "total": len(items),
             "citations": [], "text": text}
 

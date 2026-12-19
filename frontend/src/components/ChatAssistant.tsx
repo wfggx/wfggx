@@ -36,8 +36,17 @@ export default function ChatAssistant() {
   const [busy, setBusy] = useState(false)
   const [sessions, setSessions] = useState<ChatSession[]>([])
   const [showHistory, setShowHistory] = useState(false)
+  const [expandedEvidence, setExpandedEvidence] = useState<Set<number>>(new Set())
   const scrollRef = useRef<HTMLDivElement>(null)
   const context = collectContext(location)
+
+  function toggleEvidence(id: number) {
+    setExpandedEvidence(prev => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id); else next.add(id)
+      return next
+    })
+  }
 
   useEffect(() => {
     if (open) chatApi.listSessions().then(setSessions).catch(() => setSessions([]))
@@ -160,25 +169,74 @@ export default function ChatAssistant() {
                 </div>
               </div>
             )}
-            {messages.map(m => (
-              <div key={m.id} className={`chat-msg ${m.role}`}>
-                <div className="chat-msg-bubble">
-                  {m.role === 'assistant' && m.intentLabel && (
-                    <div className="chat-msg-meta">{m.intentLabel} · {m.channel === 'ollama' ? '本地模型' : '确定性检索'}</div>
-                  )}
-                  <div className="chat-msg-content">{m.content}</div>
-                  {m.citations && m.citations.length > 0 && (
-                    <div className="chat-cites">
-                      {m.citations.slice(0, 4).map((c, i) => (
-                        <button key={i} className="chat-cite" onClick={() => jump(c.path)}>
-                          {c.label} <ExternalLink size={10} />
+            {messages.map(m => {
+              const ev = m.role === 'assistant' ? m.evidence : undefined
+              const fid = m.fidelity ?? ev?.fidelity
+              const showFidelity = typeof fid === 'number' && (ev?.sentences?.length ?? 0) > 0
+              const isOpen = expandedEvidence.has(m.id)
+              return (
+                <div key={m.id} className={`chat-msg ${m.role}`}>
+                  <div className="chat-msg-bubble">
+                    {m.role === 'assistant' && m.intentLabel && (
+                      <div className="chat-msg-meta">
+                        {m.intentLabel} · {m.channel === 'ollama' ? '本地模型' : '确定性检索'}
+                        {showFidelity && (
+                          <span className={`chat-fidelity ${fid >= 0.99 ? 'high' : fid >= 0.6 ? 'mid' : 'low'}`}>
+                            保真 {Math.round(fid * 100)}%
+                          </span>
+                        )}
+                      </div>
+                    )}
+                    <div className="chat-msg-content">{m.content}</div>
+                    {showFidelity && (
+                      <div className="chat-evidence">
+                        <button className="chat-evidence-toggle" onClick={() => toggleEvidence(m.id)}>
+                          <span className="chat-evidence-dot" />
+                          {isOpen ? '收起逐句核对' : `逐句核对 · ${ev!.sentences.length} 句`}
+                          <span className="chat-evidence-caret">{isOpen ? '▴' : '▾'}</span>
                         </button>
-                      ))}
-                    </div>
-                  )}
+                        {isOpen && (
+                          <div className="chat-evidence-list">
+                            {ev!.sentences.map((s, i) => (
+                              <div key={i} className={`chat-evidence-row ${s.status}`}>
+                                <div className="chat-evidence-claim">
+                                  <span className="chat-evidence-badge">
+                                    {s.status === 'grounded' ? '已核实' : s.status === 'partial' ? '部分引用' : '未核实'}
+                                  </span>
+                                  <span>{s.claim}</span>
+                                </div>
+                                {s.evidence && (
+                                  <blockquote className="chat-evidence-quote">
+                                    {s.evidence.quote}
+                                    <cite>
+                                      [{s.evidence.id}]
+                                      {s.evidence.doc ? ` · ${s.evidence.doc}` : ''}
+                                      {s.evidence.page ? ` · 第${s.evidence.page}页` : ''}
+                                    </cite>
+                                  </blockquote>
+                                )}
+                                {s.reasons.length > 0 && (
+                                  <div className="chat-evidence-reason">提示：{s.reasons.join('、')}</div>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    {m.citations && m.citations.length > 0 && (
+                      <div className="chat-cites">
+                        {m.citations.slice(0, 4).map((c, i) => (
+                          <button key={i} className="chat-cite" onClick={() => jump(c.path)}>
+                            {c.label} <ExternalLink size={10} />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              )
+            })}
             {busy && (
               <div className="chat-msg assistant">
                 <div className="chat-msg-bubble"><div className="chat-typing"><i /><i /><i /></div></div>
