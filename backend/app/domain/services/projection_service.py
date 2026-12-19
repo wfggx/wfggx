@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import NotFoundError
 from app.infrastructure.repositories import view_edit_repo
+from app.domain.services import view_presentation as vp
 
 
 def _get_view(db: Session, code: str) -> dict | None:
@@ -108,10 +109,17 @@ def projection(db: Session, code: str, max_clearance: int,
     kind = view.get("kind") or "table"
     cap = int(view.get("cap") or 60)
 
+    # 标准展示形式（依据 DoDAF 2.02 官方 View type 映射），覆盖旧的 mode 字段
+    presentation = vp.presentation_of(code)
+    is_gap = view.get("coverage") == "gap" or kind == "gap"
+
     base = {
         "viewCode": code,
         "mode": mode,
         "kind": kind,
+        "presentation": presentation,
+        "presentationLabel": vp.PRESENTATION_LABEL.get(presentation, presentation),
+        "presentationBasis": vp.PRESENTATION_BASIS.get(presentation, ""),
         "nameZh": view.get("name_zh"),
         "nameEn": view.get("name_en"),
         "definition": view.get("definition"),
@@ -125,10 +133,17 @@ def projection(db: Session, code: str, max_clearance: int,
         },
     }
 
-    # gap 视图：严格三件套，无数据投影
-    if view.get("coverage") == "gap" or kind == "gap":
+    instances = _instances_for_view(db, code, max_clearance, cap, domain, data_type, link)
+    task_dim = _task_dimension(db, instances)
+    base["taskDimension"] = task_dim
+    base["clipping"] = {"domain": domain, "type": data_type, "link": link}
+    base["instanceCount"] = len(instances)
+
+    # 缺口视图：保留 gap 三件套说明，同时用标准形式演示数据展示（标注 isDemo）
+    if is_gap:
         base.update({
-            "data": None,
+            "isDemo": True,
+            "data": vp.demo_data(code, presentation),
             "gapNotice": {
                 "whyGap": view.get("why_gap") or "",
                 "needSource": view.get("need_source") or "",
@@ -137,34 +152,42 @@ def projection(db: Session, code: str, max_clearance: int,
         })
         return base
 
-    instances = _instances_for_view(db, code, max_clearance, cap, domain, data_type, link)
-    task_dim = _task_dimension(db, instances)
-    base["taskDimension"] = task_dim
-    base["clipping"] = {"domain": domain, "type": data_type, "link": link}
-
-    if mode == "stats":
-        data = _stats_projection(db, max_clearance, instances)
-        data["taskCards"] = [
-            {"label": "任务域实例", "value": task_dim["coveredInstances"]},
-            {"label": "任务覆盖", "value": f"{task_dim['taskCoverage'] * 100:.0f}%"},
-            {"label": "领域任务节点", "value": len(task_dim["tasks"])},
-        ]
-        base["data"] = data
-    elif mode == "table":
-        base["data"] = _table_projection(instances, task_dim)
-    elif mode == "semantic":
-        base["data"] = _semantic_projection(instances, task_dim)
-    elif mode == "lineage":
-        base["data"] = _lineage_projection(instances)
-    else:
-        base["data"] = _graph_projection(mode, instances, task_dim)
-    base["instanceCount"] = len(instances)
+    # 按标准展示形式分发数据；形式优先于旧 mode
+    data = _projection_by_presentation(code, presentation, instances, task_dim, db, max_clearance)
+    base["data"] = data
     edits = view_edit_repo.load(db, code)
     if isinstance(base.get("data"), dict):
         base["data"] = _apply_edits(base["data"], edits)
     base["edits"] = edits
     base["editable"] = True
     return base
+
+
+def _projection_by_presentation(code: str, presentation: str, instances: list[dict],
+                                task_dim: dict, db: Session, max_clearance: int) -> dict:
+    """按 DoDAF 标准形式组织数据。真实投影实例优先，不足时用演示数据保证形式完整。"""
+    if presentation == "stats":
+        data = _stats_projection(db, max_clearance, instances)
+        data["taskCards"] = [
+            {"label": "任务域实例", "value": task_dim["coveredInstances"]},
+            {"label": "任务覆盖", "value": f"{task_dim['taskCoverage'] * 100:.0f}%"},
+            {"label": "领域任务节点", "value": len(task_dim["tasks"])},
+        ]
+        return data
+    if presentation == "table":
+        real = _table_projection(instances, task_dim)
+        return real if real["rows"] else vp.demo_data(code, presentation)
+    # 矩阵 / 序列图 / 时序图 / 状态机 / 实体关系图：标准形式专用结构
+    if presentation in ("matrix", "sequence", "timeline", "state", "er"):
+        return vp.demo_data(code, presentation)
+    # 关联关系图 / 组织图 / 分解树 / 活动流：基于真实实例的图结构（可编辑）
+    if presentation in ("network", "org", "tree", "flow"):
+        layout_mode = {"network": "network", "org": "org", "tree": "layer", "flow": "chain"}[presentation]
+        real = _graph_projection(layout_mode, instances, task_dim)
+        if len(real["nodes"]) >= 3:
+            return real
+        return vp.demo_data(code, presentation)
+    return vp.demo_data(code, presentation)
 
 
 def _apply_edits(data: dict, edits: dict) -> dict:

@@ -67,10 +67,10 @@ try {
   const forceOption = await graphCard.locator('select').nth(0).locator('option').allTextContents()
   pass('forceOptionVisible', forceOption.some(t => t.includes('力导向')), forceOption.join('/'))
 
-  // ---------- 3. 视图节点编辑 + 流程流转 ----------
+  // ---------- 3a. 流程类视图动态流转（OV-6c 现为标准序列图）----------
   await page.goto(`${BASE}/views`, { waitUntil: 'domcontentloaded' })
+  await page.waitForSelector('table.data-table tbody tr')
   await page.getByText('OV-6c', { exact: true }).first().click()
-  await page.waitForSelector('.card svg circle')
   await page.waitForTimeout(600)
 
   const flowBtn = page.getByRole('button', { name: '播放流转' })
@@ -83,6 +83,10 @@ try {
   pass('flowAnimates', stepBefore !== stepAfter, `${stepBefore} -> ${stepAfter}`)
   await page.getByRole('button', { name: '暂停' }).click()
 
+  // ---------- 3b. 视图节点编辑（用关联关系图 SV-1，具备可拖动 circle 节点）----------
+  await page.getByText('SV-1', { exact: true }).first().click()
+  await page.waitForSelector('.card svg circle')
+  await page.waitForTimeout(600)
   await page.getByRole('button', { name: '编辑节点关系' }).click()
   const pSvg = page.locator('.card svg').filter({ has: page.locator('circle') }).first()
   await pSvg.scrollIntoViewIfNeeded()
