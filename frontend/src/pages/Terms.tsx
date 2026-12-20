@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { BookMarked, Network, Plus, Layers, Pencil, CheckCircle2, ShieldCheck } from 'lucide-react'
+import { BookMarked, Network, Plus, Layers, Pencil, CheckCircle2, ShieldCheck, Database } from 'lucide-react'
 import { PageHead, Loading, ErrorBox, Empty, Pagination, useAsync, useToast, useDebounced } from '@/components/ui'
 import { termsApi } from '@/lib/api'
 import { label } from '@/lib/labels'
+import SourcePanel from '@/components/SourcePanel'
 
 export default function Terms() {
   const toast = useToast()
@@ -17,6 +18,8 @@ export default function Terms() {
   const [newTerm, setNewTerm] = useState('')
   const [editing, setEditing] = useState<Record<string, unknown> | null>(null)
   const [form, setForm] = useState({ canonical: '', labelEn: '', definition: '', domain: '' })
+  const [selOnto, setSelOnto] = useState<number | null>(null)
+  const [selTerm, setSelTerm] = useState<number | null>(null)
 
   const terms = useAsync(
     () => termsApi.list({
@@ -85,7 +88,7 @@ export default function Terms() {
 
   return (
     <div className="stack">
-      <PageHead title="术语与领域本体" desc="术语库管理，并将术语批量沉淀为 L1 领域本体节点" />
+      <PageHead title="本体管理" desc="术语库管理，并将术语批量沉淀为 L1 领域本体节点" />
 
       <div className="card">
         <div className="tabs">
@@ -128,7 +131,7 @@ export default function Terms() {
                 <>
                   <div style={{ maxHeight: 600, overflow: 'auto' }}>
                     <table className="data-table">
-                      <thead><tr><th></th><th>中文主名称</th><th>英文名（详情）</th><th>领域</th><th>状态</th><th>本体归属</th><th>操作</th></tr></thead>
+                      <thead><tr><th></th><th>中文主名称</th><th>英文名（详情）</th><th>领域</th><th>状态</th><th>本体归属</th><th>来源</th><th>操作</th></tr></thead>
                       <tbody>{items.map((t: Record<string, unknown>) => {
                         const linked = (t.ontologyNodeIds as number[]) || []
                         const candidate = t.workflowStatus === 'candidate'
@@ -142,6 +145,8 @@ export default function Terms() {
                             <td>{String(t.domain ?? '—')}</td>
                             <td>{candidate ? <span className="badge badge-warn">待确认</span> : <span className="badge badge-ok">已确认</span>}</td>
                             <td>{linked.length > 0 ? <span className="badge badge-info">L1 #{linked[0]} · 冻结</span> : <span className="badge">未归属</span>}</td>
+                            <td><button className={`btn btn-sm ${selTerm === Number(t.id) ? 'btn-primary' : ''}`}
+                              onClick={() => setSelTerm(selTerm === Number(t.id) ? null : Number(t.id))}>来源</button></td>
                             <td className="row" style={{ gap: 4 }}>
                               {candidate ? (
                                 <>
@@ -162,6 +167,13 @@ export default function Terms() {
                 </>
               )}
           </div>
+          {selTerm != null && (
+            <div className="card">
+              <div className="card-title spread"><span><Database size={14} style={{ verticalAlign: 'middle' }} /> 术语来源 · #{selTerm}</span>
+                <button className="btn btn-sm" onClick={() => setSelTerm(null)}>关闭</button></div>
+              <SourcePanel kind="term" id={selTerm} />
+            </div>
+          )}
           {editing && (
             <div className="card">
               <div className="card-title"><Pencil size={14} style={{ verticalAlign: 'middle' }} /> 修订候选 · #{String(editing.id)}</div>
@@ -183,31 +195,42 @@ export default function Terms() {
           )}
         </>
       ) : (
-        <div className="card">
-          <div className="card-title"><Layers size={14} style={{ verticalAlign: 'middle' }} /> 本体节点（{nodes.data?.total ?? 0}）</div>
-          {nodes.loading ? <Loading /> : nodes.error ? <ErrorBox message={nodes.error} onRetry={nodes.reload} /> :
-            (nodes.data?.items || []).length === 0 ? <Empty text="暂无本体节点，可在术语库勾选术语后批量沉淀" /> : (
-              <>
-                <div style={{ maxHeight: 620, overflow: 'auto' }}>
-                  <table className="data-table">
-                    <thead><tr><th>ID</th><th>名称</th><th>英文名</th><th>层级</th><th>数据组</th><th>语义角色</th><th>冻结</th></tr></thead>
-                    <tbody>{(nodes.data?.items || []).map((n: Record<string, unknown>) => (
-                      <tr key={String(n.id)}>
-                        <td className="mono">{String(n.id)}</td>
-                        <td>{String(n.label_zh)}</td>
-                        <td className="text-sm">{String(n.label_en ?? '—')}</td>
-                        <td><span className={`badge ${n.layer === 'L0' ? 'badge-info' : 'badge-ok'}`}>{label('layer', n.layer)}</span></td>
-                        <td>{String(n.data_group ?? '—')}</td>
-                        <td className="text-sm">{String(n.semantic_role).split(',').map((r: string) => label('semanticRole', r.trim())).join('、') || '—'}</td>
-                        <td>{n.frozen ? '已冻结' : '—'}</td>
-                      </tr>
-                    ))}</tbody>
-                  </table>
-                </div>
-                <Pagination total={nodes.data?.total} page={ontoPage} limit={ontoLimit}
-                  onPage={setOntoPage} onLimit={n => { setOntoLimit(n); setOntoPage(1) }} />
-              </>
-            )}
+        <div className="grid" style={{ gridTemplateColumns: selOnto != null ? '1.4fr 1fr' : '1fr' }}>
+          <div className="card">
+            <div className="card-title"><Layers size={14} style={{ verticalAlign: 'middle' }} /> 本体节点（{nodes.data?.total ?? 0}）</div>
+            {nodes.loading ? <Loading /> : nodes.error ? <ErrorBox message={nodes.error} onRetry={nodes.reload} /> :
+              (nodes.data?.items || []).length === 0 ? <Empty text="暂无本体节点，可在术语库勾选术语后批量沉淀" /> : (
+                <>
+                  <div style={{ maxHeight: 620, overflow: 'auto' }}>
+                    <table className="data-table">
+                      <thead><tr><th>ID</th><th>名称</th><th>英文名</th><th>层级</th><th>数据组</th><th>语义角色</th><th>来源</th></tr></thead>
+                      <tbody>{(nodes.data?.items || []).map((n: Record<string, unknown>) => (
+                        <tr key={String(n.id)} className={selOnto === Number(n.id) ? 'active' : ''} onClick={() => setSelOnto(Number(n.id))} style={{ cursor: 'pointer' }}>
+                          <td className="mono">{String(n.id)}</td>
+                          <td>{String(n.label_zh)}</td>
+                          <td className="text-sm">{String(n.label_en ?? '—')}</td>
+                          <td><span className={`badge ${n.layer === 'L0' ? 'badge-info' : 'badge-ok'}`}>{label('layer', n.layer)}</span></td>
+                          <td>{String(n.data_group ?? '—')}</td>
+                          <td className="text-sm">{String(n.semantic_role).split(',').map((r: string) => label('semanticRole', r.trim())).join('、') || '—'}</td>
+                          <td>{n.source_ref && String(n.source_ref).toLowerCase() !== 'null'
+                            ? <span className="badge badge-info" title={String(n.source_ref)}>有引用</span>
+                            : <span className="text-xs text-muted">{n.frozen ? '基线' : '—'}</span>}</td>
+                        </tr>
+                      ))}</tbody>
+                    </table>
+                  </div>
+                  <Pagination total={nodes.data?.total} page={ontoPage} limit={ontoLimit}
+                    onPage={setOntoPage} onLimit={n => { setOntoLimit(n); setOntoPage(1) }} />
+                </>
+              )}
+          </div>
+          {selOnto != null && (
+            <div className="card">
+              <div className="card-title spread"><span><Database size={14} style={{ verticalAlign: 'middle' }} /> 本体来源 · #{selOnto}</span>
+                <button className="btn btn-sm" onClick={() => setSelOnto(null)}>关闭</button></div>
+              <SourcePanel kind="ontology" id={selOnto} />
+            </div>
+          )}
         </div>
       )}
     </div>

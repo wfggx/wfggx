@@ -17,6 +17,11 @@
   --font-display: 'Barlow', 'Noto Sans SC', sans-serif;
   --font-body: 'Inter', 'Noto Sans SC', sans-serif;
 
+  /* ---------- 全局科技背景：深蓝径向光晕 + 细网格 ---------- */
+  --app-glow-a: rgba(20, 70, 105, .30);
+  --app-glow-b: rgba(12, 48, 72, .18);
+  --app-grid-line: rgba(56, 189, 248, .045);
+
   /* ---------- Color: A2 / B-slot ---------- */
   --color-surface-muted: #0A101C;
   --color-surface-raised: #131C2E;
@@ -201,6 +206,10 @@
   --graph-edge-focus: #0F172A;
   --graph-grid: #E2E8F0;
   --graph-halo: rgba(3, 105, 161, 0.14);
+
+  --app-glow-a: rgba(3, 105, 161, .08);
+  --app-glow-b: rgba(3, 105, 161, .05);
+  --app-grid-line: rgba(3, 105, 161, .05);
 }
 
 /* ---------- 减少动效：尊重系统设置 ---------- */

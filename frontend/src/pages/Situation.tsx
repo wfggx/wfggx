@@ -8,6 +8,7 @@ import { KIND_LABEL, type GNode, type GEdge, type GraphData } from './graph/grap
 import { layoutMode, MODE_OPTIONS, type ModeKey, type ModePos } from './graph/graphModes'
 import { useGraphEdits, type BaseNode } from '@/components/graphNode/useGraphEdits'
 import NodeEditPanel from '@/components/graphNode/NodeEditPanel'
+import SourcePanel from '@/components/SourcePanel'
 
 /** 大屏固定配色（青蓝 HUD，不随明暗主题切换） */
 const HUD: Record<string, string> = {
@@ -166,6 +167,10 @@ export default function Situation() {
   const selectedNode = nodeById[selected || '']
   const loading = graph.loading || metrics.loading || dstats.loading
   const modeInfo = MODE_OPTIONS.find(([k]) => k === mode) || MODE_OPTIONS[0]
+  // 来源面板：任务节点暂无独立来源接口，其余映射为实例/本体/术语
+  const srcKind = selectedNode && (selectedNode.kind === 'instance' || selectedNode.kind === 'ontology' || selectedNode.kind === 'term')
+    ? selectedNode.kind : null
+  const srcId = (selectedNode as GNode | undefined)?.refId || null
 
   // ---- 拖动节点（编辑模式）----
   function ptrDown(e: PointerEvent<SVGGElement>, id: string) {
@@ -377,6 +382,7 @@ export default function Situation() {
               <div className="sit-profile-head">
                 <span className="sit-kind-badge" style={{ background: HUD[selectedNode.kind || ''] || '#38BDF8' }}>{KIND_LABEL[selectedNode.kind || ''] || '人工节点'}</span>
                 <h3>{edits.labels[selectedNode.id] ?? selectedNode.label}</h3>
+                {detail && <div className="sit-detail-note">实体详情 {Object.keys(detail).length} 字段 · REF #{(selectedNode as GNode).refId}</div>}
               </div>
               <div className="sit-meta">
                 <div><span>连接度</span><b>{degMap[selectedNode.id] ?? 0}</b></div>
@@ -406,7 +412,16 @@ export default function Situation() {
                 ))}
                 {!focus?.neighbors.length && <div className="sit-empty-hint">无关联要素</div>}
               </div>
-              {detail && <div className="sit-detail-note">已加载实体详情（{Object.keys(detail).length} 个字段）</div>}
+              {srcKind && srcId ? (
+                <>
+                  <div className="sit-section-label">多维数据来源</div>
+                  <div className="sit-source-wrap">
+                    <SourcePanel kind={srcKind} id={srcId} compact />
+                  </div>
+                </>
+              ) : (
+                <div className="sit-detail-note">任务节点来源见「领域本体」页</div>
+              )}
             </div>
           )}
         </aside>

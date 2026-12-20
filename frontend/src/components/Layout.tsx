@@ -21,18 +21,18 @@ const navGroups: NavGroup[] = [
     ],
   },
   {
-    label: '知识加工（日常主链）',
+    label: '知识加工',
     items: [
-      { to: '/documents', label: '① 文档管理', icon: FileText },
-      { to: '/extraction', label: '② 要素加工', icon: ScanSearch },
-      { to: '/alignment', label: '③ 术语对齐', icon: GitMerge },
-      { to: '/terms', label: '④ 术语与本体', icon: BookMarked },
-      { to: '/task-ontology', label: '⑤ 任务领域本体', icon: ListTree },
-      { to: '/instances', label: '⑥ 知识实例', icon: Boxes },
+      { to: '/documents', label: '文档管理', icon: FileText },
+      { to: '/extraction', label: '要素加工', icon: ScanSearch },
+      { to: '/alignment', label: '术语对齐', icon: GitMerge },
+      { to: '/terms', label: '本体管理', icon: BookMarked },
+      { to: '/task-ontology', label: '领域本体', icon: ListTree },
+      { to: '/instances', label: '知识实例', icon: Boxes },
     ],
   },
   {
-    label: '工具与系统',
+    label: '系统支撑',
     items: [
       { to: '/impact', label: '影响分析与交付', icon: GitBranch },
       { to: '/acceptance', label: '上线验收', icon: ShieldCheck },
@@ -42,8 +42,8 @@ const navGroups: NavGroup[] = [
 ]
 
 const titles: Record<string, string> = {
-  '/': '知识大脑', '/acceptance': '上线验收', '/documents': '① 文档管理',
-  '/terms': '④ 术语与本体', '/task-ontology': '⑤ 任务领域本体', '/alignment': '③ 术语对齐', '/extraction': '② 要素加工', '/review': '复核队列',
+  '/': '知识大脑', '/acceptance': '上线验收', '/documents': '文档管理',
+  '/terms': '本体管理', '/task-ontology': '领域本体', '/alignment': '术语对齐', '/extraction': '要素加工', '/review': '复核队列',
   '/instances': '知识实例', '/views': '视图矩阵', '/graph': '全要素语义网', '/impact': '影响分析与交付',
   '/ops': '运维中心',
 }

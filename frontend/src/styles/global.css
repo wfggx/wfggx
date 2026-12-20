@@ -29,12 +29,20 @@
 html, body, #root { height: 100%; margin: 0; }
 
 body {
-  background: var(--color-bg);
   color: var(--color-fg);
   font-family: var(--font-body);
   font-size: var(--text-base);
   line-height: var(--leading-body);
   -webkit-font-smoothing: antialiased;
+  /* 全系统统一科技背景：径向光晕 + 细网格，与知识大脑同一视觉语言 */
+  background-color: var(--color-bg);
+  background-image:
+    radial-gradient(ellipse 70% 50% at 50% -10%, var(--app-glow-a), transparent 62%),
+    radial-gradient(ellipse 55% 45% at 100% 100%, var(--app-glow-b), transparent 60%),
+    linear-gradient(var(--app-grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--app-grid-line) 1px, transparent 1px);
+  background-size: auto, auto, 44px 44px, 44px 44px;
+  background-attachment: fixed;
 }
 
 a { color: var(--color-accent); text-decoration: none; }
@@ -786,9 +794,7 @@ table.data-table { width: 100%; border-collapse: collapse; font-size: var(--text
   --sit-bg: #050C16; --sit-panel: rgba(8, 22, 38, .78); --sit-line: #123246;
   --sit-fg: #DCEEFB; --sit-muted: #6E93AC; --sit-accent: #38BDF8;
   min-height: 100%; color: var(--sit-fg); font-family: var(--font-mono);
-  background:
-    radial-gradient(ellipse at 50% 8%, rgba(20, 70, 105, .28), transparent 55%),
-    linear-gradient(180deg, #071626 0%, var(--sit-bg) 60%);
+  /* 背景继承 body 的统一科技底纹，仅保留轻微聚焦光晕，避免两套背景割裂 */
   padding-bottom: 8px;
 }
 .situation-full { position: fixed; inset: 0; z-index: 60; overflow: auto; padding: 16px 22px; }
@@ -970,3 +976,40 @@ table.data-table { width: 100%; border-collapse: collapse; font-size: var(--text
 .sit-edit-hint { color: #F5B642; font-size: 10px; }
 .sit-node { cursor: pointer; }
 .sit-edit-wrap { margin-top: 12px; }
+
+/* ===== 多维数据来源面板 ===== */
+.src-panel { display: flex; flex-direction: column; gap: 12px; }
+.src-empty { color: var(--color-muted); font-size: var(--text-sm); padding: 16px 8px; text-align: center; }
+.src-group { border: 1px solid var(--color-border-soft); border-radius: var(--radius-sm); overflow: hidden; }
+.src-group-title {
+  display: flex; align-items: center; gap: 6px; padding: 5px 9px;
+  font-size: var(--text-xs); font-weight: var(--weight-semibold); color: var(--color-fg-2);
+  background: var(--color-surface-muted); letter-spacing: .02em;
+}
+.src-count { margin-left: auto; font-family: var(--font-mono); color: var(--color-meta); }
+.src-items { display: flex; flex-direction: column; }
+.src-row { padding: 6px 9px; border-top: 1px solid var(--color-border-soft); }
+.src-row:first-child { border-top: none; }
+.src-row-head { display: flex; align-items: center; gap: 6px; width: 100%; padding: 0; background: none; border: none; text-align: left; cursor: default; }
+.src-row-head:not(:disabled) { cursor: pointer; }
+.src-dim { font-size: var(--text-xs); font-weight: var(--weight-medium); white-space: nowrap; }
+.src-ref { font-size: var(--text-xs); color: var(--color-fg); background: var(--color-surface-raised); border: 1px solid var(--color-border-soft); border-radius: var(--radius-sm); padding: 0 5px; }
+.src-chev { margin-left: auto; color: var(--color-meta); transition: transform .15s; }
+.src-chev.open { transform: rotate(180deg); }
+.src-body { padding-left: 19px; margin-top: 2px; }
+.src-label { font-size: var(--text-sm); color: var(--color-fg); line-height: 1.4; word-break: break-all; }
+.src-detail { font-size: var(--text-xs); color: var(--color-muted); line-height: 1.4; margin-top: 1px; word-break: break-all; }
+.src-extra { margin: 5px 0 0 19px; padding: 7px 9px; font-size: 10px; font-family: var(--font-mono); color: var(--color-fg-2); background: var(--color-surface-muted); border-radius: var(--radius-sm); overflow: auto; max-height: 160px; }
+.src-compact .src-detail { display: none; }
+
+/* 知识大脑（深色）内的来源面板适配 */
+.situation .sit-source-wrap { max-height: 230px; overflow: auto; }
+.situation .src-group { border-color: #123246; }
+.situation .src-group-title { background: rgba(10,30,48,.7); color: #A8D4EA; }
+.situation .src-count { color: #4E7690; }
+.situation .src-row { border-color: rgba(18,50,70,.6); }
+.situation .src-ref { background: rgba(10,30,48,.8); border-color: #123246; color: #DCEEFB; }
+.situation .src-label { color: #DCEEFB; }
+.situation .src-detail { color: #6E93AC; }
+.situation .src-extra { background: rgba(10,30,48,.7); color: #A8D4EA; }
+.situation .src-empty { color: #4E7690; }

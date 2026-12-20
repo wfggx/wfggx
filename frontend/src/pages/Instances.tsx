@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Boxes, FileSearch, Rocket, X, Pencil, Save, Layers3, Grid3x3, Network, GitMerge, RefreshCw } from 'lucide-react'
+import { Boxes, FileSearch, Rocket, X, Pencil, Save, Layers3, Grid3x3, Network, GitMerge, RefreshCw, Database } from 'lucide-react'
 import { PageHead, Loading, ErrorBox, Empty, AsyncButton, Pagination, useAsync, useToast, useDebounced } from '@/components/ui'
 import { documentsApi, instancesApi } from '@/lib/api'
 import { label, clearanceClass } from '@/lib/labels'
+import SourcePanel from '@/components/SourcePanel'
 import Views from './Views'
 import Graph from './Graph'
 import type { Instance } from '@/types/api'
@@ -243,6 +244,9 @@ export default function Instances() {
                 </div>
               </div>
             )}
+            <div className="card-title mt-4"><Database size={14} style={{ verticalAlign: 'middle' }} /> 多维数据来源</div>
+            <SourcePanel kind="instance" id={detail.id} />
+
             <div className="card-title mt-4">证据锚点（{evidences.length}）</div>
             {evidence.loading ? <Loading /> : evidence.error ? <ErrorBox message={evidence.error} onRetry={evidence.reload} /> :
               evidences.length === 0 ? <Empty text="暂无证据锚点" /> : (

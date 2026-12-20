@@ -181,6 +181,26 @@ export const instancesApi = {
     api.post<Record<string, unknown>>(`/instances/duplicates/${id}/decide`, { decision }),
 }
 
+/** 多维数据来源（实例 / 本体 / 术语统一来源） */
+export const provenanceApi = {
+  instance: (id: number) => api.get<ProvenanceData>(`/provenance/instances/${id}`),
+  ontology: (id: number) => api.get<ProvenanceData>(`/provenance/ontology/${id}`),
+  term: (id: number) => api.get<ProvenanceData>(`/provenance/terms/${id}`),
+}
+
+export interface ProvenanceSource {
+  dim: string
+  kind: string
+  ref: string
+  label: string
+  detail: string
+  extra: Record<string, unknown>
+}
+export interface ProvenanceData {
+  target: { kind: string; id: number; label: string | null }
+  sources: ProvenanceSource[]
+}
+
 /** 视图矩阵 */
 export const viewsApi = {
   viewpoints: () => api.get<Viewpoint[]>('/viewpoints'),

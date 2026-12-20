@@ -39,7 +39,7 @@ export default function Impact() {
 
   return (
     <div className="stack">
-      <PageHead title="影响分析与知识包交付" desc="沿本体关联评估变更波及范围，并按密级裁剪生成可对外交付的知识子集" />
+      <PageHead title="影响分析与交付" desc="沿本体关联评估变更波及范围，并按密级裁剪生成可对外交付的知识子集" />
 
       <div className="row" style={{ gap: 8, borderBottom: '1px solid var(--color-border)', paddingBottom: 8 }}>
         <button className={`btn btn-sm ${tab === 'analysis' ? 'btn-primary' : ''}`} onClick={() => setTab('analysis')}>

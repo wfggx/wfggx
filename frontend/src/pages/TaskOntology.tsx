@@ -84,7 +84,7 @@ export default function TaskOntology() {
   return (
     <div className="stack">
       <PageHead
-        title="任务领域本体"
+        title="领域本体"
         desc="以 ADRP 1-03 陆军任务清单（ART）为领域主干，挂接 L0 基础本体，支撑条令要素抽取与核对"
         actions={
           <ConfirmButton className="btn btn-sm" confirmText="重建会重算任务节点与映射，继续？" onConfirm={rebuild}>
