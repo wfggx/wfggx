@@ -12,6 +12,7 @@ from app.core.errors import ok
 from app.db.session import get_db
 from app.domain.services import capabilities_service as svc
 from app.domain.services import audit_service, projection_service, translation_service
+from app.domain.services import view_edit_validation
 from app.infrastructure.repositories import capabilities_repo as repo, view_edit_repo
 from app.schemas.capabilities import (
     AttributesPatch, BatchOntologyBody, TermCreate, TermExtractionCreate, TermUpdate,
@@ -314,11 +315,15 @@ def save_view_edits(
     db: Session = Depends(get_db),
     user: CurrentUser = Depends(require_role_at_least("engineer")),
 ):
+    # 实例数据校核闸门：通过后才写入知识库修订层
+    validation = view_edit_validation.validate_or_raise(db, body.nodes, body.edges)
     before = view_edit_repo.load(db, view_code)
     after = view_edit_repo.save(db, view_code, body.nodes, body.edges, user.id)
+    audit_after = {**after, "_validation": {"conforms": validation.conforms,
+                   "violations": [v.__dict__ for v in validation.violations]}}
     audit_service.record(
         db, user.id, user.username, "view_edits_save", "dodaf_view",
-        resource_id=view_code, before=before, after=after, clearance=0,
+        resource_id=view_code, before=before, after=audit_after, clearance=0,
     )
     db.commit()
     return ok(after)
@@ -359,12 +364,15 @@ def save_graph_edits(
     db: Session = Depends(get_db),
     user: CurrentUser = Depends(require_role_at_least("engineer")),
 ):
-    """保存语义网人工编辑层（投影修订，不改写抽取源数据）。"""
+    """保存语义网人工编辑层（投影修订，不改写抽取源数据）。写入前经实例数据校核。"""
+    validation = view_edit_validation.validate_or_raise(db, body.nodes, body.edges)
     before = view_edit_repo.load(db, SEMANTIC_EDIT_KEY)
     after = view_edit_repo.save(db, SEMANTIC_EDIT_KEY, body.nodes, body.edges, user.id)
+    audit_after = {**after, "_validation": {"conforms": validation.conforms,
+                   "violations": [v.__dict__ for v in validation.violations]}}
     audit_service.record(
         db, user.id, user.username, "graph_edits_save", "semantic_graph",
-        resource_id=SEMANTIC_EDIT_KEY, before=before, after=after, clearance=0,
+        resource_id=SEMANTIC_EDIT_KEY, before=before, after=audit_after, clearance=0,
     )
     db.commit()
     return ok(after)

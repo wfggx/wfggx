@@ -77,21 +77,34 @@ export function MatrixView({ data, code = '', editable, reload }: { data: Matrix
   const cellBg = ['var(--color-signal)', 'var(--color-data-primary)', 'var(--color-surface-muted)', 'var(--color-border)']
   const cellFg = ['var(--color-accent-on)', 'var(--color-accent-on)', 'var(--color-fg)', 'var(--color-fg-2)']
   const rows = data?.rows || [], cols = data?.cols || [], cells = data?.cells || []
-  // 矩阵单元格作为可编辑节点：label=值, size=级别(0-3)，点击切换级别、双击改值
-  const elements = useMemo<BaseNode[]>(() => cells.map(c => ({
-    id: `cell:${c.row}::${c.col}`, label: c.value, kind: 'cell', x: 0, y: 0,
-  })), [cells])
-  const S = useViewShapes({ code, enabled: !!editable, reload, elements, relations: [], W: 100, H: 100, title: '矩阵单元格' })
+  // 矩阵单元格 + 行/列表头都作为可编辑节点：
+  // - 单元格 label=值, size=级别(0-3)，点击切换级别、双击改值
+  // - 行头 row:<r> / 列头 col:<c> 双击改名（仅显示层覆盖，单元格数据关联仍用原始 r/c）
+  const elements = useMemo<BaseNode[]>(() => [
+    ...rows.map(r => ({ id: `row:${r}`, label: r, kind: 'rowhead', x: 0, y: 0 })),
+    ...cols.map(c => ({ id: `col:${c}`, label: c, kind: 'colhead', x: 0, y: 0 })),
+    ...cells.map(c => ({
+      id: `cell:${c.row}::${c.col}`, label: c.value, kind: 'cell', x: 0, y: 0,
+    })),
+  ], [rows, cols, cells])
+  const S = useViewShapes({ code, enabled: !!editable, reload, elements, relations: [], W: 100, H: 100, title: '矩阵单元格与表头' })
   if (!data?.rows || !data.cols) return <Empty text="暂无矩阵数据" />
 
   const cellId = (r: string, c: string) => `cell:${r}::${c}`
   const editedCount = elements.filter(n => S.isEdited(n.id)).length
+  // 表头编辑：双击行/列头改名，仅覆盖显示标签
+  const editHeader = (id: string, fallback: string, what: string) => {
+    if (!editable) return
+    S.setSelected(id)
+    const next = window.prompt(`编辑${what}`, S.lab(id, fallback))
+    if (next != null && next.trim()) S.g.rename(id, next.trim())
+  }
 
   return (
     <div className="card">
       <div className="card-title"><Grid3x3 size={14} style={{ verticalAlign: 'middle' }} /> 矩阵视图（{rows.length}×{cols.length}）</div>
       <div className="row" style={{ gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
-        <span className="text-xs text-muted">{editable ? '点击单元格切换级别 · 双击编辑值' : '矩阵展示'}</span>
+        <span className="text-xs text-muted">{editable ? '双击行/列表头可改名 · 点击单元格切换级别 · 双击编辑值' : '矩阵展示'}</span>
         {editedCount > 0 && <span className="badge badge-warn">{editedCount} 处已修订</span>}
         {editable && (
           <>
@@ -104,11 +117,23 @@ export function MatrixView({ data, code = '', editable, reload }: { data: Matrix
         <table className="data-table" style={{ borderCollapse: 'collapse' }}>
           <thead><tr>
             <th style={{ position: 'sticky', left: 0, background: 'var(--color-surface)', zIndex: 1 }}>{data.rowLabel}＼{data.colLabel}</th>
-            {cols.map(c => <th key={c} style={{ textAlign: 'center' }}>{c}</th>)}
+            {cols.map(c => <th key={c}
+              className={editable ? 'matrix-header-editable' : ''}
+              title={editable ? '双击编辑列头' : undefined}
+              onDoubleClick={() => editHeader(`col:${c}`, c, '列头')}
+              style={{ textAlign: 'center', cursor: editable ? 'pointer' : 'default' }}>
+              {S.lab(`col:${c}`, c)}
+            </th>)}
           </tr></thead>
           <tbody>{rows.map(r => (
             <tr key={r}>
-              <td style={{ position: 'sticky', left: 0, background: 'var(--color-surface)', zIndex: 1, fontWeight: 600 }}>{r}</td>
+              <td style={{ position: 'sticky', left: 0, background: 'var(--color-surface)', zIndex: 1, fontWeight: 600,
+                cursor: editable ? 'pointer' : 'default' }}
+                className={editable ? 'matrix-header-editable' : ''}
+                title={editable ? '双击编辑行头' : undefined}
+                onDoubleClick={() => editHeader(`row:${r}`, r, '行头')}>
+                {S.lab(`row:${r}`, r)}
+              </td>
               {cols.map(c => {
                 const cell = cells.find(x => x.row === r && x.col === c)
                 if (!cell) return <td key={c} style={{ textAlign: 'center', minWidth: 72 }}>—</td>

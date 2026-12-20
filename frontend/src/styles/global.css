@@ -697,3 +697,11 @@ table.data-table { width: 100%; border-collapse: collapse; font-size: var(--text
 @media (prefers-reduced-motion: reduce) {
   .chat-typing i { animation: none; opacity: .6; }
 }
+
+/* 矩阵视图：可编辑表头/单元格（双击改名，悬停高亮提示） */
+.matrix-header-editable:hover {
+  color: var(--color-accent) !important;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.matrix-cell-editable:hover { filter: brightness(1.18); box-shadow: inset 0 0 0 1px var(--color-accent); }

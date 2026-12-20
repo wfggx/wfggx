@@ -108,6 +108,17 @@ export function useGraphEdits(baseNodes: BaseNode[], baseEdges: BaseEdge[], pers
   }
   function removeNode(id: string) {
     setRemoved(prev => prev.includes(id) ? prev : [...prev, id])
+    // 联动删除关联关系：避免"已删除节点仍被关系引用"（校核 V4 会拦截悬空边）
+    // 手工边直接移除，基础边标记为 deleted 一并持久化
+    const linked = [...baseEdges, ...extraEdges].filter(e => e.source === id || e.target === id)
+    for (const e of linked) {
+      const k = edgeKey(e.source, e.target)
+      if (extraEdges.some(x => x.source === e.source && x.target === e.target)) {
+        setExtraEdges(prev => prev.filter(x => !(x.source === e.source && x.target === e.target)))
+      } else {
+        setRemovedEdges(prev => prev.includes(k) ? prev : [...prev, k])
+      }
+    }
   }
   function addEdge(source: string, target: string) {
     if (!source || !target || source === target) return false
