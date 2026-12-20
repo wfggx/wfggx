@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
-  LayoutDashboard, FileText, GitMerge, ScanSearch,
+  FileText, GitMerge, ScanSearch,
   Boxes, GitBranch, Activity, ShieldCheck, Moon, Sun, LogOut,
-  BookMarked, ListTree,
+  BookMarked, ListTree, Radar,
 } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import ChatAssistant from '@/components/ChatAssistant'
@@ -17,7 +17,7 @@ const navGroups: NavGroup[] = [
   {
     label: '工作台',
     items: [
-      { to: '/', label: '概览', icon: LayoutDashboard, end: true },
+      { to: '/', label: '知识大脑', icon: Radar, end: true },
     ],
   },
   {
@@ -42,7 +42,7 @@ const navGroups: NavGroup[] = [
 ]
 
 const titles: Record<string, string> = {
-  '/': '概览工作台', '/acceptance': '上线验收', '/documents': '① 文档管理',
+  '/': '知识大脑', '/acceptance': '上线验收', '/documents': '① 文档管理',
   '/terms': '④ 术语与本体', '/task-ontology': '⑤ 任务领域本体', '/alignment': '③ 术语对齐', '/extraction': '② 要素加工', '/review': '复核队列',
   '/instances': '知识实例', '/views': '视图矩阵', '/graph': '全要素语义网', '/impact': '影响分析与交付',
   '/ops': '运维中心',

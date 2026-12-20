@@ -3,7 +3,6 @@ import { Loader2 } from 'lucide-react'
 import Layout from '@/components/Layout'
 import { useAuth } from '@/context/AuthContext'
 import Login from '@/pages/Login'
-import Dashboard from '@/pages/Dashboard'
 import Documents from '@/pages/Documents'
 import Alignment from '@/pages/Alignment'
 import Extraction from '@/pages/Extraction'
@@ -13,6 +12,7 @@ import Ops from '@/pages/Ops'
 import Acceptance from '@/pages/Acceptance'
 import Terms from '@/pages/Terms'
 import TaskOntology from '@/pages/TaskOntology'
+import Situation from '@/pages/Situation'
 
 function Protected({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth()
@@ -26,7 +26,7 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route element={<Protected><Layout /></Protected>}>
-        <Route index element={<Dashboard />} />
+        <Route index element={<Situation />} />
         <Route path="acceptance" element={<Acceptance />} />
         <Route path="documents" element={<Documents />} />
         <Route path="terms" element={<Terms />} />
