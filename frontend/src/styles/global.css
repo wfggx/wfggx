@@ -414,6 +414,50 @@ table.data-table { width: 100%; border-collapse: collapse; font-size: var(--text
 .node-edit-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .node-edit-links .chat-icon-btn { line-height: 1; padding: 0 3px; }
 
+/* ===== 立体图谱 · 球体/HUD/流光 ===== */
+.kg-canvas {
+  background: radial-gradient(ellipse at 50% 46%, var(--color-surface-raised), var(--color-surface-muted) 72%);
+}
+/* 节点球体：hover 提亮主体而非装饰层 */
+.graph-node:hover > circle:first-of-type { filter: brightness(1.22); }
+.graph-node { transition: opacity .18s ease; }
+/* 选中/活跃节点的旋转轨道环 */
+.kg-orbit {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: kg-orbit-spin 8s linear infinite;
+}
+@keyframes kg-orbit-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+/* 雷达扫描带自上而下扫过 */
+.kg-scanline {
+  animation: kg-scan 7s linear infinite;
+}
+@keyframes kg-scan {
+  0% { transform: translateY(0); opacity: 0; }
+  8% { opacity: .85; }
+  88% { opacity: .85; }
+  100% { transform: translateY(var(--scan-dist, 620px)); opacity: 0; }
+}
+/* 骨架边数据流：沿路径流动的虚线 */
+.kg-edge-flow {
+  stroke-dasharray: 7 11;
+  animation: kg-flow 1.1s linear infinite;
+}
+@keyframes kg-flow {
+  to { stroke-dashoffset: -18; }
+}
+/* 骨架边/选中边柔光 */
+.kg-edge-glow {
+  filter: drop-shadow(0 0 2px rgba(56, 189, 248, .45));
+}
+/* 尊重减少动态效果的系统偏好 */
+@media (prefers-reduced-motion: reduce) {
+  .kg-orbit, .kg-scanline, .kg-edge-flow { animation: none; }
+}
+
 /* ===== 战术数据台 · HUD 增强（仅用现有 tokens，兼容明暗主题） ===== */
 .sidebar { box-shadow: inset -1px 0 0 var(--color-border-soft); }
 .brand { position: relative; overflow: hidden; }

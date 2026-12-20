@@ -7,6 +7,7 @@ import { viewsApi, type ViewEdits } from '@/lib/api'
 import { useNodeDrag } from '@/components/graphNode/useNodeDrag'
 import { useGraphEdits } from '@/components/graphNode/useGraphEdits'
 import GraphNode from '@/components/graphNode/GraphNode'
+import GraphFx from '@/components/graphNode/GraphFx'
 import NodeEditPanel from '@/components/graphNode/NodeEditPanel'
 import { MODE_LABEL, FLOW_MODES, type GraphData } from './shared'
 
@@ -156,16 +157,41 @@ export function GraphView({ data, code, mode, editable, edits, reload }: {
         )}
       </div>
 
-      <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`}
+      <svg ref={svgRef} className="kg-canvas" viewBox={`0 0 ${W} ${H}`}
         onPointerDown={onDragDown} onPointerMove={onDragMove} onPointerUp={onDragUp} onPointerCancel={onDragUp}
-        style={{ width: '100%', background: 'var(--color-surface-muted)',
+        style={{ width: '100%',
           borderRadius: 'var(--radius-md)', touchAction: 'none', cursor: editMode ? 'grab' : 'default' }}>
+        <GraphFx />
+        <defs>
+          <pattern id="kg-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--color-border)" strokeWidth="0.6" opacity="0.5" />
+          </pattern>
+          <pattern id="kg-grid-major" width="200" height="200" patternUnits="userSpaceOnUse">
+            <rect width="200" height="200" fill="url(#kg-grid)" />
+            <path d="M 200 0 L 0 0 0 200" fill="none" stroke="var(--color-border-strong)" strokeWidth="1" opacity="0.5" />
+          </pattern>
+          <radialGradient id="kg-halo" cx="50%" cy="48%" r="62%">
+            <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.12" />
+            <stop offset="55%" stopColor="var(--color-accent)" stopOpacity="0.035" />
+            <stop offset="100%" stopColor="var(--color-accent)" stopOpacity="0" />
+          </radialGradient>
+          <linearGradient id="kg-scan" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0" />
+            <stop offset="70%" stopColor="var(--color-accent)" stopOpacity="0.05" />
+            <stop offset="100%" stopColor="var(--color-accent)" stopOpacity="0.22" />
+          </linearGradient>
+        </defs>
+        <rect x={0} y={0} width={W} height={H} fill="url(#kg-grid-major)" pointerEvents="none" />
+        <rect x={0} y={0} width={W} height={H} fill="url(#kg-halo)" pointerEvents="none" />
+        <rect className="kg-scanline" x={0} y={0} width={W} height={H * 0.16}
+          fill="url(#kg-scan)" pointerEvents="none" style={{ ['--scan-dist' as string]: `${H}px` }} />
         {g.edges.map((l, i) => {
           const s = g.positions[l.source], t = g.positions[l.target]
           if (!s || !t || !g.nodeMap[l.source] || !g.nodeMap[l.target]) return null
           const active = current && (l.target === current || l.source === current)
           const taskLink = l.relation === 'subtask_of' || l.relation === 'instance_of_task' || !!l.manual
-          return <line key={i} x1={s.x} y1={s.y} x2={t.x} y2={t.y}
+          return <line key={i} className={`${taskLink ? 'kg-edge-flow' : ''}${active ? ' kg-edge-glow' : ''}`}
+            x1={s.x} y1={s.y} x2={t.x} y2={t.y}
             stroke={active || l.manual ? 'var(--color-signal)' : taskLink ? 'var(--color-signal)' : 'var(--color-border-strong)'}
             strokeWidth={active ? 3 : taskLink ? 1.8 : 1.2}
             opacity={active ? 1 : taskLink ? 0.75 : 0.5}

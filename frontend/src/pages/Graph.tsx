@@ -8,6 +8,7 @@ import { layout, bubbleRadius, KIND_COLOR, KIND_LABEL, SKELETON_EDGES, TASK_EDGE
 import { useNodeDrag } from '@/components/graphNode/useNodeDrag'
 import { useGraphEdits } from '@/components/graphNode/useGraphEdits'
 import GraphNode from '@/components/graphNode/GraphNode'
+import GraphFx from '@/components/graphNode/GraphFx'
 import NodeEditPanel from '@/components/graphNode/NodeEditPanel'
 
 export default function Graph() {
@@ -327,19 +328,46 @@ export default function Graph() {
                   </label>
                   <span className="text-xs text-muted">滚轮缩放 · {editMode ? '拖动节点改位置 · 双击改名' : '拖拽平移 · 点击节点看详情'}</span>
                 </div>
-                <svg ref={svgRef} viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
+                <svg ref={svgRef} className="kg-canvas" viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
                   onPointerDown={onPointerDown} onPointerMove={onPointerMove}
                   onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
-                  style={{ width: '100%', height: 560, background: 'var(--color-surface-muted)', borderRadius: 'var(--radius-md)', touchAction: 'none',
+                  style={{ width: '100%', height: 560, borderRadius: 'var(--radius-md)', touchAction: 'none',
                     cursor: editMode ? (nodeDrag.draggingId ? 'grabbing' : 'grab') : (panning ? 'grabbing' : 'grab') }}>
+                  <GraphFx />
                   <defs>
+                    {/* HUD 网格：细网格 + 粗网格双层 */}
+                    <pattern id="kg-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+                      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--color-border)" strokeWidth="0.6" opacity="0.5" />
+                    </pattern>
+                    <pattern id="kg-grid-major" width="200" height="200" patternUnits="userSpaceOnUse">
+                      <rect width="200" height="200" fill="url(#kg-grid)" />
+                      <path d="M 200 0 L 0 0 0 200" fill="none" stroke="var(--color-border-strong)" strokeWidth="1" opacity="0.5" />
+                    </pattern>
+                    {/* 中心光晕 */}
+                    <radialGradient id="kg-halo" cx="50%" cy="48%" r="62%">
+                      <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.12" />
+                      <stop offset="55%" stopColor="var(--color-accent)" stopOpacity="0.035" />
+                      <stop offset="100%" stopColor="var(--color-accent)" stopOpacity="0" />
+                    </radialGradient>
+                    {/* 雷达扫描带 */}
+                    <linearGradient id="kg-scan" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0" />
+                      <stop offset="70%" stopColor="var(--color-accent)" stopOpacity="0.05" />
+                      <stop offset="100%" stopColor="var(--color-accent)" stopOpacity="0.22" />
+                    </linearGradient>
                     {(Object.keys(KIND_COLOR)).map(k => (
                       <marker key={k} id={`arrow-${k}`} viewBox="0 0 10 10" refX="9" refY="5"
                         markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-                        <path d="M 0 0 L 10 5 L 0 10 z" fill={KIND_COLOR[k]} opacity="0.5" />
+                        <path d="M 0 0 L 10 5 L 0 10 z" fill={KIND_COLOR[k]} opacity="0.65" />
                       </marker>
                     ))}
                   </defs>
+                  {/* HUD 背景层：网格 + 中心光晕 + 扫描带（均为 rect/path，不产生 circle/line） */}
+                  <rect x={view.x} y={view.y} width={view.w} height={view.h} fill="url(#kg-grid-major)" pointerEvents="none" />
+                  <rect x={view.x} y={view.y} width={view.w} height={view.h} fill="url(#kg-halo)" pointerEvents="none" />
+                  <rect className="kg-scanline" x={view.x} y={view.y} width={view.w} height={view.h * 0.16}
+                    fill="url(#kg-scan)" pointerEvents="none"
+                    style={{ ['--scan-dist' as string]: `${view.h}px` }} />
                   {edges.map((e, i) => {
                     const s = positions[e.source], t = positions[e.target]
                     if (!s || !t) return null
@@ -349,11 +377,18 @@ export default function Graph() {
                     if (!isSkeleton && !isManual && !visibleEdgeIndexes.has(i)) return null
                     const dim = selected && !touching
                     const instanceEdge = !isSkeleton && !isManual
-                    return <line key={i} x1={s.x} y1={s.y} x2={t.x} y2={t.y} pointerEvents="none"
-                      stroke={isManual ? 'var(--color-warn)' : KIND_COLOR[nodeById[e.source]?.kind || ''] || 'var(--color-border)'}
-                      strokeWidth={touching && !instanceEdge ? 2 : isManual ? 1.8 : e.type === 'ontology' ? 1.4 : 0.8}
-                      opacity={dim ? 0.06 : touching && !instanceEdge ? 0.85 : instanceEdge ? 0.32 : e.type === 'ontology' ? 0.5 : 0.22}
-                      strokeDasharray={isManual ? '5 3' : e.type === 'term_ontology' ? '3 3' : undefined} />
+                    const edgeColor = isManual ? 'var(--color-warn)' : KIND_COLOR[nodeById[e.source]?.kind || ''] || 'var(--color-border)'
+                    // 仅选中边发光；骨架边密集，发光 filter 叠加会形成中心白斑，故只保留流光
+                    const glow = !dim && touching && !instanceEdge
+                    return (
+                      <line key={i}
+                        className={`${isSkeleton && !dim ? 'kg-edge-flow ' : ''}${glow ? 'kg-edge-glow' : ''}`}
+                        x1={s.x} y1={s.y} x2={t.x} y2={t.y} pointerEvents="none"
+                        stroke={edgeColor}
+                        strokeWidth={touching && !instanceEdge ? 2.2 : isManual ? 1.8 : e.type === 'ontology' ? 1.4 : 0.8}
+                        opacity={dim ? 0.06 : touching && !instanceEdge ? 0.92 : instanceEdge ? 0.32 : e.type === 'ontology' ? 0.55 : 0.22}
+                        strokeDasharray={isManual ? '5 3' : e.type === 'term_ontology' ? '3 3' : undefined} />
+                    )
                   })}
                   {nodes.map(n => {
                     const p = positions[n.id]
