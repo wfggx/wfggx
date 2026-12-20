@@ -121,6 +121,10 @@ def soft_delete(db: Session, doc_id: int) -> bool:
              "WHERE id=:id AND deleted_at IS NULL"),
         {"id": doc_id, "now": now},
     )
+    if r.rowcount > 0:
+        db.execute(text(
+            "UPDATE document_relation SET deleted_at=:now WHERE deleted_at IS NULL "
+            "AND (source_id=:id OR target_id=:id)"), {"id": doc_id, "now": now})
     return r.rowcount > 0
 
 
@@ -129,8 +133,13 @@ def count_impact(db: Session, doc_id: int) -> dict:
     versions = [r[0] for r in db.execute(
         text("SELECT id FROM document_version WHERE document_id=:d"), {"d": doc_id}
     ).fetchall()]
+    relations = db.execute(
+        text("SELECT COUNT(*) FROM document_relation WHERE deleted_at IS NULL "
+             "AND (source_id=:d OR target_id=:d)"), {"d": doc_id}
+    ).scalar_one()
     if not versions:
-        return {"versions": 0, "paragraphs": 0, "instances": 0, "evidence": 0}
+        return {"versions": 0, "paragraphs": 0, "instances": 0,
+                "evidence": 0, "relatedDocs": int(relations)}
     ph = ",".join(f":v{i}" for i in range(len(versions)))
     params = {f"v{i}": v for i, v in enumerate(versions)}
     paragraphs = db.execute(
@@ -144,7 +153,7 @@ def count_impact(db: Session, doc_id: int) -> dict:
              f"WHERE p.version_id IN ({ph})"), params
     ).scalar_one()
     return {"versions": len(versions), "paragraphs": paragraphs,
-            "instances": instances, "evidence": evidence}
+            "instances": instances, "evidence": evidence, "relatedDocs": int(relations)}
 
 
 # ---------------- paragraph / structure ----------------

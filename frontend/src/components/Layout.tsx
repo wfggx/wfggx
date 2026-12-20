@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import ChatAssistant from '@/components/ChatAssistant'
+import ValidationReportHost from '@/components/ui/ValidationReportHost'
 import type { LucideIcon } from 'lucide-react'
 
 interface NavItem { to: string; label: string; icon: LucideIcon; end?: boolean }
@@ -120,6 +121,7 @@ export default function Layout() {
         </main>
       </div>
       <ChatAssistant />
+      <ValidationReportHost />
     </div>
   )
 }

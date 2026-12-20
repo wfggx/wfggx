@@ -84,10 +84,18 @@ def get_dimensions(db: Session, iid: int) -> dict:
 def search(db: Session, *, max_clearance: int, view_code: str | None, node_id: int | None,
            domain_group: str | None, task_code: str | None, q: str | None,
            review_status: str | None, lifecycle_state: str | None,
+           document_id: int | None = None, version_id: int | None = None,
            limit: int, offset: int) -> tuple[list[dict], int]:
     where = ["i.classification <= :mc", "i.deleted_at IS NULL"]
     params: dict[str, Any] = {"mc": max_clearance}
-    joins: list[str] = []
+    joins: list[str] = [
+        "LEFT JOIN document_version dv ON dv.id=i.version_id",
+        "LEFT JOIN document d ON d.id=dv.document_id",
+    ]
+    if document_id:
+        where.append("dv.document_id=:did"); params["did"] = document_id
+    if version_id:
+        where.append("i.version_id=:vid"); params["vid"] = version_id
     if view_code:
         joins.append("JOIN instance_view iv ON iv.instance_id=i.id")
         where.append("iv.view_code=:vc"); params["vc"] = view_code
@@ -111,7 +119,8 @@ def search(db: Session, *, max_clearance: int, view_code: str | None, node_id: i
     base = f"FROM instance i {jsql} WHERE {wsql}"
     total = db.execute(text(f"SELECT COUNT(DISTINCT i.id) {base}"), params).scalar_one()
     rows = db.execute(
-        text(f"SELECT DISTINCT i.* {base} ORDER BY i.id LIMIT :lim OFFSET :off"),
+        text(f"SELECT DISTINCT i.*, dv.document_id AS document_id, "
+             f"d.title AS document_title {base} ORDER BY i.id LIMIT :lim OFFSET :off"),
         {**params, "lim": limit, "off": offset},
     ).mappings().all()
     return [dict(r) for r in rows], total

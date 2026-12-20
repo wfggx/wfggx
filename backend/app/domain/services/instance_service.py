@@ -43,11 +43,13 @@ def detail(db: Session, iid: int, max_clearance: int) -> dict:
 def search(db: Session, *, max_clearance: int, view_code: str | None,
            node_id: int | None, domain_group: str | None, task_code: str | None,
            q: str | None, review_status: str | None, lifecycle_state: str | None,
+           document_id: int | None = None, version_id: int | None = None,
            page: int, limit: int) -> dict:
     rows, total = instance_repo.search(
         db, max_clearance=max_clearance, view_code=view_code, node_id=node_id,
         domain_group=domain_group, task_code=task_code, q=q,
         review_status=review_status, lifecycle_state=lifecycle_state,
+        document_id=document_id, version_id=version_id,
         limit=limit, offset=max(0, (page - 1) * limit),
     )
     return {
@@ -57,6 +59,7 @@ def search(db: Session, *, max_clearance: int, view_code: str | None,
             "sourceChannel": r["source_channel"], "confidence": r["confidence"],
             "reviewStatus": r["review_status"], "classification": r["classification"],
             "lifecycleState": r["lifecycle_state"],
+            "documentId": r.get("document_id"), "documentTitle": r.get("document_title"),
         } for r in rows],
         "total": total, "page": page, "limit": limit,
     }

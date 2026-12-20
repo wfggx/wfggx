@@ -112,3 +112,65 @@ def test_validate_or_raise(db):
         vad.validate_or_raise(db, [_node("i88888")], [])
     assert ei.value.code == 42200
     assert ei.value.violations
+
+
+def _bind(db, view_code, node_id, object_type, object_id):
+    db.execute(text(
+        "INSERT INTO view_node_binding(view_code,node_id,object_type,object_id,object_label,"
+        "created_at,updated_at) VALUES(:c,:n,:ot,:oid,:ol,:ca,:ua)"
+    ), {"c": view_code, "n": node_id, "ot": object_type, "oid": object_id,
+        "ol": "测试", "ca": "2026-01-01", "ua": "2026-01-01"})
+    db.commit()
+
+
+def test_unbound_node_rejected_when_view_code_given(db):
+    res = vad.validate_edits(db, [_node("row:任务")], [], "CV-5")
+    assert not res.conforms
+    assert any(v.rule == "V10" for v in res.violations)
+
+
+def test_bound_instance_passes_with_warnings(db):
+    _bind(db, "CV-5", "row:任务", "instance", 1)
+    nodes = [_node("row:任务", label="测试实例", labelEn="Test", definition="定义")]
+    res = vad.validate_edits(db, nodes, [], "CV-5")
+    assert res.conforms, [v.message_zh for v in res.violations]
+    assert any(v.rule == "V8" and v.severity == "warning" for v in res.violations)  # 无证据
+
+
+def test_duplicate_label_different_instance_rejected(db):
+    db.execute(text("INSERT INTO instance(id,ontology_node_id,label,source_channel,created_at,updated_at) "
+                    "VALUES(2,1,'测试实例','llm','2026-01-01','2026-01-01')"))
+    db.commit()
+    _bind(db, "CV-5", "row:a", "instance", 1)
+    _bind(db, "CV-5", "row:b", "instance", 2)
+    nodes = [_node("row:a", label="测试实例", labelEn="A", definition="A"),
+             _node("row:b", label="测试实例", labelEn="B", definition="B")]
+    res = vad.validate_edits(db, nodes, [], "CV-5")
+    assert not res.conforms
+    assert any(v.rule == "V9" for v in res.violations)
+
+
+def test_invalid_edge_endpoint_pair_is_warning(db):
+    _bind(db, "CV-5", "row:t", "term", 1)
+    nodes = [_node("row:t", label="测试术语"), _node("task:9.9", label="测试任务")]
+    edges = [{"source": "row:t", "target": "task:9.9", "relation": "manual"}]
+    res = vad.validate_edits(db, nodes, edges, "CV-5")
+    assert res.conforms
+    assert any(v.rule == "V9" and v.severity == "warning" for v in res.violations)
+
+
+def test_cross_version_property_mismatch_is_warning(db):
+    db.execute(text("INSERT INTO document(id,title,doc_no,revision_no,file_hash,fmt,created_at,updated_at) "
+                    "VALUES(1,'条令','FM 1-1','REV-A','hash-1','txt','2026-01-01','2026-01-01')"))
+    db.execute(text("INSERT INTO document_version(id,document_id,version_no,version_type,created_at) "
+                    "VALUES(1,1,1,'original','2026-01-01')"))
+    db.execute(text("UPDATE instance SET version_id=1,label_en='EN-A',definition='定义A' WHERE id=1"))
+    db.execute(text("INSERT INTO instance(id,ontology_node_id,label,label_en,definition,version_id,"
+                    "source_channel,created_at,updated_at) "
+                    "VALUES(3,1,'测试实例','EN-B','定义B',1,'llm','2026-01-01','2026-01-01')"))
+    db.commit()
+    _bind(db, "CV-5", "row:a", "instance", 1)
+    nodes = [_node("row:a", label="测试实例", labelEn="EN-A", definition="定义A")]
+    res = vad.validate_edits(db, nodes, [], "CV-5")
+    assert res.conforms
+    assert any(v.rule == "V11" and v.severity == "warning" for v in res.violations)

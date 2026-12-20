@@ -761,3 +761,22 @@ table.data-table { width: 100%; border-collapse: collapse; font-size: var(--text
 /* 图谱节点类型筛选开关 */
 .kind-filter { padding: 3px 8px; gap: 5px; }
 .kind-filter-off { opacity: .38; text-decoration: line-through; }
+
+/* M27 图谱降噪与科技感增强 */
+.kg-status-ring { stroke: var(--color-warn); opacity: .75; }
+.kg-status-conflicted { stroke: var(--color-danger); animation: kg-pulse 1.8s ease-in-out infinite; }
+.kg-status-approved { stroke: var(--color-data-primary); }
+.kg-status-warning { stroke: var(--color-warn); }
+@keyframes kg-pulse { 0%,100% { opacity: .35; stroke-width: 1; } 50% { opacity: .95; stroke-width: 2.2; } }
+.kg-edge-focus { stroke-dasharray: 6 4; animation: kg-dash 1.2s linear infinite; }
+@keyframes kg-dash { to { stroke-dashoffset: -20; } }
+.kg-minimap {
+  position: absolute; right: 10px; bottom: 10px; width: 148px; height: 102px;
+  border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  background: rgba(5, 12, 28, .72); backdrop-filter: blur(4px); pointer-events: none;
+}
+.kg-minimap svg { width: 100%; height: 100%; display: block; }
+.kg-minimap-view { fill: rgba(90, 200, 255, .08); stroke: var(--color-accent); stroke-width: 1.2; }
+.kg-present-exit { position: absolute; right: 12px; top: 12px; z-index: 3; }
+.graph-wrap.kg-present .graph-toolbar { display: none; }
+.graph-wrap.kg-present .kg-minimap { opacity: .35; }

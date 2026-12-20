@@ -317,7 +317,7 @@ def save_view_edits(
     user: CurrentUser = Depends(require_role_at_least("engineer")),
 ):
     # 实例数据校核闸门：通过后才写入知识库修订层
-    validation = view_edit_validation.validate_or_raise(db, body.nodes, body.edges)
+    validation = view_edit_validation.validate_or_raise(db, body.nodes, body.edges, view_code)
     before = view_edit_repo.load(db, view_code)
     after = view_edit_repo.save(db, view_code, body.nodes, body.edges, user.id)
     # 同步回写实例数据本体：已绑定/有主键的节点改名与关系变更真正写回知识库
@@ -331,7 +331,9 @@ def save_view_edits(
         resource_id=view_code, before=before, after=audit_after, clearance=0,
     )
     db.commit()
-    return ok({**after, "dataSync": sync.to_dict()})
+    return ok({**after, "dataSync": sync.to_dict(),
+               "validation": {"conforms": validation.conforms,
+                              "violations": [v.__dict__ for v in validation.violations]}})
 
 
 @router.post("/views/{view_code}/edits/reset")
@@ -422,7 +424,7 @@ def save_graph_edits(
     user: CurrentUser = Depends(require_role_at_least("engineer")),
 ):
     """保存语义网人工编辑层：投影修订 + 已绑定节点的数据本体回写。写入前经实例数据校核。"""
-    validation = view_edit_validation.validate_or_raise(db, body.nodes, body.edges)
+    validation = view_edit_validation.validate_or_raise(db, body.nodes, body.edges, SEMANTIC_EDIT_KEY)
     before = view_edit_repo.load(db, SEMANTIC_EDIT_KEY)
     after = view_edit_repo.save(db, SEMANTIC_EDIT_KEY, body.nodes, body.edges, user.id)
     sync = view_data_sync.sync_edits(db, SEMANTIC_EDIT_KEY, body.nodes, body.edges, user.id)
@@ -435,7 +437,9 @@ def save_graph_edits(
         resource_id=SEMANTIC_EDIT_KEY, before=before, after=audit_after, clearance=0,
     )
     db.commit()
-    return ok({**after, "dataSync": sync.to_dict()})
+    return ok({**after, "dataSync": sync.to_dict(),
+               "validation": {"conforms": validation.conforms,
+                              "violations": [v.__dict__ for v in validation.violations]}})
 
 
 @router.post("/graph/edits/reset")
@@ -464,6 +468,7 @@ def graph_data(
     maxNodes: int = 400,
     maxTasks: int = 120,
     showWeak: bool = False,
+    documentId: int | None = None,
     db: Session = Depends(get_db),
     user: CurrentUser = Depends(get_current_user),
 ):
@@ -471,7 +476,7 @@ def graph_data(
         db, max_clearance=user.max_clearance, domain=domain, view_code=viewCode,
         layer=layer, keyword=keyword, max_nodes=min(max(1, maxNodes), 1000),
         task_code=taskCode, max_tasks=min(max(1, maxTasks), 500),
-        include_weak=showWeak,
+        include_weak=showWeak, document_id=documentId,
     ))
 
 

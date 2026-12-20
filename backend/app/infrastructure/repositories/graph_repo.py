@@ -26,7 +26,7 @@ def _build_domain_set(db: Session, domain: str | None) -> set[int] | None:
 def graph_data(db: Session, *, max_clearance: int, domain: str | None, view_code: str | None,
                layer: str | None, keyword: str | None, max_nodes: int,
                task_code: str | None = None, max_tasks: int = 120,
-               include_weak: bool = False) -> dict:
+               include_weak: bool = False, document_id: int | None = None) -> dict:
     """返回全要素语义网：基础本体 + 任务领域本体 + 知识实例 + 术语，按业务领域边界裁剪。"""
     domain_ids = _build_domain_set(db, domain)
     nodes: dict[str, dict] = {}
@@ -71,6 +71,9 @@ def graph_data(db: Session, *, max_clearance: int, domain: str | None, view_code
     if view_code:
         where.append("i.id IN (SELECT instance_id FROM instance_view WHERE view_code=:vc)")
         params["vc"] = view_code
+    if document_id:
+        where.append("i.version_id IN (SELECT id FROM document_version WHERE document_id=:did)")
+        params["did"] = document_id
     if layer:
         where.append("i.layer=:ly"); params["ly"] = layer
     if keyword:

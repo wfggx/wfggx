@@ -16,6 +16,7 @@ export type NodeVisual = {
   active?: boolean
   dimmed?: boolean
   manual?: boolean
+  status?: 'conflicted' | 'approved' | 'warning'
   labelPos?: 'above' | 'center' | 'right'
   showLabel?: boolean
   labelColor?: string
@@ -25,7 +26,7 @@ export default function GraphNode({ node, onDoubleClick }: {
   node: NodeVisual
   onDoubleClick?: (id: string) => void
 }) {
-  const { id, label, x, y, r, color, selected, active, dimmed, manual,
+  const { id, label, x, y, r, color, selected, active, dimmed, manual, status,
     labelPos = 'above', showLabel = true, labelColor = 'var(--color-fg-2)' } = node
   const opacity = dimmed ? 0.24 : 1
   // 密集小节点（实例/术语）过多时球体高光叠加会过曝成白斑，仅较大节点启用完整立体细节
@@ -65,6 +66,10 @@ export default function GraphNode({ node, onDoubleClick }: {
       <circle cx={x} cy={y} r={r} fill={color}
         stroke={manual ? 'var(--color-warn)' : 'none'}
         strokeWidth={manual ? 1.6 : 0} />
+
+      {/* 生命周期状态环：冲突红色脉冲 / 已批准青色 / 待处理琥珀色 */}
+      {status && <circle className={`kg-status-ring kg-status-${status}`} cx={x} cy={y}
+        r={r + 2.4} fill="none" strokeWidth="1.3" pointerEvents="none" />}
 
       {/* 球体明暗叠加：左上高光 → 右下暗边，形成立体球感（仅较大节点，避免密集区过曝） */}
       {rich && <circle cx={x} cy={y} r={r} fill="url(#kg-sphere)" pointerEvents="none" />}

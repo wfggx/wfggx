@@ -59,6 +59,11 @@ export const documentsApi = {
   getAttributes: (id: number) => api.get<Record<string, unknown>>(`/documents/${id}/attributes`),
   patchAttributes: (id: number, body: Record<string, unknown>) =>
     api.patch<Record<string, unknown>>(`/documents/${id}/attributes`, body),
+  relations: (id: number) => api.get<Record<string, unknown>[]>(`/documents/${id}/relations`),
+  addRelation: (id: number, body: { targetId: number; relationType: string; note?: string }) =>
+    api.post<Record<string, unknown>>(`/documents/${id}/relations`, body),
+  deleteRelation: (id: number, relationId: number) =>
+    api.del<Record<string, unknown>>(`/documents/${id}/relations/${relationId}`),
 }
 
 /** 解析端点是 form-data: version_id */
@@ -169,6 +174,11 @@ export const instancesApi = {
     api.patch<Instance>(`/instances/${id}`, body),
   upsertLifecycle: (body: Record<string, unknown>) => api.put<unknown>('/lifecycle', body),
   publish: (body: Record<string, unknown>) => api.post<unknown>('/lifecycle/publish', body),
+  duplicates: (params?: Record<string, string | number>) =>
+    api.get<Paged<Record<string, unknown>>>('/instances/duplicates', params),
+  scanDuplicates: () => api.post<{ scanned: number; newCandidates: number }>('/instances/duplicates/scan', {}),
+  decideDuplicate: (id: number, decision: string) =>
+    api.post<Record<string, unknown>>(`/instances/duplicates/${id}/decide`, { decision }),
 }
 
 /** 视图矩阵 */

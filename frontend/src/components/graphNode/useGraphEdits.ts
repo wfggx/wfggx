@@ -2,6 +2,7 @@
  *  标签、大小、颜色、增删节点/关系，并提供保存/重置。视图与语义网共用。 */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ViewEdits } from '@/lib/api'
+import { ApiError, type ApiViolation } from '@/lib/http'
 
 export type BaseNode = {
   id: string
@@ -33,6 +34,7 @@ export function useGraphEdits(baseNodes: BaseNode[], baseEdges: BaseEdge[], pers
   const [removed, setRemoved] = useState<string[]>([])
   const [removedEdges, setRemovedEdges] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
+  const [violations, setViolations] = useState<ApiViolation[]>([])
 
   const edgeKey = (s: string, t: string) => `${s}::${t}`
   // 布局位置随样式切换变化；调用方保证不因选中节点而重算布局。
@@ -146,6 +148,11 @@ export function useGraphEdits(baseNodes: BaseNode[], baseEdges: BaseEdge[], pers
   function resize(id: string, size: number) { setSizes(prev => ({ ...prev, [id]: size })) }
   function recolor(id: string, color: string) { setColors(prev => ({ ...prev, [id]: color })) }
 
+  function emitViolations(list: ApiViolation[]) {
+    setViolations(list)
+    window.dispatchEvent(new CustomEvent('dkg:validation-report', { detail: list }))
+  }
+
   async function save() {
     setSaving(true)
     try {
@@ -166,7 +173,12 @@ export function useGraphEdits(baseNodes: BaseNode[], baseEdges: BaseEdge[], pers
       ]
       // 边的 type 仅用于运行时抽样，不持久化（重载后由 graph_data 恢复原始类型）
       const result = await persist.save({ nodes: nodeEdits as ViewEdits['nodes'], edges: edgeEdits })
+      const report = (result as { validation?: { violations?: ApiViolation[] } } | null)?.validation
+      emitViolations(report?.violations || [])
       return result
+    } catch (e) {
+      if (e instanceof ApiError && e.violations.length) emitViolations(e.violations)
+      throw e
     } finally { setSaving(false) }
   }
   async function reset() {
@@ -178,7 +190,8 @@ export function useGraphEdits(baseNodes: BaseNode[], baseEdges: BaseEdge[], pers
 
   return {
     positions, setPositions, labels, labelEns, definitions, sizes, colors,
-    nodes, edges, saving, nodeMap: useMemo(() => Object.fromEntries(nodes.map(n => [n.id, n])), [nodes]),
+    nodes, edges, saving, violations,
+    nodeMap: useMemo(() => Object.fromEntries(nodes.map(n => [n.id, n])), [nodes]),
     addNode, removeNode, addEdge, removeEdge, rename, setLabelEn, setDefinition,
     resize, recolor, save, reset,
   }

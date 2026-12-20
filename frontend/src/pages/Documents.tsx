@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Upload, FileText, RefreshCw, Settings2, Languages, Check, Trash2 } from 'lucide-react'
+import { Upload, FileText, RefreshCw, Settings2, Languages, Check, Trash2, GitBranch } from 'lucide-react'
 import { PageHead, Loading, ErrorBox, Empty, Pagination, useAsync, useToast, useDebounced } from '@/components/ui'
 import { documentsApi, translationApi } from '@/lib/api'
 import type { DocumentItem } from '@/types/api'
@@ -9,10 +9,15 @@ const CLASSIFICATIONS = [
   { v: 2, label: '秘密' }, { v: 3, label: '机密' },
 ]
 
-type DocPanel = 'paragraphs' | 'attributes' | 'translation'
+type DocPanel = 'paragraphs' | 'attributes' | 'translation' | 'relations'
 
 const CHANNEL_LABEL: Record<string, string> = {
   cloud: '云端模型', ollama: 'Ollama 本地', rule: '规则兜底',
+}
+
+const RELATION_LABEL: Record<string, string> = {
+  hierarchy: '分级（父→子）', reference: '关联引用', supersedes: '替代',
+  derived: '派生', impact: '影响', conflict: '冲突',
 }
 
 export default function Documents() {
@@ -35,6 +40,9 @@ export default function Documents() {
   const [transMethod, setTransMethod] = useState<'auto' | 'rule'>('auto')
   const [generating, setGenerating] = useState(false)
   const [genInfo, setGenInfo] = useState<Record<string, unknown> | null>(null)
+  const [relationTarget, setRelationTarget] = useState<number | ''>('')
+  const [relationType, setRelationType] = useState('reference')
+  const [relationNote, setRelationNote] = useState('')
   const [deleteTarget, setDeleteTarget] = useState<DocumentItem | null>(null)
   const [deleteImpact, setDeleteImpact] = useState<Record<string, unknown> | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -56,6 +64,33 @@ export default function Documents() {
       ? translationApi.list(selected) : Promise.resolve({ items: [] as Record<string, unknown>[] }),
     [selected, panel]
   )
+  const relations = useAsync(
+    () => selected !== null && panel === 'relations'
+      ? documentsApi.relations(selected) : Promise.resolve([] as Record<string, unknown>[]),
+    [selected, panel]
+  )
+
+  async function saveRelation() {
+    if (selected === null) return
+    if (!relationTarget) { toast('请选择目标文档', 'error'); return }
+    try {
+      await documentsApi.addRelation(selected, {
+        targetId: Number(relationTarget), relationType, note: relationNote || undefined,
+      })
+      toast('文档关系已保存', 'success')
+      setRelationTarget(''); setRelationNote('')
+      relations.reload(); list.reload()
+    } catch (e) { toast((e as Error).message, 'error') }
+  }
+
+  async function removeRelation(relationId: number) {
+    if (selected === null) return
+    try {
+      await documentsApi.deleteRelation(selected, relationId)
+      toast('关系已删除', 'success')
+      relations.reload()
+    } catch (e) { toast((e as Error).message, 'error') }
+  }
 
   async function doImport() {
     if (!file) { toast('请选择文件', 'error'); return }
@@ -211,6 +246,7 @@ export default function Documents() {
               <button className={`btn btn-sm ${panel === 'paragraphs' ? 'btn-primary' : ''}`} onClick={() => setPanel('paragraphs')}>段落浏览</button>
               <button className={`btn btn-sm ${panel === 'attributes' ? 'btn-primary' : ''}`} onClick={() => setPanel('attributes')}><Settings2 size={13} /> 管理属性</button>
               <button className={`btn btn-sm ${panel === 'translation' ? 'btn-primary' : ''}`} onClick={() => setPanel('translation')}><Languages size={13} /> 译文管理</button>
+              <button className={`btn btn-sm ${panel === 'relations' ? 'btn-primary' : ''}`} onClick={() => setPanel('relations')}><GitBranch size={13} /> 文档关系</button>
             </span>
           </div>
 
@@ -258,6 +294,51 @@ export default function Documents() {
             )
           )}
 
+          {panel === 'relations' && (
+            <div className="stack">
+              <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                <select className="select" value={relationTarget}
+                  onChange={e => setRelationTarget(e.target.value ? Number(e.target.value) : '')}>
+                  <option value="">选择目标文档…</option>
+                  {docs.filter(d => d.id !== selected).map(d => (
+                    <option key={d.id} value={d.id}>{d.title}</option>
+                  ))}
+                </select>
+                <select className="select" value={relationType}
+                  onChange={e => setRelationType(e.target.value)}>
+                  {Object.entries(RELATION_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+                <input className="input" style={{ flex: 1 }} value={relationNote}
+                  onChange={e => setRelationNote(e.target.value)} placeholder="关系说明（可选）" />
+                <button className="btn btn-primary" onClick={saveRelation}>新增关系</button>
+              </div>
+              <p className="text-sm text-muted">关系密级取两端最高值；分级关系（父→子）只允许每个子文档有一个父级。删除文档时会自动清理其全部关系并计入影响评估。</p>
+              {relations.loading ? <Loading /> : relations.error ? <ErrorBox message={relations.error} onRetry={relations.reload} /> :
+                (relations.data || []).length === 0 ? <Empty text="暂无文档关系，可在上方新增分级/关联/影响关系" /> : (
+                  <div style={{ overflow: 'auto', maxHeight: 420 }}>
+                    <table className="data-table">
+                      <thead><tr><th>方向</th><th>类型</th><th>另一方文档</th><th>说明</th><th>密级</th><th>操作</th></tr></thead>
+                      <tbody>{(relations.data || []).map(r => {
+                        const outgoing = Number(r.source_id) === selected
+                        const other = outgoing ? String(r.target_title || '') : String(r.source_title || '')
+                        const clr = Math.max(Number(r.source_classification || 0), Number(r.target_classification || 0))
+                        return (
+                          <tr key={Number(r.id)}>
+                            <td>{outgoing ? '出站 →' : '入站 ←'}</td>
+                            <td><span className="badge badge-info">{RELATION_LABEL[String(r.relation_type)] || String(r.relation_type)}</span></td>
+                            <td>{other}</td>
+                            <td>{String(r.note || '—')}</td>
+                            <td>{clr}</td>
+                            <td><button className="btn btn-sm btn-danger" onClick={() => removeRelation(Number(r.id))}>删除</button></td>
+                          </tr>
+                        )
+                      })}</tbody>
+                    </table>
+                  </div>
+                )}
+            </div>
+          )}
+
           {panel === 'translation' && (
             <div className="stack">
               <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
@@ -302,7 +383,8 @@ export default function Documents() {
             {deleteImpact ? (
               <div className="text-sm text-muted" style={{ marginTop: 8 }}>
                 影响评估：{String(deleteImpact.versions ?? '—')} 个版本 · {String(deleteImpact.paragraphs ?? '—')} 段落 ·
-                <b style={{ color: 'var(--color-warn)' }}> {String(deleteImpact.instances ?? '—')} 个知识实例</b> · {String(deleteImpact.evidence ?? '—')} 条证据。
+                <b style={{ color: 'var(--color-warn)' }}> {String(deleteImpact.instances ?? '—')} 个知识实例</b> · {String(deleteImpact.evidence ?? '—')} 条证据 ·
+                <b style={{ color: 'var(--color-warn)' }}> {String(deleteImpact.relatedDocs ?? '—')} 条文档关系</b>。
                 <div style={{ marginTop: 6 }}>已沉淀的知识实例与证据将<b>保留</b>，仅文档本体被软删除。</div>
               </div>
             ) : <div className="text-sm text-muted">正在评估影响…</div>}

@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, Form, Header, Request, UploadFile
+from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -13,11 +14,17 @@ from app.api.deps import CurrentUser, get_current_user, require_role_at_least
 from app.core.errors import NotFoundError, ok
 from app.db.session import get_db
 from app.domain.clearance import CLEARANCE_LABELS
-from app.domain.services import audit_service, document_service
+from app.domain.services import audit_service, document_service, document_relation_service
 from app.infrastructure.repositories import document_repo
 from app.schemas.document import DocumentData, ImportResult, ParseResult, ProfileUpsert
 
 router = APIRouter(prefix="/documents", tags=["document"])
+
+
+class RelationBody(BaseModel):
+    targetId: int
+    relationType: str
+    note: str | None = None
 
 
 def _source_fmt(row: dict) -> str:
@@ -98,6 +105,40 @@ def get_document(
     if not row:
         raise NotFoundError("文档不存在")
     return ok(_doc_dto(row))
+
+
+@router.get("/{document_id}/relations")
+def list_document_relations(
+    document_id: int,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_role_at_least("analyst")),
+):
+    return ok(document_relation_service.list_relations(
+        db, document_id=document_id, max_clearance=user.max_clearance))
+
+
+@router.post("/{document_id}/relations")
+def add_document_relation(
+    document_id: int, body: RelationBody,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_role_at_least("engineer")),
+):
+    return ok(document_relation_service.add_relation(
+        db, source_id=document_id, target_id=body.targetId, relation_type=body.relationType,
+        note=body.note, user_id=user.id, user_name=user.username,
+        max_clearance=user.max_clearance))
+
+
+@router.delete("/{document_id}/relations/{relation_id}")
+def delete_document_relation(
+    document_id: int, relation_id: int,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_role_at_least("engineer")),
+):
+    document_relation_service.delete_relation(
+        db, relation_id=relation_id, user_id=user.id, user_name=user.username,
+        max_clearance=user.max_clearance)
+    return ok({"deleted": True})
 
 
 @router.post("/{document_id}/delete-impact")

@@ -89,6 +89,14 @@ export function MatrixView({ data, code = '', editable, reload }: { data: Matrix
     })),
   ], [rows, cols, cells])
   const S = useViewShapes({ code, enabled: !!editable, reload, elements, relations: [], W: 100, H: 100, title: '矩阵单元格与表头' })
+  useEffect(() => {
+    const onLocate = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail
+      if (id && elements.some(n => n.id === id)) S.setSelected(id)
+    }
+    window.addEventListener('dkg:validation-locate', onLocate)
+    return () => window.removeEventListener('dkg:validation-locate', onLocate)
+  }, [elements])
   if (!data?.rows || !data.cols) return <Empty text="暂无矩阵数据" />
 
   const cellId = (r: string, c: string) => `cell:${r}::${c}`

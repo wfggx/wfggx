@@ -3,14 +3,23 @@ import type { Envelope } from '@/types/api'
 const API_BASE = (import.meta.env.VITE_API_BASE || '/api/v1').replace(/\/$/, '')
 
 /** 结构化 API 错误，携带后端 code 便于 UI 精确映射 */
+export interface ApiViolation {
+  rule: string
+  severity: 'error' | 'warning'
+  target_id?: string | null
+  message_zh: string
+}
+
 export class ApiError extends Error {
   code: number
   status: number
-  constructor(message: string, code: number, status: number) {
+  violations: ApiViolation[]
+  constructor(message: string, code: number, status: number, violations: ApiViolation[] = []) {
     super(message)
     this.name = 'ApiError'
     this.code = code
     this.status = status
+    this.violations = violations
   }
 }
 
@@ -148,7 +157,9 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
     try { env = await res.json() } catch { /* 非 JSON 响应 */ }
 
     if (!res.ok || (env && env.code !== 0)) {
-      const err = new ApiError(friendlyMessage(env, res.status), env?.code ?? res.status, res.status)
+      const payloadViolations = (env?.data as { violations?: ApiViolation[] } | null)?.violations || []
+      const err = new ApiError(friendlyMessage(env, res.status), env?.code ?? res.status, res.status,
+        Array.isArray(payloadViolations) ? payloadViolations : [])
       // 仅 5xx 有限重试
       if (res.status >= 500 && retry > 0) {
         await new Promise(r => setTimeout(r, 300 * (3 - retry)))

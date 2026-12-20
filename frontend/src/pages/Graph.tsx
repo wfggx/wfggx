@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { Network, Filter, Maximize2, RotateCcw, Pencil } from 'lucide-react'
 import { PageHead, Loading, ErrorBox, Empty, AsyncButton, useAsync, useToast } from '@/components/ui'
-import { graphApi } from '@/lib/api'
+import { documentsApi, graphApi } from '@/lib/api'
 import { label } from '@/lib/labels'
 import { layout, bubbleRadius, KIND_COLOR, KIND_LABEL, SKELETON_EDGES, TASK_EDGES,
   RELATION_OPTIONS, STYLE_OPTIONS, type GNode, type GEdge, type GraphData } from './graph/graphLayout'
@@ -17,6 +17,7 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
   const [layer, setLayer] = useState('')
   const [taskCode, setTaskCode] = useState('')
   const [keyword, setKeyword] = useState('')
+  const [documentId, setDocumentId] = useState<number | ''>('')
   const [selected, setSelected] = useState<string | null>(null)
   const [style, setStyle] = useState('cluster')
   const [hops, setHops] = useState(2)
@@ -32,7 +33,7 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
   const zoomRef = useRef<(factor: number, cx?: number, cy?: number) => void>(() => {})
   const pan = useRef<{ x: number; y: number; vx: number; vy: number; vw: number; vh: number; moved: boolean } | null>(null)
   const [panning, setPanning] = useState(false)
-  const [applied, setApplied] = useState({ domain: '', layer: '', taskCode: '', keyword: '' })
+  const [applied, setApplied] = useState({ domain: '', layer: '', taskCode: '', keyword: '', documentId: '' as number | '' })
   const [showWeak, setShowWeak] = useState(false)
   const [editMode, setEditMode] = useState(false)
   // 大数据量降噪：节点类型开关 + 度数阈值（仅渲染层过滤，不改编辑数据/布局）
@@ -40,7 +41,12 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
     ontology: true, task: true, instance: true, term: true,
   })
   const [minDegree, setMinDegree] = useState(0)
+  const [bundleMode, setBundleMode] = useState(true)
+  const [expandedPairs, setExpandedPairs] = useState<Set<string>>(new Set())
+  const [presentation, setPresentation] = useState(false)
+  const [autoGuard, setAutoGuard] = useState(false)
 
+  const docs = useAsync(() => documentsApi.list({ page: 1, limit: 100 }), [])
   const data = useAsync(
     () => graphApi.data({
       maxNodes: 400,
@@ -49,8 +55,9 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
       ...(applied.layer ? { layer: applied.layer } : {}),
       ...(applied.taskCode ? { taskCode: applied.taskCode } : {}),
       ...(applied.keyword ? { keyword: applied.keyword } : {}),
+      ...(applied.documentId ? { documentId: applied.documentId } : {}),
     }) as Promise<GraphData>,
-    [applied.domain, applied.layer, applied.taskCode, applied.keyword, showWeak]
+    [applied.domain, applied.layer, applied.taskCode, applied.keyword, applied.documentId, showWeak]
   )
 
   const W = 900, H = 620
@@ -58,6 +65,7 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
   const baseNodes = useMemo(() => (active?.nodes || []).map(n => ({
     id: n.id, label: n.label, kind: n.kind, layer: n.layer,
     dataGroup: n.dataGroup, domain: n.domain, refId: n.refId,
+    lifecycleState: n.lifecycleState, classification: n.classification,
   })), [active])
   const baseEdges = useMemo<GEdge[]>(() => active?.edges || [], [active])
   // 布局只依赖样式/数据，不依赖 selected——避免选中节点时重算布局并清空人工编辑
@@ -82,6 +90,15 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
   }, [nodes])
   const selectedNode = selected ? nodeById[selected] : null
 
+  useEffect(() => {
+    const onLocate = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail
+      if (id && nodeById[id]) setSelected(id)
+    }
+    window.addEventListener('dkg:validation-locate', onLocate)
+    return () => window.removeEventListener('dkg:validation-locate', onLocate)
+  }, [nodeById])
+
   // 降噪：按类型开关 + 度数阈值（编辑模式不过滤，保证可编辑全部节点）
   const degreeMap = useMemo(() => {
     const d: Record<string, number> = {}
@@ -99,6 +116,21 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
     return true
   }
   const toggleKind = (k: string) => setVisibleKinds(prev => ({ ...prev, [k]: !prev[k] }))
+
+  // 大数据量守卫：超过 600 节点自动开启度数过滤与关系束，避免主线程与视觉双重过载
+  useEffect(() => {
+    if (nodes.length > 600 && !autoGuard) {
+      setAutoGuard(true); setBundleMode(true); setMinDegree(1)
+    }
+  }, [nodes.length, autoGuard])
+
+  function togglePair(key: string) {
+    setExpandedPairs(prev => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key); else next.add(key)
+      return next
+    })
+  }
 
   // 拖动节点：编辑模式下启用；画布平移与节点拖动共存
   const nodeDrag = useNodeDrag({
@@ -122,10 +154,20 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
     }
   }
 
-  function apply() { setApplied({ domain, layer, taskCode, keyword }); setSubgraph(null); resetView() }
+  async function focusNode(id: string) {
+    setSelected(id); setSubLoading(true)
+    try {
+      const res = await graphApi.subgraph(id, 1, relations) as GraphData
+      setSubgraph(res); resetView()
+      toast(`已聚焦 1 跳邻域：${res.nodes.length} 节点 / ${res.edges.length} 边`, 'success')
+    } catch (e) { toast((e as Error).message || '邻域加载失败', 'error') }
+    finally { setSubLoading(false) }
+  }
+
+  function apply() { setApplied({ domain, layer, taskCode, keyword, documentId }); setSubgraph(null); resetView() }
   function reset() {
-    setDomain(''); setLayer(''); setTaskCode(''); setKeyword('')
-    setApplied({ domain: '', layer: '', taskCode: '', keyword: '' })
+    setDomain(''); setLayer(''); setTaskCode(''); setKeyword(''); setDocumentId('')
+    setApplied({ domain: '', layer: '', taskCode: '', keyword: '', documentId: '' })
     setSelected(null); setDetail(null); setSubgraph(null); resetView()
   }
   async function applySubgraph() {
@@ -242,6 +284,41 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
   )
   const baseRadius = (n: GNode) => bubbleR[n.id] ?? (n.kind === 'ontology' ? 8 : n.kind === 'task' ? 6 : n.kind === 'term' ? 5 : 3)
 
+  // 关系束：同一对节点的多条关系合并为一条可展开的束，显著降低大图边数
+  type RenderEdge = {
+    source: string; target: string; relation: string; type?: string; implStatus?: string;
+    manual?: boolean; count: number; relations: string[]; bundleKey: string; index: number
+  }
+  const displayEdges: RenderEdge[] = (() => {
+    const filtered = edges.map((e, index) => ({ ...e, index })).filter(e => {
+      const s = positions[e.source], t = positions[e.target]
+      if (!s || !t) return false
+      if (!editMode && (!isVisible(nodeById[e.source]) || !isVisible(nodeById[e.target]))) return false
+      const isSkeleton = SKELETON_EDGES.has(e.type || '')
+      const isManual = !!e.manual
+      if (!isSkeleton && !isManual && !visibleEdgeIndexes.has(e.index)) return false
+      return true
+    })
+    if (!bundleMode) return filtered.map(e => ({ ...e, count: 1,
+      relations: [e.relation], bundleKey: `${e.source}->${e.target}` }))
+    const map = new Map<string, RenderEdge>()
+    filtered.forEach(e => {
+      const key = `${e.source}->${e.target}`
+      if (expandedPairs.has(key)) {
+        map.set(`${key}#${e.index}`, { ...e, count: 1, relations: [e.relation], bundleKey: key })
+        return
+      }
+      const cur = map.get(key)
+      if (cur) {
+        cur.count++; cur.relations.push(e.relation)
+        if (SKELETON_EDGES.has(e.type || '')) cur.type = 'ontology'
+      } else {
+        map.set(key, { ...e, count: 1, relations: [e.relation], bundleKey: key })
+      }
+    })
+    return [...map.values()]
+  })()
+
   return (
     <div className="stack">
       {!embedded && <PageHead
@@ -269,6 +346,15 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
       <div className="card">
         <div className="card-title"><Filter size={14} style={{ verticalAlign: 'middle' }} /> 业务领域边界裁剪</div>
         <div className="form-row">
+          <div className="field" style={{ minWidth: 180, margin: 0 }}>
+            <label className="field-label">文档范围</label>
+            <select className="select" value={documentId} onChange={e => setDocumentId(e.target.value ? Number(e.target.value) : '')}>
+              <option value="">全局（全部文档）</option>
+              {(docs.data?.items || []).map((d: { id: number; title: string }) => (
+                <option key={d.id} value={d.id}>{d.title}</option>
+              ))}
+            </select>
+          </div>
           <div className="field" style={{ minWidth: 160, margin: 0 }}>
             <label className="field-label">领域</label>
             <select className="select" value={domain} onChange={e => setDomain(e.target.value)}>
@@ -345,14 +431,22 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
           <div className="card-title">
             <Network size={14} style={{ verticalAlign: 'middle' }} /> 语义网（{nodes.length} 节点 / {edges.length} 边）
             {nodes.length !== (baseNodes.length) && <span className="badge badge-warn" style={{ marginLeft: 8 }}>已人工修订</span>}
+            {autoGuard && <span className="badge badge-warn" style={{ marginLeft: 8 }}>大数据量：已自动开启度数过滤与关系束</span>}
           </div>
           {data.loading || subLoading ? <Loading /> : data.error ? <ErrorBox message={data.error} onRetry={data.reload} /> :
             nodes.length === 0 ? <Empty text="当前裁剪条件下无节点" /> : (
-              <div className="graph-wrap">
+              <div className={`graph-wrap ${presentation ? 'kg-present' : ''}`}>
+                {presentation && <button className="btn btn-sm kg-present-exit" onClick={() => setPresentation(false)}>退出演示</button>}
                 <div className="graph-toolbar">
                   <button className="btn btn-sm" onClick={() => zoom(0.8)} title="放大">＋</button>
                   <button className="btn btn-sm" onClick={() => zoom(1.25)} title="缩小">－</button>
                   <button className="btn btn-sm" onClick={resetView} title="重置视图">适应</button>
+                  <button className={`btn btn-sm ${presentation ? 'btn-primary' : ''}`}
+                    onClick={() => setPresentation(p => !p)} title="隐藏工具栏，专注演示">演示模式</button>
+                  <label className="text-xs text-muted" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, cursor: 'pointer' }}>
+                    <input type="checkbox" checked={bundleMode} onChange={e => setBundleMode(e.target.checked)} />
+                    关系束
+                  </label>
                   <label className="text-xs text-muted" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, cursor: 'pointer' }}>
                     <input type="checkbox" checked={showWeak} onChange={e => setShowWeak(e.target.checked)} />
                     弱关系（同本体族）
@@ -406,27 +500,34 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
                   <rect className="kg-scanline" x={view.x} y={view.y} width={view.w} height={view.h * 0.16}
                     fill="url(#kg-scan)" pointerEvents="none"
                     style={{ ['--scan-dist' as string]: `${view.h}px` }} />
-                  {edges.map((e, i) => {
+                  {displayEdges.map(e => {
                     const s = positions[e.source], t = positions[e.target]
                     if (!s || !t) return null
-                    if (!editMode && (!isVisible(nodeById[e.source]) || !isVisible(nodeById[e.target]))) return null
                     const touching = selected && (e.source === selected || e.target === selected)
                     const isSkeleton = SKELETON_EDGES.has(e.type || '')
                     const isManual = !!e.manual
-                    if (!isSkeleton && !isManual && !visibleEdgeIndexes.has(i)) return null
                     const dim = selected && !touching
                     const instanceEdge = !isSkeleton && !isManual
-                    const edgeColor = isManual ? 'var(--color-warn)' : KIND_COLOR[nodeById[e.source]?.kind || ''] || 'var(--color-border)'
+                    const edgeColor = isManual ? 'var(--color-warn)'
+                      : e.type === 'task_hierarchy' ? 'var(--color-signal)'
+                      : KIND_COLOR[nodeById[e.source]?.kind || ''] || 'var(--color-border)'
                     // 仅选中边发光；骨架边密集，发光 filter 叠加会形成中心白斑，故只保留流光
                     const glow = !dim && touching && !instanceEdge
+                    const bundle = e.count > 1
                     return (
-                      <line key={i}
-                        className={`${isSkeleton && !dim ? 'kg-edge-flow ' : ''}${glow ? 'kg-edge-glow' : ''}`}
-                        x1={s.x} y1={s.y} x2={t.x} y2={t.y} pointerEvents="none"
+                      <line key={`${e.bundleKey}-${e.index}`}
+                        className={`${isSkeleton && !dim ? 'kg-edge-flow ' : ''}${glow ? 'kg-edge-glow' : ''}${touching && !dim ? ' kg-edge-focus' : ''}`}
+                        x1={s.x} y1={s.y} x2={t.x} y2={t.y}
+                        pointerEvents={bundle ? 'stroke' : 'none'}
+                        onClick={bundle ? () => togglePair(e.bundleKey) : undefined}
+                        style={bundle ? { cursor: 'pointer' } : undefined}
                         stroke={edgeColor}
-                        strokeWidth={touching && !instanceEdge ? 2.2 : isManual ? 1.8 : e.type === 'ontology' ? 1.4 : 0.8}
+                        strokeWidth={(touching && !instanceEdge ? 2.2 : isManual ? 1.8 : e.type === 'ontology' ? 1.4 : 0.8)
+                          + Math.min(1.2, (e.count - 1) * 0.25)}
                         opacity={dim ? 0.06 : touching && !instanceEdge ? 0.92 : instanceEdge ? 0.32 : e.type === 'ontology' ? 0.55 : 0.22}
-                        strokeDasharray={isManual ? '5 3' : e.type === 'term_ontology' ? '3 3' : undefined} />
+                        strokeDasharray={isManual ? '5 3' : e.type === 'term_ontology' ? '3 3' : undefined}>
+                        <title>{e.relations.slice(0, 8).join(' / ')}{bundle ? ` · 共 ${e.count} 条，点击展开` : ''}</title>
+                      </line>
                     )
                   })}
                   {nodes.map(n => {
@@ -439,6 +540,9 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
                     const svgColor = edits.colors[n.id]
                     // type=color 需转成具体色值；此处若保存的是 CSS 变量字符串直接用
                     const color = svgColor || KIND_COLOR[(n as GNode).kind || ''] || 'var(--color-data-primary)'
+                    const lc = (n as GNode).lifecycleState
+                    const status = lc === 'conflicted' ? 'conflicted'
+                      : lc === 'approved' || lc === 'published' ? 'approved' : undefined
                     return (
                       <GraphNode key={n.id}
                         node={{
@@ -447,10 +551,11 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
                           selected: selected === n.id,
                           dimmed: !!selected && selected !== n.id,
                           manual: !!(n as { manual?: boolean }).manual,
+                          status,
                           showLabel,
                         }}
                         onDoubleClick={id => {
-                          if (!editMode) return
+                          if (!editMode) { void focusNode(id); return }
                           setSelected(id)
                           const cur = edits.labels[id] ?? nodeById[id]?.label ?? ''
                           const next = window.prompt('重命名节点', cur)
@@ -459,6 +564,18 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
                     )
                   })}
                 </svg>
+                <div className="kg-minimap" title="缩略图：外框为当前视口">
+                  <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
+                    <rect x={view.x} y={view.y} width={view.w} height={view.h} className="kg-minimap-view" />
+                    {nodes.filter(n => isVisible(n as GNode)).map(n => {
+                      const p = positions[n.id]
+                      if (!p) return null
+                      return <circle key={n.id} cx={p.x} cy={p.y}
+                        r={(n as GNode).kind === 'ontology' ? 4 : 2}
+                        fill={KIND_COLOR[(n as GNode).kind || ''] || 'var(--color-border)'} />
+                    })}
+                  </svg>
+                </div>
                 <div className="row mt-4" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                   <span className="text-xs text-muted">点击图例筛选类型：</span>
                   {Object.keys(KIND_LABEL).map(k => (
