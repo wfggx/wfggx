@@ -183,11 +183,33 @@ export const viewsApi = {
   saveEdits: (code: string, body: ViewEdits) =>
     api.post<ViewEdits>(`/views/${code}/edits`, body),
   resetEdits: (code: string) => api.post<ViewEdits>(`/views/${code}/edits/reset`, {}),
+  bindings: (code: string) =>
+    api.get<{ bindings: NodeBinding[] }>(`/views/${code}/bindings`),
+  bindNode: (code: string, body: { nodeId: string; objectType: string; objectId: number }) =>
+    api.post<NodeBinding>(`/views/${code}/bindings`, body),
+  unbindNode: (code: string, nodeId: string) =>
+    api.del<{ removed: boolean }>(`/views/${code}/bindings/${encodeURIComponent(nodeId)}`),
+}
+
+export interface NodeBinding {
+  nodeId: string
+  objectType: 'instance' | 'ontology' | 'term'
+  objectId: number
+  objectLabel?: string | null
+  source?: 'intrinsic' | 'binding'
+}
+
+export interface DataSyncReport {
+  nodesWritten: { nodeId?: string; objectType: string; objectId: number; label?: string | null; labelEn?: string | null }[]
+  edgesWritten: { source: number; target: number; relation: string; deleted: boolean }[]
+  skippedUnbound: string[]
+  errors: string[]
 }
 
 export interface ViewEdits {
-  nodes: { nodeId: string; label?: string; kind?: string; group?: string; x: number; y: number; deleted?: boolean; size?: number; color?: string }[]
+  nodes: { nodeId: string; label?: string; labelEn?: string; definition?: string; kind?: string; group?: string; x: number; y: number; deleted?: boolean; size?: number; color?: string }[]
   edges: { source: string; target: string; relation?: string; deleted?: boolean }[]
+  dataSync?: DataSyncReport
 }
 
 /** 任务领域本体（ADRP 1-03 / ART 任务清单） */

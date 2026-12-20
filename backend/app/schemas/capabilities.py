@@ -72,6 +72,13 @@ class ViewEditsBody(BaseModel):
     edges: list[dict] = []
 
 
+class NodeBindingBody(BaseModel):
+    """把视图节点绑定到知识库对象（instance/ontology/term）。"""
+    nodeId: str
+    objectType: str
+    objectId: int
+
+
 class BatchOntologyBody(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 

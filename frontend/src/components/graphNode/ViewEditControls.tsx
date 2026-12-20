@@ -34,6 +34,8 @@ export function ViewEditPanel({ S, title }: { S: ShapeEditor; title?: string }) 
         manual: !!(n as { manual?: boolean }).manual }))}
       selected={S.selected}
       labels={S.g.labels} sizes={S.g.sizes} colors={S.g.colors}
+      viewCode={S.code} labelEns={S.g.labelEns} definitions={S.g.definitions}
+      onSetLabelEn={S.g.setLabelEn} onSetDefinition={S.g.setDefinition}
       onRename={S.g.rename} onResize={S.g.resize} onRecolor={S.g.recolor}
       onAddNode={id => { if (id) S.setSelected(id) }}
       onRemoveNode={id => { S.g.removeNode(id); if (S.selected === id) S.setSelected(null) }}

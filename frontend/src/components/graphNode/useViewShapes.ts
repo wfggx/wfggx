@@ -81,7 +81,7 @@ export function useViewShapes(opts: {
   const visibleNodes = g.nodes
 
   return {
-    editMode, setEditMode, selected, setSelected,
+    editMode, setEditMode, selected, setSelected, code,
     g, nodeDrag, svgProps, pos, lab, col, sz, isEdited, nodeId, save, reset, toast,
     canEdit: enabled,
     visibleNodes,

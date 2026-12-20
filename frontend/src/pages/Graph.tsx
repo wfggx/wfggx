@@ -438,6 +438,8 @@ export default function Graph() {
               manual: !!(n as { manual?: boolean }).manual }))}
             selected={selected}
             labels={edits.labels} sizes={edits.sizes} colors={edits.colors}
+            viewCode="__semantic__" labelEns={edits.labelEns} definitions={edits.definitions}
+            onSetLabelEn={edits.setLabelEn} onSetDefinition={edits.setDefinition}
             onRename={edits.rename} onResize={edits.resize} onRecolor={edits.recolor}
             onAddNode={label => { const id = edits.addNode(label); if (id) setSelected(id) }}
             onRemoveNode={id => { edits.removeNode(id); setSelected(null) }}

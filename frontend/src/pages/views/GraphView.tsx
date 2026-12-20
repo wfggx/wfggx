@@ -314,6 +314,8 @@ export function GraphView({ data, code, mode, editable, edits, reload }: {
           nodes={g.nodes.map(n => ({ id: n.id, label: n.label, kind: n.kind, manual: !!n.manual }))}
           selected={selected}
           labels={g.labels} sizes={g.sizes} colors={g.colors}
+          viewCode={code} labelEns={g.labelEns} definitions={g.definitions}
+          onSetLabelEn={g.setLabelEn} onSetDefinition={g.setDefinition}
           onRename={g.rename} onResize={g.resize} onRecolor={g.recolor}
           onAddNode={label => { const id = g.addNode(label); if (id) setSelected(id) }}
           onRemoveNode={id => { g.removeNode(id); setSelected(null) }}

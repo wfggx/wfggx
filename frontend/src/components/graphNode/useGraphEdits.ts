@@ -24,6 +24,8 @@ export function useGraphEdits(baseNodes: BaseNode[], baseEdges: BaseEdge[], pers
   layoutPositions?: Record<string, { x: number; y: number }>) {
   const [positions, setPositions] = useState<Record<string, { x: number; y: number }>>({})
   const [labels, setLabels] = useState<Record<string, string>>({})
+  const [labelEns, setLabelEns] = useState<Record<string, string>>({})
+  const [definitions, setDefinitions] = useState<Record<string, string>>({})
   const [sizes, setSizes] = useState<Record<string, number>>({})
   const [colors, setColors] = useState<Record<string, string>>({})
   const [extraNodes, setExtraNodes] = useState<BaseNode[]>([])
@@ -44,12 +46,14 @@ export function useGraphEdits(baseNodes: BaseNode[], baseEdges: BaseEdge[], pers
     const init: Record<string, { x: number; y: number }> = { ...(layoutRef.current || {}) }
     baseNodes.forEach(n => { if (n.x != null && n.y != null) init[n.id] = { x: n.x, y: n.y } })
     setPositions(init)
-    setLabels({}); setSizes({}); setColors({})
+    setLabels({}); setLabelEns({}); setDefinitions({}); setSizes({}); setColors({})
     setExtraNodes([]); setExtraEdges([]); setRemoved([]); setRemovedEdges([])
     persist.load().then(edits => {
       if (!alive) return
       const pos = { ...init }
       const lab: Record<string, string> = {}
+      const labEn: Record<string, string> = {}
+      const defs: Record<string, string> = {}
       const sz: Record<string, number> = {}
       const co: Record<string, string> = {}
       const rm: string[] = []
@@ -65,6 +69,8 @@ export function useGraphEdits(baseNodes: BaseNode[], baseEdges: BaseEdge[], pers
         }
         pos[n.nodeId] = { x: n.x, y: n.y }
         if (n.label) lab[n.nodeId] = n.label
+        if (n.labelEn) labEn[n.nodeId] = n.labelEn
+        if (n.definition) defs[n.nodeId] = n.definition
         if ((n as { size?: number }).size != null) sz[n.nodeId] = (n as { size?: number }).size as number
         if ((n as { color?: string }).color) co[n.nodeId] = (n as { color?: string }).color as string
       }
@@ -72,7 +78,7 @@ export function useGraphEdits(baseNodes: BaseNode[], baseEdges: BaseEdge[], pers
         if (e.deleted) { rmEdge.push(edgeKey(e.source, e.target)); continue }
         extraEs.push({ source: e.source, target: e.target, relation: e.relation || 'manual', type: 'manual', manual: true })
       }
-      setPositions(pos); setLabels(lab); setSizes(sz); setColors(co)
+      setPositions(pos); setLabels(lab); setLabelEns(labEn); setDefinitions(defs); setSizes(sz); setColors(co)
       setRemoved(rm); setRemovedEdges(rmEdge); setExtraNodes(extras); setExtraEdges(extraEs)
     }).catch(() => {})
     return () => { alive = false }
@@ -135,6 +141,8 @@ export function useGraphEdits(baseNodes: BaseNode[], baseEdges: BaseEdge[], pers
     }
   }
   function rename(id: string, label: string) { setLabels(prev => ({ ...prev, [id]: label })) }
+  function setLabelEn(id: string, value: string) { setLabelEns(prev => ({ ...prev, [id]: value })) }
+  function setDefinition(id: string, value: string) { setDefinitions(prev => ({ ...prev, [id]: value })) }
   function resize(id: string, size: number) { setSizes(prev => ({ ...prev, [id]: size })) }
   function recolor(id: string, color: string) { setColors(prev => ({ ...prev, [id]: color })) }
 
@@ -143,7 +151,9 @@ export function useGraphEdits(baseNodes: BaseNode[], baseEdges: BaseEdge[], pers
     try {
       const allBase = [...baseNodes, ...extraNodes]
       const nodeEdits = allBase.map(n => ({
-        nodeId: n.id, label: labels[n.id] ?? n.label, kind: n.kind, group: n.group,
+        nodeId: n.id, label: labels[n.id] ?? n.label,
+        labelEn: labelEns[n.id], definition: definitions[n.id],
+        kind: n.kind, group: n.group,
         x: Math.round(positions[n.id]?.x ?? n.x ?? 0),
         y: Math.round(positions[n.id]?.y ?? n.y ?? 0),
         size: sizes[n.id], color: colors[n.id],
@@ -162,13 +172,14 @@ export function useGraphEdits(baseNodes: BaseNode[], baseEdges: BaseEdge[], pers
   async function reset() {
     await persist.reset()
     setPositions({ ...(layoutPositions || {}) })
-    setLabels({}); setSizes({}); setColors({})
+    setLabels({}); setLabelEns({}); setDefinitions({}); setSizes({}); setColors({})
     setExtraNodes([]); setExtraEdges([]); setRemoved([]); setRemovedEdges([])
   }
 
   return {
-    positions, setPositions, labels, sizes, colors,
+    positions, setPositions, labels, labelEns, definitions, sizes, colors,
     nodes, edges, saving, nodeMap: useMemo(() => Object.fromEntries(nodes.map(n => [n.id, n])), [nodes]),
-    addNode, removeNode, addEdge, removeEdge, rename, resize, recolor, save, reset,
+    addNode, removeNode, addEdge, removeEdge, rename, setLabelEn, setDefinition,
+    resize, recolor, save, reset,
   }
 }

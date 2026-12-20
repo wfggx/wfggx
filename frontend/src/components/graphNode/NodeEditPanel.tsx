@@ -2,6 +2,7 @@
  *  视图与语义网共用，作为"可编辑灵活组件"的控制区。 */
 import { useState } from 'react'
 import { Pencil, Plus, Trash2, Link2, Save, RotateCcw } from 'lucide-react'
+import NodeDataBinding from './NodeDataBinding'
 
 export type EditableNode = {
   id: string
@@ -14,7 +15,8 @@ export type EditableNode = {
 
 export default function NodeEditPanel({ nodes, selected, labels, sizes, colors,
   onRename, onResize, onRecolor, onAddNode, onRemoveNode, onAddLink, onRemoveLink,
-  links, onSave, onReset, saving, title = '节点关系编辑' }: {
+  links, onSave, onReset, saving, title = '节点关系编辑',
+  viewCode, labelEns, definitions, onSetLabelEn, onSetDefinition }: {
   nodes: EditableNode[]
   selected: string | null
   labels: Record<string, string>
@@ -32,6 +34,11 @@ export default function NodeEditPanel({ nodes, selected, labels, sizes, colors,
   onReset: () => void
   saving: boolean
   title?: string
+  viewCode?: string
+  labelEns?: Record<string, string>
+  definitions?: Record<string, string>
+  onSetLabelEn?: (id: string, value: string) => void
+  onSetDefinition?: (id: string, value: string) => void
 }) {
   const [newLabel, setNewLabel] = useState('')
   const [from, setFrom] = useState('')
@@ -93,6 +100,17 @@ export default function NodeEditPanel({ nodes, selected, labels, sizes, colors,
         </div>
       )}
 
+      {sel && viewCode && onSetLabelEn && onSetDefinition && (
+        <NodeDataBinding
+          viewCode={viewCode}
+          nodeId={sel.id}
+          labelEn={labelEns?.[sel.id]}
+          definition={definitions?.[sel.id]}
+          onSetLabelEn={v => onSetLabelEn(sel.id, v)}
+          onSetDefinition={v => onSetDefinition(sel.id, v)}
+        />
+      )}
+
       {links.filter(l => l.manual).length > 0 && (
         <div className="node-edit-links mt-4">
           <span className="text-xs text-muted">手工关系：</span>
@@ -112,7 +130,7 @@ export default function NodeEditPanel({ nodes, selected, labels, sizes, colors,
           <Save size={13} /> {saving ? '保存中…' : '保存修订'}
         </button>
         <button className="btn" onClick={onReset}><RotateCcw size={13} /> 恢复默认</button>
-        <span className="text-xs text-muted">修订保存在投影之上，不改写抽取源数据</span>
+        <span className="text-xs text-muted">已绑定节点改名/英文名/定义将同步回写知识库数据本体；抽取源证据不被覆盖</span>
       </div>
     </div>
   )

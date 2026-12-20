@@ -12,10 +12,11 @@ from app.core.errors import ok
 from app.db.session import get_db
 from app.domain.services import capabilities_service as svc
 from app.domain.services import audit_service, projection_service, translation_service
-from app.domain.services import view_edit_validation
+from app.domain.services import view_data_sync, view_edit_validation
 from app.infrastructure.repositories import capabilities_repo as repo, view_edit_repo
+from app.infrastructure.repositories import view_binding_repo as view_bindings
 from app.schemas.capabilities import (
-    AttributesPatch, BatchOntologyBody, TermCreate, TermExtractionCreate, TermUpdate,
+    AttributesPatch, BatchOntologyBody, NodeBindingBody, TermCreate, TermExtractionCreate, TermUpdate,
     ToInstancesBody, ToTermsBody, TranslationGenerate, TranslationUpdate, ViewEditsBody,
 )
 
@@ -319,14 +320,18 @@ def save_view_edits(
     validation = view_edit_validation.validate_or_raise(db, body.nodes, body.edges)
     before = view_edit_repo.load(db, view_code)
     after = view_edit_repo.save(db, view_code, body.nodes, body.edges, user.id)
-    audit_after = {**after, "_validation": {"conforms": validation.conforms,
-                   "violations": [v.__dict__ for v in validation.violations]}}
+    # 同步回写实例数据本体：已绑定/有主键的节点改名与关系变更真正写回知识库
+    sync = view_data_sync.sync_edits(db, view_code, body.nodes, body.edges, user.id)
+    audit_after = {**after,
+                   "_validation": {"conforms": validation.conforms,
+                   "violations": [v.__dict__ for v in validation.violations]},
+                   "_dataSync": sync.to_dict()}
     audit_service.record(
         db, user.id, user.username, "view_edits_save", "dodaf_view",
         resource_id=view_code, before=before, after=audit_after, clearance=0,
     )
     db.commit()
-    return ok(after)
+    return ok({**after, "dataSync": sync.to_dict()})
 
 
 @router.post("/views/{view_code}/edits/reset")
@@ -343,6 +348,58 @@ def reset_view_edits(
     )
     db.commit()
     return ok({"nodes": [], "edges": []})
+
+
+# ---------- 视图节点 → 知识库对象绑定 ----------
+@router.get("/views/{view_code}/bindings")
+def get_view_bindings(
+    view_code: str,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """读取视图节点绑定映射（节点 → 实例/本体/术语）。"""
+    return ok({"bindings": view_bindings.load(db, view_code)})
+
+
+@router.post("/views/{view_code}/bindings")
+def bind_view_node(
+    view_code: str,
+    body: NodeBindingBody,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_role_at_least("engineer")),
+):
+    """把无主键节点绑定到已有实例/本体/术语，之后编辑即改数据本体。"""
+    if body.objectType not in ("instance", "ontology", "term"):
+        from app.core.errors import BadRequestError
+        raise BadRequestError("objectType 须为 instance / ontology / term")
+    if not view_bindings.object_exists(db, body.objectType, body.objectId):
+        from app.core.errors import NotFoundError
+        raise NotFoundError("绑定的知识库对象不存在或已删除")
+    label = view_bindings.object_label(db, body.objectType, body.objectId)
+    result = view_bindings.bind(db, view_code, body.nodeId, body.objectType,
+                                body.objectId, label, user.id)
+    audit_service.record(
+        db, user.id, user.username, "view_node_bind", "dodaf_view",
+        resource_id=view_code, before=None, after=result, clearance=0,
+    )
+    db.commit()
+    return ok(result)
+
+
+@router.delete("/views/{view_code}/bindings/{node_id}")
+def unbind_view_node(
+    view_code: str,
+    node_id: str,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_role_at_least("engineer")),
+):
+    removed = view_bindings.unbind(db, view_code, node_id)
+    audit_service.record(
+        db, user.id, user.username, "view_node_unbind", "dodaf_view",
+        resource_id=view_code, before={"nodeId": node_id}, after={"removed": removed}, clearance=0,
+    )
+    db.commit()
+    return ok({"removed": removed})
 
 
 # ---------- 全要素语义网 ----------
@@ -364,18 +421,21 @@ def save_graph_edits(
     db: Session = Depends(get_db),
     user: CurrentUser = Depends(require_role_at_least("engineer")),
 ):
-    """保存语义网人工编辑层（投影修订，不改写抽取源数据）。写入前经实例数据校核。"""
+    """保存语义网人工编辑层：投影修订 + 已绑定节点的数据本体回写。写入前经实例数据校核。"""
     validation = view_edit_validation.validate_or_raise(db, body.nodes, body.edges)
     before = view_edit_repo.load(db, SEMANTIC_EDIT_KEY)
     after = view_edit_repo.save(db, SEMANTIC_EDIT_KEY, body.nodes, body.edges, user.id)
-    audit_after = {**after, "_validation": {"conforms": validation.conforms,
-                   "violations": [v.__dict__ for v in validation.violations]}}
+    sync = view_data_sync.sync_edits(db, SEMANTIC_EDIT_KEY, body.nodes, body.edges, user.id)
+    audit_after = {**after,
+                   "_validation": {"conforms": validation.conforms,
+                   "violations": [v.__dict__ for v in validation.violations]},
+                   "_dataSync": sync.to_dict()}
     audit_service.record(
         db, user.id, user.username, "graph_edits_save", "semantic_graph",
         resource_id=SEMANTIC_EDIT_KEY, before=before, after=audit_after, clearance=0,
     )
     db.commit()
-    return ok(after)
+    return ok({**after, "dataSync": sync.to_dict()})
 
 
 @router.post("/graph/edits/reset")
