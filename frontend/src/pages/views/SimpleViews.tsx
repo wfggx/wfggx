@@ -1,10 +1,16 @@
-/** DoDAF 标准展示形式的纯渲染器：统计 / 表格 / 矩阵 / 序列 / 时序 / 状态机 / 实体关系。 */
-import { useEffect, useState } from 'react'
+/** DoDAF 标准展示形式的渲染器：统计 / 表格 / 矩阵 / 序列 / 时序 / 状态机 / 实体关系。
+ *  图形类视图（矩阵/序列/时序/状态机/ER）的图形元素接入 useViewShapes，可拖动/编辑/增删。 */
+import { useEffect, useMemo, useState } from 'react'
 import { Grid3x3, Link2, BarChart3, Network, Play, Pause } from 'lucide-react'
 import { Empty } from '@/components/ui'
+import { useViewShapes } from '@/components/graphNode/useViewShapes'
+import { ViewEditToolbar, ViewEditPanel } from '@/components/graphNode/ViewEditControls'
+import type { BaseNode, BaseEdge } from '@/components/graphNode/useGraphEdits'
 import type {
   StatsData, TableData, MatrixData, SequenceData, TimelineData, StateData, ERData,
 } from './shared'
+
+type ShapeProps = { code?: string; editable?: boolean; reload?: () => void }
 
 export function StatsView({ data }: { data: StatsData }) {
   if (!data?.cards) return <Empty text="暂无统计数据" />
@@ -67,29 +73,65 @@ export function TableView({ data }: { data: TableData }) {
   )
 }
 
-export function MatrixView({ data }: { data: MatrixData }) {
-  if (!data?.rows || !data.cols) return <Empty text="暂无矩阵数据" />
+export function MatrixView({ data, code = '', editable, reload }: { data: MatrixData } & ShapeProps) {
   const cellBg = ['var(--color-signal)', 'var(--color-data-primary)', 'var(--color-surface-muted)', 'var(--color-border)']
   const cellFg = ['var(--color-accent-on)', 'var(--color-accent-on)', 'var(--color-fg)', 'var(--color-fg-2)']
+  const rows = data?.rows || [], cols = data?.cols || [], cells = data?.cells || []
+  // 矩阵单元格作为可编辑节点：label=值, size=级别(0-3)，点击切换级别、双击改值
+  const elements = useMemo<BaseNode[]>(() => cells.map(c => ({
+    id: `cell:${c.row}::${c.col}`, label: c.value, kind: 'cell', x: 0, y: 0,
+  })), [cells])
+  const S = useViewShapes({ code, enabled: !!editable, reload, elements, relations: [], W: 100, H: 100, title: '矩阵单元格' })
+  if (!data?.rows || !data.cols) return <Empty text="暂无矩阵数据" />
+
+  const cellId = (r: string, c: string) => `cell:${r}::${c}`
+  const editedCount = elements.filter(n => S.isEdited(n.id)).length
+
   return (
     <div className="card">
-      <div className="card-title"><Grid3x3 size={14} style={{ verticalAlign: 'middle' }} /> 矩阵视图（{data.rows.length}×{data.cols.length}）</div>
+      <div className="card-title"><Grid3x3 size={14} style={{ verticalAlign: 'middle' }} /> 矩阵视图（{rows.length}×{cols.length}）</div>
+      <div className="row" style={{ gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
+        <span className="text-xs text-muted">{editable ? '点击单元格切换级别 · 双击编辑值' : '矩阵展示'}</span>
+        {editedCount > 0 && <span className="badge badge-warn">{editedCount} 处已修订</span>}
+        {editable && (
+          <>
+            <button className="btn btn-sm" onClick={S.save}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/></svg> 保存</button>
+            <button className="btn btn-sm" onClick={S.reset}>恢复原始</button>
+          </>
+        )}
+      </div>
       <div style={{ overflow: 'auto', maxHeight: 560 }}>
         <table className="data-table" style={{ borderCollapse: 'collapse' }}>
           <thead><tr>
-            <th style={{ position: 'sticky', left: 0, background: 'var(--color-surface)' }}>{data.rowLabel}＼{data.colLabel}</th>
-            {data.cols.map(c => <th key={c} style={{ textAlign: 'center' }}>{c}</th>)}
+            <th style={{ position: 'sticky', left: 0, background: 'var(--color-surface)', zIndex: 1 }}>{data.rowLabel}＼{data.colLabel}</th>
+            {cols.map(c => <th key={c} style={{ textAlign: 'center' }}>{c}</th>)}
           </tr></thead>
-          <tbody>{data.rows.map(r => (
+          <tbody>{rows.map(r => (
             <tr key={r}>
-              <td style={{ position: 'sticky', left: 0, background: 'var(--color-surface)', fontWeight: 600 }}>{r}</td>
-              {data.cols.map(c => {
-                const cell = data.cells.find(x => x.row === r && x.col === c)
-                const lv = cell?.level ?? 3
+              <td style={{ position: 'sticky', left: 0, background: 'var(--color-surface)', zIndex: 1, fontWeight: 600 }}>{r}</td>
+              {cols.map(c => {
+                const cell = cells.find(x => x.row === r && x.col === c)
+                if (!cell) return <td key={c} style={{ textAlign: 'center', minWidth: 72 }}>—</td>
+                const id = cellId(r, c)
+                const lv = S.sz(id, cell.level ?? 3)
+                const value = S.lab(id, cell.value)
                 return (
-                  <td key={c} style={{ textAlign: 'center', background: cellBg[lv], color: cellFg[lv],
-                    minWidth: 72, fontSize: 12 }}>
-                    {cell?.value ?? '—'}
+                  <td key={c}
+                    className={editable ? 'matrix-cell-editable' : ''}
+                    title={editable ? '点击切换级别，双击编辑值' : undefined}
+                    onClick={() => {
+                      if (!editable) return
+                      S.setSelected(id)
+                      S.g.resize(id, (lv + 1) % 4)
+                    }}
+                    onDoubleClick={() => {
+                      if (!editable) return
+                      const next = window.prompt('编辑单元格值', value)
+                      if (next != null) S.g.rename(id, next.trim() || '—')
+                    }}
+                    style={{ textAlign: 'center', background: cellBg[lv], color: cellFg[lv],
+                      minWidth: 72, fontSize: 12, cursor: editable ? 'pointer' : 'default' }}>
+                    {value}
                   </td>
                 )
               })}
@@ -109,26 +151,37 @@ export function MatrixView({ data }: { data: MatrixData }) {
   )
 }
 
-export function SequenceView({ data }: { data: SequenceData }) {
+export function SequenceView({ data, code = '', editable, reload }: { data: SequenceData } & ShapeProps) {
   const [playing, setPlaying] = useState(false)
   const [started, setStarted] = useState(false)
   const [step, setStep] = useState(0)
-  if (!data?.lifelines || !data.messages) return <Empty text="暂无序列图数据" />
-  const lanes = data.lifelines
-  const W = 640, headH = 46, rowH = 42, laneW = W / lanes.length
-  const H = headH + data.messages.length * rowH + 24
-  const xOf = (name: string) => lanes.indexOf(name) * laneW + laneW / 2
-  const maxStep = data.messages.length
+  const lanes = data?.lifelines || []
+  const messages = data?.messages || []
+  const W = 640, headH = 46, rowH = 42, laneW = W / Math.max(1, lanes.length)
+  const H = headH + messages.length * rowH + 24
+  // 生命线作为可拖动节点（x 可调），消息标签作为可编辑节点（label 可改）
+  const elements = useMemo<BaseNode[]>(() => [
+    ...lanes.map((l, i) => ({ id: `lane:${l}`, label: l, kind: 'lifeline', x: i * laneW + laneW / 2, y: 21 })),
+    ...messages.map(m => ({ id: `msg:${m.id}`, label: m.label, kind: 'message', x: 0, y: 0 })),
+  ], [lanes, messages, laneW])
+  const S = useViewShapes({ code, enabled: !!editable, reload, elements, relations: [], W, H, title: '序列元素' })
+  const maxStep = messages.length
   const shown = started ? (step % (maxStep + 1)) : maxStep
   useEffect(() => {
     if (!playing) return
     const t = window.setInterval(() => setStep(s => (s + 1) % (maxStep + 1)), 1100)
     return () => window.clearInterval(t)
   }, [playing, maxStep])
+  if (!data?.lifelines || !data.messages) return <Empty text="暂无序列图数据" />
+
+  const xOf = (name: string) => {
+    const p = S.g.positions[`lane:${name}`]
+    return p ? p.x : lanes.indexOf(name) * laneW + laneW / 2
+  }
   return (
     <div className="card">
-      <div className="card-title"><Link2 size={14} style={{ verticalAlign: 'middle' }} /> 序列图 / 事件追踪（{data.messages.length} 条消息）</div>
-      <div className="row" style={{ gap: 8, marginBottom: 8 }}>
+      <div className="card-title"><Link2 size={14} style={{ verticalAlign: 'middle' }} /> 序列图 / 事件追踪（{messages.length} 条消息）</div>
+      <div className="row" style={{ gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
         <button className="btn btn-sm" onClick={() => { setStarted(true); setPlaying(v => !v) }}>
           {playing ? <Pause size={13} /> : <Play size={13} />}{playing ? '暂停' : '播放流转'}
         </button>
@@ -136,61 +189,104 @@ export function SequenceView({ data }: { data: SequenceData }) {
         {started && <button className="btn btn-sm" onClick={() => { setStarted(false); setPlaying(false); setStep(0) }}>显示全部</button>}
         <span className="badge badge-ok">步骤 {shown}/{maxStep}</span>
         {data.note && <span className="text-xs text-muted">{data.note}</span>}
+        <ViewEditToolbar S={S} label="序列元素" />
       </div>
       <div style={{ overflow: 'auto' }}>
-        <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', background: 'var(--color-surface-muted)', borderRadius: 'var(--radius-md)' }}>
-          {lanes.map((l, i) => (
-            <g key={l}>
-              <rect x={i * laneW + 4} y={6} width={laneW - 8} height={30} rx={4}
-                fill="var(--color-data-primary)" />
-              <text x={i * laneW + laneW / 2} y={25} textAnchor="middle" fontSize="10"
-                fill="var(--color-accent-on)">{l}</text>
-              <line x1={i * laneW + laneW / 2} y1={36} x2={i * laneW + laneW / 2} y2={H - 8}
-                stroke="var(--color-border-strong)" strokeDasharray="4 4" opacity={0.7} />
-            </g>
-          ))}
-          {data.messages.slice(0, shown).map((m, i) => {
+        <svg viewBox={`0 0 ${W} ${H}`} {...S.svgProps()} style={{ width: '100%', background: 'var(--color-surface-muted)', borderRadius: 'var(--radius-md)', touchAction: 'none', cursor: S.editMode ? (S.nodeDrag.draggingId ? 'grabbing' : 'grab') : 'default' }}>
+          {lanes.map((l) => {
+            const p = S.g.positions[`lane:${l}`] || { x: lanes.indexOf(l) * laneW + laneW / 2, y: 21 }
+            return (
+              <g key={l}>
+                <rect x={p.x - laneW / 2 + 4} y={6} width={laneW - 8} height={30} rx={4}
+                  fill={S.col(`lane:${l}`, 'var(--color-data-primary)')} {...S.nodeId(`lane:${l}`)}
+                  onDoubleClick={() => {
+                    if (!S.editMode) return
+                    S.setSelected(`lane:${l}`)
+                    const next = window.prompt('重命名生命线', S.lab(`lane:${l}`, l))
+                    if (next != null && next.trim()) S.g.rename(`lane:${l}`, next.trim())
+                  }} />
+                <text x={p.x} y={25} textAnchor="middle" fontSize="10" fill="var(--color-accent-on)" pointerEvents="none">{S.lab(`lane:${l}`, l).slice(0, 8)}</text>
+                <line x1={p.x} y1={36} x2={p.x} y2={H - 8}
+                  stroke="var(--color-border-strong)" strokeDasharray="4 4" opacity={0.7} />
+              </g>
+            )
+          })}
+          {messages.slice(0, shown).map((m, i) => {
             const y = headH + i * rowH
             const x1 = xOf(m.from), x2 = xOf(m.to)
             const left = Math.min(x1, x2)
             const dir = x2 >= x1 ? 1 : -1
+            const midId = `msg:${m.id}`
             return (
               <g key={m.id}>
                 <line x1={x1} y1={y} x2={x2} y2={y} stroke="var(--color-signal)" strokeWidth={1.8}
                   strokeDasharray={m.kind === 'dashed' ? '5 3' : undefined} />
                 <polygon points={`${x2},${y} ${x2 - dir * 8},${y - 4} ${x2 - dir * 8},${y + 4}`}
                   fill="var(--color-signal)" />
-                <text x={(x1 + x2) / 2} y={y - 7} textAnchor="middle" fontSize="9" fill="var(--color-fg)">{m.label}</text>
-                <text x={left + 2} y={y + 12} fontSize="8" fill="var(--color-fg-2)">{m.time}</text>
+                <text x={(x1 + x2) / 2} y={y - 7} textAnchor="middle" fontSize="9" fill="var(--color-fg)"
+                  {...S.nodeId(midId)} onDoubleClick={() => {
+                    if (!S.editMode) return
+                    S.setSelected(midId)
+                    const next = window.prompt('编辑消息', S.lab(midId, m.label))
+                    if (next != null) S.g.rename(midId, next.trim())
+                  }}>{S.lab(midId, m.label)}</text>
+                <text x={left + 2} y={y + 12} fontSize="8" fill="var(--color-fg-2)" pointerEvents="none">{m.time}</text>
               </g>
             )
           })}
         </svg>
       </div>
+      {S.editMode && <ViewEditPanel S={S} title="序列元素编辑" />}
     </div>
   )
 }
 
-export function TimelineView({ data }: { data: TimelineData }) {
-  if (!data?.lanes || !data.items) return <Empty text="暂无时序图数据" />
+export function TimelineView({ data, code = '', editable, reload }: { data: TimelineData } & ShapeProps) {
   const W = 680, labelW = 96, rowH = 40, headH = 30, top = 44
   const scaleW = W - labelW - 16
-  const H = top + data.lanes.length * rowH + 40
-  const xOf = (t: number) => labelW + (t / data.scaleMax) * scaleW
+  const lanes = data?.lanes || [], items = data?.items || [], milestones = data?.milestones || []
+  const scaleMax = data?.scaleMax || 10
+  const H = top + lanes.length * rowH + 40
+  const xOf = (t: number) => labelW + (t / scaleMax) * scaleW
   const colors = ['var(--color-data-primary)', 'var(--color-signal)', 'var(--color-accent)', 'var(--color-data-secondary)']
+  // 阶段条目作为可拖动节点：x=条中心，双击改标签；里程碑也可拖动
+  const elements = useMemo<BaseNode[]>(() => [
+    ...items.map((it, i) => {
+      const li = Math.max(0, lanes.indexOf(it.lane))
+      return { id: `item:${i}:${it.lane}:${it.start}`, label: it.label, kind: 'item',
+        x: xOf((it.start + it.end) / 2), y: top + li * rowH + rowH / 2 - 4 }
+    }),
+    ...milestones.map((m, i) => ({ id: `mile:${i}:${m.at}`, label: m.label, kind: 'milestone', x: xOf(m.at), y: H - 12 })),
+  ], [items, milestones, lanes, scaleMax])
+  const S = useViewShapes({ code, enabled: !!editable, reload, elements, relations: [], W, H, title: '时序元素' })
+  if (!data?.lanes || !data.items) return <Empty text="暂无时序图数据" />
+
+  // 用拖动后的中心 x 反算条目起点（保持时长）
+  const itemX = (it: typeof items[number], i: number) => {
+    const id = `item:${i}:${it.lane}:${it.start}`
+    const p = S.g.positions[id]
+    const center = p ? p.x : xOf((it.start + it.end) / 2)
+    return center - Math.max(10, xOf(it.end) - xOf(it.start)) / 2
+  }
+  const mileX = (m: typeof milestones[number], i: number) => {
+    const id = `mile:${i}:${m.at}`
+    return S.g.positions[id]?.x ?? xOf(m.at)
+  }
+
   return (
     <div className="card">
-      <div className="card-title"><BarChart3 size={14} style={{ verticalAlign: 'middle' }} /> 时序图 / 阶段进度（{data.lanes.length} 条泳道）</div>
+      <div className="card-title"><BarChart3 size={14} style={{ verticalAlign: 'middle' }} /> 时序图 / 阶段进度（{lanes.length} 条泳道）</div>
       {data.note && <div className="text-xs text-muted mb-4">{data.note}</div>}
+      <div className="row" style={{ gap: 8, marginBottom: 8 }}><ViewEditToolbar S={S} label="时序元素" /></div>
       <div style={{ overflow: 'auto' }}>
-        <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', background: 'var(--color-surface-muted)', borderRadius: 'var(--radius-md)' }}>
-          {Array.from({ length: data.scaleMax + 1 }, (_, t) => (
+        <svg viewBox={`0 0 ${W} ${H}`} {...S.svgProps()} style={{ width: '100%', background: 'var(--color-surface-muted)', borderRadius: 'var(--radius-md)', touchAction: 'none', cursor: S.editMode ? (S.nodeDrag.draggingId ? 'grabbing' : 'grab') : 'default' }}>
+          {Array.from({ length: scaleMax + 1 }, (_, t) => (
             <g key={t}>
               <line x1={xOf(t)} y1={headH} x2={xOf(t)} y2={H - 30} stroke="var(--color-border)" opacity={0.5} />
               <text x={xOf(t)} y={headH - 6} textAnchor="middle" fontSize="9" fill="var(--color-fg-2)">T+{t}</text>
             </g>
           ))}
-          {data.lanes.map((lane, li) => {
+          {lanes.map((lane, li) => {
             const y = top + li * rowH
             return (
               <g key={lane}>
@@ -198,130 +294,179 @@ export function TimelineView({ data }: { data: TimelineData }) {
                 <text x={8} y={y + 18} fontSize="10" fill="var(--color-fg)">{lane}</text>
                 <line x1={labelW} y1={y + rowH / 2 - 4} x2={W - 12} y2={y + rowH / 2 - 4}
                   stroke="var(--color-border)" opacity={0.4} />
-                {data.items.filter(it => it.lane === lane).map((it, k) => (
-                  <g key={k}>
-                    <rect x={xOf(it.start)} y={y + 2} width={Math.max(10, xOf(it.end) - xOf(it.start))}
-                      height={rowH - 12} rx={4} fill={colors[li % colors.length]} opacity={0.88} />
-                    <text x={xOf(it.start) + 4} y={y + 16} fontSize="8" fill="var(--color-accent-on)">{it.label.slice(0, 12)}</text>
-                  </g>
-                ))}
+                {items.filter(it => it.lane === lane).map((it, k) => {
+                  const rawIndex = items.indexOf(it)
+                  const id = `item:${rawIndex}:${it.lane}:${it.start}`
+                  const x0 = itemX(it, rawIndex)
+                  const w = Math.max(10, xOf(it.end) - xOf(it.start))
+                  return (
+                    <g key={k} {...S.nodeId(id)} onDoubleClick={() => {
+                      if (!S.editMode) return
+                      S.setSelected(id)
+                      const next = window.prompt('编辑阶段名称', S.lab(id, it.label))
+                      if (next != null) S.g.rename(id, next.trim())
+                    }}>
+                      <rect x={x0} y={y + 2} width={w} height={rowH - 12} rx={4}
+                        fill={S.col(id, colors[li % colors.length])}
+                        opacity={0.88} stroke={S.selected === id ? 'var(--color-signal)' : 'none'} strokeWidth={2} />
+                      <text x={x0 + 4} y={y + 16} fontSize="8" fill="var(--color-accent-on)" pointerEvents="none">{S.lab(id, it.label).slice(0, 12)}</text>
+                    </g>
+                  )
+                })}
               </g>
             )
           })}
-          {data.milestones.map((m, i) => (
-            <g key={i}>
-              <line x1={xOf(m.at)} y1={headH} x2={xOf(m.at)} y2={H - 26}
-                stroke="var(--color-signal)" strokeWidth={1.6} strokeDasharray="3 3" />
-              <polygon points={`${xOf(m.at)},${headH} ${xOf(m.at) - 5},${headH - 8} ${xOf(m.at) + 5},${headH - 8}`}
-                fill="var(--color-signal)" />
-              <text x={xOf(m.at) + 6} y={H - 10} fontSize="9" fill="var(--color-signal)">{m.label}</text>
-            </g>
-          ))}
+          {milestones.map((m, i) => {
+            const mx = mileX(m, i)
+            const id = `mile:${i}:${m.at}`
+            return (
+              <g key={i} {...S.nodeId(id)}>
+                <line x1={mx} y1={headH} x2={mx} y2={H - 26}
+                  stroke="var(--color-signal)" strokeWidth={1.6} strokeDasharray="3 3" />
+                <polygon points={`${mx},${headH} ${mx - 5},${headH - 8} ${mx + 5},${headH - 8}`}
+                  fill="var(--color-signal)" />
+                <text x={mx + 6} y={H - 10} fontSize="9" fill="var(--color-signal)" pointerEvents="none">{S.lab(id, m.label)}</text>
+              </g>
+            )
+          })}
         </svg>
       </div>
+      {S.editMode && <ViewEditPanel S={S} title="时序元素编辑" />}
     </div>
   )
 }
 
-export function StateView({ data }: { data: StateData }) {
+export function StateView({ data, code = '', editable, reload }: { data: StateData } & ShapeProps) {
   const [playing, setPlaying] = useState(false)
   const [step, setStep] = useState(0)
-  if (!data?.states || !data.transitions) return <Empty text="暂无状态机数据" />
   const W = 640, H = 300
-  const pos: Record<string, { x: number; y: number }> = {}
-  data.states.forEach((s, i) => {
-    const a = (i / data.states.length) * Math.PI * 2 - Math.PI / 2
-    pos[s.id] = { x: W / 2 + Math.cos(a) * 210, y: H / 2 + Math.sin(a) * 110 }
-  })
-  const trs = data.transitions
+  const states = data?.states || []
+  const trs = data?.transitions || []
+  const elements = useMemo<BaseNode[]>(() => states.map((s, i) => {
+    const a = (i / Math.max(1, states.length)) * Math.PI * 2 - Math.PI / 2
+    return { id: `s:${s.id}`, label: s.label, kind: s.initial ? 'initial' : s.final ? 'final' : 'state',
+      x: W / 2 + Math.cos(a) * 210, y: H / 2 + Math.sin(a) * 110 }
+  }), [states])
+  const relations = useMemo<BaseEdge[]>(() => trs.map(t => ({
+    source: `s:${t.from}`, target: `s:${t.to}`, relation: t.event, type: 'transition',
+  })), [trs])
+  const S = useViewShapes({ code, enabled: !!editable, reload, elements, relations, W, H, title: '状态节点' })
   const activeTo = playing || step > 0 ? trs[(step - 1 + trs.length) % trs.length]?.to : null
   useEffect(() => {
     if (!playing) return
     const t = window.setInterval(() => setStep(s => (s + 1) % (trs.length + 1)), 1100)
     return () => window.clearInterval(t)
   }, [playing, trs.length])
+  if (!data?.states || !data.transitions) return <Empty text="暂无状态机数据" />
+
   return (
     <div className="card">
-      <div className="card-title"><Network size={14} style={{ verticalAlign: 'middle' }} /> 状态机图（{data.states.length} 状态 / {trs.length} 转换）</div>
-      <div className="row" style={{ gap: 8, marginBottom: 8 }}>
+      <div className="card-title"><Network size={14} style={{ verticalAlign: 'middle' }} /> 状态机图（{states.length} 状态 / {trs.length} 转换）</div>
+      <div className="row" style={{ gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
         <button className="btn btn-sm" onClick={() => setPlaying(v => !v)}>
           {playing ? <Pause size={13} /> : <Play size={13} />}{playing ? '暂停流转' : '播放流转'}
         </button>
         {!playing && <button className="btn btn-sm" onClick={() => setStep(s => (s + 1) % (trs.length + 1))}>触发事件</button>}
         {data.note && <span className="text-xs text-muted">{data.note}</span>}
+        <ViewEditToolbar S={S} label="状态节点" />
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', background: 'var(--color-surface-muted)', borderRadius: 'var(--radius-md)' }}>
-        {trs.map((t, i) => {
-          const s = pos[t.from], e = pos[t.to]
+      <svg viewBox={`0 0 ${W} ${H}`} {...S.svgProps()} style={{ width: '100%', background: 'var(--color-surface-muted)', borderRadius: 'var(--radius-md)', touchAction: 'none', cursor: S.editMode ? (S.nodeDrag.draggingId ? 'grabbing' : 'grab') : 'default' }}>
+        {S.g.edges.map((l, i) => {
+          const s = S.g.positions[l.source], e = S.g.positions[l.target]
           if (!s || !e) return null
-          const active = activeTo === t.to
+          const active = activeTo === l.target.replace(/^s:/, '')
           const mx = (s.x + e.x) / 2, my = (s.y + e.y) / 2
           return (
             <g key={i}>
               <line x1={s.x} y1={s.y} x2={e.x} y2={e.y}
-                stroke={active ? 'var(--color-signal)' : 'var(--color-border-strong)'}
-                strokeWidth={active ? 2.6 : 1.3} opacity={active ? 1 : 0.55} />
+                stroke={active ? 'var(--color-signal)' : l.manual ? 'var(--color-accent)' : 'var(--color-border-strong)'}
+                strokeWidth={active ? 2.6 : 1.3} opacity={active ? 1 : 0.55}
+                strokeDasharray={l.manual ? '4 3' : undefined} />
               <text x={mx} y={my - 4} textAnchor="middle" fontSize="8"
-                fill={active ? 'var(--color-signal)' : 'var(--color-fg-2)'}>{t.event}</text>
+                fill={active ? 'var(--color-signal)' : 'var(--color-fg-2)'}>{l.relation}</text>
             </g>
           )
         })}
-        {data.states.map(s => {
-          const p = pos[s.id]
-          const active = activeTo === s.id
+        {S.g.nodes.map(n => {
+          const p = S.g.positions[n.id] || { x: W / 2, y: H / 2 }
+          const sid = n.id.replace(/^s:/, '')
+          const src = states.find(s => s.id === sid)
+          const active = activeTo === sid
+          const fill = active ? 'var(--color-signal)' : S.col(n.id, 'var(--color-data-primary)')
           return (
-            <g key={s.id}>
-              <rect x={p.x - 40} y={p.y - 17} width={80} height={34} rx={16}
-                fill={active ? 'var(--color-signal)' : 'var(--color-data-primary)'}
-                stroke={s.initial ? 'var(--color-accent)' : s.final ? 'var(--color-fg)' : 'none'}
-                strokeWidth={s.initial || s.final ? 2.5 : 0} />
-              <text x={p.x} y={p.y + 4} textAnchor="middle" fontSize="10" fill="var(--color-accent-on)">{s.label}</text>
-              {s.initial && <text x={p.x - 44} y={p.y - 20} fontSize="8" fill="var(--color-accent)">初始</text>}
-              {s.final && <text x={p.x - 40} y={p.y + 30} fontSize="8" fill="var(--color-fg)">终态</text>}
+            <g key={n.id} {...S.nodeId(n.id)} onDoubleClick={() => {
+              if (!S.editMode) return
+              S.setSelected(n.id)
+              const next = window.prompt('重命名状态', S.lab(n.id, n.label))
+              if (next != null && next.trim()) S.g.rename(n.id, next.trim())
+            }}>
+              <circle cx={p.x} cy={p.y} r={S.sz(n.id, 21)} fill={fill}
+                stroke={src?.initial ? 'var(--color-accent)' : src?.final ? 'var(--color-fg)' : S.selected === n.id ? 'var(--color-signal)' : 'none'}
+                strokeWidth={src?.initial || src?.final || S.selected === n.id ? 2.5 : 0}
+                opacity={0.96} />
+              <text x={p.x} y={p.y + 4} textAnchor="middle" fontSize="10" fill="var(--color-accent-on)" pointerEvents="none">{S.lab(n.id, n.label).slice(0, 7)}</text>
             </g>
           )
         })}
       </svg>
+      {S.editMode && <ViewEditPanel S={S} title="状态节点编辑" />}
     </div>
   )
 }
 
-export function ERView({ data }: { data: ERData }) {
-  if (!data?.entities || !data.relations) return <Empty text="暂无实体关系图数据" />
+export function ERView({ data, code = '', editable, reload }: { data: ERData } & ShapeProps) {
   const W = 680, H = 380
-  const pos: Record<string, { x: number; y: number }> = {}
-  data.entities.forEach((e, i) => {
-    pos[e.id] = { x: 90 + (i % 3) * 220, y: 80 + Math.floor(i / 3) * 190 }
-  })
+  const entities = data?.entities || []
+  const rels = data?.relations || []
+  const elements = useMemo<BaseNode[]>(() => entities.map((e, i) => ({
+    id: `e:${e.id}`, label: e.label, kind: 'entity',
+    x: 150 + (i % 3) * 220, y: 90 + Math.floor(i / 3) * 190,
+  })), [entities])
+  const relations = useMemo<BaseEdge[]>(() => rels.map(r => ({
+    source: `e:${r.from}`, target: `e:${r.to}`, relation: `${r.label} ${r.cardinality}`, type: 'relation',
+  })), [rels])
+  const S = useViewShapes({ code, enabled: !!editable, reload, elements, relations, W, H, title: '实体节点' })
+  if (!data?.entities || !data.relations) return <Empty text="暂无实体关系图数据" />
+
   return (
     <div className="card">
-      <div className="card-title"><Network size={14} style={{ verticalAlign: 'middle' }} /> 实体关系图（{data.entities.length} 实体 / {data.relations.length} 关系）</div>
+      <div className="card-title"><Network size={14} style={{ verticalAlign: 'middle' }} /> 实体关系图（{entities.length} 实体 / {rels.length} 关系）</div>
+      <div className="row" style={{ gap: 8, marginBottom: 8 }}><ViewEditToolbar S={S} label="实体节点" /></div>
       <div style={{ overflow: 'auto' }}>
-        <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', background: 'var(--color-surface-muted)', borderRadius: 'var(--radius-md)' }}>
-          {data.relations.map((r, i) => {
-            const s = pos[r.from], e = pos[r.to]
+        <svg viewBox={`0 0 ${W} ${H}`} {...S.svgProps()} style={{ width: '100%', background: 'var(--color-surface-muted)', borderRadius: 'var(--radius-md)', touchAction: 'none', cursor: S.editMode ? (S.nodeDrag.draggingId ? 'grabbing' : 'grab') : 'default' }}>
+          {S.g.edges.map((l, i) => {
+            const s = S.g.positions[l.source], e = S.g.positions[l.target]
             if (!s || !e) return null
             return (
               <g key={i}>
-                <line x1={s.x + 60} y1={s.y + 30} x2={e.x + 60} y2={e.y + 30}
-                  stroke="var(--color-signal)" strokeWidth={1.6} opacity={0.8} />
-                <text x={(s.x + e.x) / 2 + 60} y={(s.y + e.y) / 2 + 26} textAnchor="middle" fontSize="8"
-                  fill="var(--color-signal)">{r.label} {r.cardinality}</text>
+                <line x1={s.x} y1={s.y} x2={e.x} y2={e.y}
+                  stroke={l.manual ? 'var(--color-accent)' : 'var(--color-signal)'} strokeWidth={1.6} opacity={0.8}
+                  strokeDasharray={l.manual ? '4 3' : undefined} />
+                <text x={(s.x + e.x) / 2} y={(s.y + e.y) / 2 - 4} textAnchor="middle" fontSize="8"
+                  fill="var(--color-signal)">{l.relation}</text>
               </g>
             )
           })}
-          {data.entities.map(e => {
-            const p = pos[e.id]
-            const h = 26 + e.attrs.length * 16
+          {S.g.nodes.map(n => {
+            const p = S.g.positions[n.id] || { x: W / 2, y: H / 2 }
+            const eid = n.id.replace(/^e:/, '')
+            const src = entities.find(e => e.id === eid)
+            const h = 26 + (src?.attrs.length || 0) * 16
+            const x0 = p.x - 60, y0 = p.y - h / 2
             return (
-              <g key={e.id}>
-                <rect x={p.x} y={p.y} width={120} height={h} rx={4}
-                  fill="var(--color-surface)" stroke="var(--color-data-primary)" strokeWidth={1.5} />
-                <rect x={p.x} y={p.y} width={120} height={24} rx={4} fill="var(--color-data-primary)" />
-                <text x={p.x + 60} y={p.y + 16} textAnchor="middle" fontSize="10" fontWeight={600}
-                  fill="var(--color-accent-on)">{e.label}</text>
-                {e.attrs.map((a, k) => (
-                  <text key={k} x={p.x + 8} y={p.y + 40 + k * 16} fontSize="9"
+              <g key={n.id} {...S.nodeId(n.id)} onDoubleClick={() => {
+                if (!S.editMode) return
+                S.setSelected(n.id)
+                const next = window.prompt('重命名实体', S.lab(n.id, n.label))
+                if (next != null && next.trim()) S.g.rename(n.id, next.trim())
+              }}>
+                <rect x={x0} y={y0} width={120} height={h} rx={4}
+                  fill={S.col(n.id, 'var(--color-surface)')} stroke={S.selected === n.id ? 'var(--color-signal)' : 'var(--color-data-primary)'} strokeWidth={S.selected === n.id ? 2.5 : 1.5} />
+                <rect x={x0} y={y0} width={120} height={24} rx={4} fill="var(--color-data-primary)" />
+                <text x={p.x} y={y0 + 16} textAnchor="middle" fontSize="10" fontWeight={600}
+                  fill="var(--color-accent-on)" pointerEvents="none">{S.lab(n.id, n.label).slice(0, 9)}</text>
+                {(src?.attrs || []).map((a, k) => (
+                  <text key={k} x={x0 + 8} y={y0 + 40 + k * 16} fontSize="9" pointerEvents="none"
                     fill={a.pk ? 'var(--color-signal)' : 'var(--color-fg)'}>
                     {a.pk ? '◆ ' : '· '}{a.name} : {a.type}
                   </text>
@@ -331,6 +476,7 @@ export function ERView({ data }: { data: ERData }) {
           })}
         </svg>
       </div>
+      {S.editMode && <ViewEditPanel S={S} title="实体关系编辑" />}
     </div>
   )
 }

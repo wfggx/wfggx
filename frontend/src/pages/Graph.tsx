@@ -3,7 +3,7 @@ import { Network, Filter, Maximize2, RotateCcw, Pencil } from 'lucide-react'
 import { PageHead, Loading, ErrorBox, Empty, AsyncButton, useAsync, useToast } from '@/components/ui'
 import { graphApi } from '@/lib/api'
 import { label } from '@/lib/labels'
-import { layout, KIND_COLOR, KIND_LABEL, SKELETON_EDGES, TASK_EDGES,
+import { layout, bubbleRadius, KIND_COLOR, KIND_LABEL, SKELETON_EDGES, TASK_EDGES,
   RELATION_OPTIONS, STYLE_OPTIONS, type GNode, type GEdge, type GraphData } from './graph/graphLayout'
 import { useNodeDrag } from '@/components/graphNode/useNodeDrag'
 import { useGraphEdits } from '@/components/graphNode/useGraphEdits'
@@ -212,7 +212,11 @@ export default function Graph() {
     } catch (e) { toast((e as Error).message, 'error') }
   }
 
-  const baseRadius = (n: GNode) => n.kind === 'ontology' ? 8 : n.kind === 'task' ? 6 : n.kind === 'term' ? 5 : 3
+  const bubbleR = useMemo(
+    () => style === 'bubble' ? bubbleRadius(baseNodes as GNode[], baseEdges, W, H) : {},
+    [style, baseNodes, baseEdges]
+  )
+  const baseRadius = (n: GNode) => bubbleR[n.id] ?? (n.kind === 'ontology' ? 8 : n.kind === 'task' ? 6 : n.kind === 'term' ? 5 : 3)
 
   return (
     <div className="stack">
@@ -355,7 +359,8 @@ export default function Graph() {
                     const p = positions[n.id]
                     if (!p) return null
                     const r = edits.sizes[n.id] ?? baseRadius(n as GNode)
-                    const showLabel = (n as GNode).kind === 'ontology' || (n as GNode).kind === 'task'
+                    const showLabel = style === 'bubble' || style === 'org'
+                      || (n as GNode).kind === 'ontology' || (n as GNode).kind === 'task'
                       || selected === n.id || view.w < W * 0.5
                     const svgColor = edits.colors[n.id]
                     // type=color 需转成具体色值；此处若保存的是 CSS 变量字符串直接用

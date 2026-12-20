@@ -27,11 +27,11 @@ export function ProjectionView({ p, code, reload }: {
         <>
           {pres === 'stats' && <StatsView data={p.data as StatsData} />}
           {pres === 'table' && <TableView data={p.data as TableData} />}
-          {pres === 'matrix' && <MatrixView data={p.data as MatrixData} />}
-          {pres === 'sequence' && <SequenceView data={p.data as SequenceData} />}
-          {pres === 'timeline' && <TimelineView data={p.data as TimelineData} />}
-          {pres === 'state' && <StateView data={p.data as StateData} />}
-          {pres === 'er' && <ERView data={p.data as ERData} />}
+          {pres === 'matrix' && <MatrixView data={p.data as MatrixData} code={code} editable={p.editable && !p.isDemo} reload={reload} />}
+          {pres === 'sequence' && <SequenceView data={p.data as SequenceData} code={code} editable={p.editable && !p.isDemo} reload={reload} />}
+          {pres === 'timeline' && <TimelineView data={p.data as TimelineData} code={code} editable={p.editable && !p.isDemo} reload={reload} />}
+          {pres === 'state' && <StateView data={p.data as StateData} code={code} editable={p.editable && !p.isDemo} reload={reload} />}
+          {pres === 'er' && <ERView data={p.data as ERData} code={code} editable={p.editable && !p.isDemo} reload={reload} />}
           {(pres === 'network' || pres === 'org' || pres === 'tree' || pres === 'flow') && (
             <GraphView data={p.data as GraphData} code={code} mode={pres}
               editable={p.editable && !p.isDemo} edits={p.edits} reload={reload} />

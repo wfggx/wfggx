@@ -30,9 +30,28 @@ export const RELATION_OPTIONS = [
 ]
 export const STYLE_OPTIONS = [
   ['cluster', '分簇'], ['ring', '同心环'], ['layer', '分层'], ['radial', '辐射'], ['force', '力导向'],
+  ['bubble', '泡泡图'], ['org', '组织架构'],
 ]
 
-/** 按样式计算节点坐标。cluster 分簇 / ring 同心环 / layer 分层 / radial 辐射 / force 力导向。 */
+/** 泡泡图节点半径：按度数缩放，用于渲染层还原气泡大小。 */
+export function bubbleRadius(nodes: GNode[], edges: GEdge[], w: number, h: number): Record<string, number> {
+  const deg: Record<string, number> = {}
+  nodes.forEach(n => { deg[n.id] = 0 })
+  edges.forEach(e => {
+    if (deg[e.source] != null) deg[e.source]++
+    if (deg[e.target] != null) deg[e.target]++
+  })
+  const maxDeg = Math.max(1, ...Object.values(deg))
+  const base = Math.min(w, h) * 0.028
+  const map: Record<string, number> = {}
+  nodes.forEach(n => {
+    const boost = n.kind === 'ontology' ? 1.35 : 1
+    map[n.id] = (base + (deg[n.id] / maxDeg) * base * 2.4) * boost
+  })
+  return map
+}
+
+/** 按样式计算节点坐标。cluster 分簇 / ring 同心环 / layer 分层 / radial 辐射 / force 力导向 / bubble 泡泡图 / org 组织架构。 */
 export function layout(nodes: GNode[], edges: GEdge[], w: number, h: number,
                        style = 'cluster', rootId?: string) {
   const cx = w / 2, cy = h / 2
@@ -56,6 +75,78 @@ export function layout(nodes: GNode[], edges: GEdge[], w: number, h: number,
       const arr = groups[k] || []
       arr.forEach((n, i) => {
         pos[n.id] = { x: w * (i + 1) / (arr.length + 1), y: h * (li + 1) / (order.length + 1) }
+      })
+    })
+    return pos
+  }
+  // 泡泡图：按度数定半径，用带碰撞检测的螺旋排布，气泡不相交
+  if (style === 'bubble') {
+    const radiusMap = bubbleRadius(nodes, edges, w, h)
+    const deg: Record<string, number> = {}
+    nodes.forEach(n => { deg[n.id] = 0 })
+    edges.forEach(e => {
+      if (deg[e.source] != null) deg[e.source]++
+      if (deg[e.target] != null) deg[e.target]++
+    })
+    const radiusOf = (n: GNode) => radiusMap[n.id] ?? Math.min(w, h) * 0.028
+    const sorted = [...nodes].sort((a, b) => deg[b.id] - deg[a.id])
+    const placed: { x: number; y: number; r: number }[] = []
+    const golden = Math.PI * (3 - Math.sqrt(5))
+    sorted.forEach((n, i) => {
+      const r = radiusOf(n)
+      let spot = { x: cx, y: cy }
+      if (i > 0) {
+        let found = false
+        for (let k = 0; k < 600 && !found; k++) {
+          const a = k * golden
+          const ring = Math.sqrt(k) * Math.min(w, h) * 0.022
+          const cand = { x: cx + Math.cos(a) * ring, y: cy + Math.sin(a) * ring }
+          const ok = placed.every(p => Math.hypot(cand.x - p.x, cand.y - p.y) >= (p.r + r + 3))
+          if (ok && cand.x - r >= 6 && cand.x + r <= w - 6 && cand.y - r >= 6 && cand.y + r <= h - 6) {
+            spot = cand; found = true
+          }
+        }
+        if (!found) {
+          const a = i * golden
+          const ring = Math.min(w, h) * 0.47
+          spot = { x: cx + Math.cos(a) * ring, y: cy + Math.sin(a) * ring }
+        }
+      }
+      placed.push({ ...spot, r })
+      pos[n.id] = spot
+    })
+    return pos
+  }
+  // 组织架构图：按层级自顶向下排列，连线即汇报关系
+  if (style === 'org') {
+    const childIds = new Set(edges.map(e => e.target))
+    const roots = nodes.filter(n => !childIds.has(n.id))
+    const rootsToUse = roots.length ? roots : nodes.slice(0, 1)
+    const depth: Record<string, number> = {}
+    const queue: { id: string; d: number }[] = rootsToUse.map(n => ({ id: n.id, d: 0 }))
+    queue.forEach(q => { depth[q.id] = q.d })
+    const out: Record<string, string[]> = {}
+    edges.forEach(e => { (out[e.source] || (out[e.source] = [])).push(e.target) })
+    while (queue.length) {
+      const cur = queue.shift() as { id: string; d: number }
+      for (const nxt of out[cur.id] || []) {
+        if (depth[nxt] != null) continue
+        depth[nxt] = cur.d + 1
+        queue.push({ id: nxt, d: cur.d + 1 })
+      }
+    }
+    const maxDepth = Math.max(1, ...Object.values(depth))
+    const byDepth: Record<number, GNode[]> = {}
+    nodes.forEach(n => {
+      const d = depth[n.id] ?? maxDepth
+      ;(byDepth[d] || (byDepth[d] = [])).push(n)
+    })
+    Object.keys(byDepth).forEach(key => {
+      const d = Number(key), arr = byDepth[d]
+      const y = 40 + (d / maxDepth) * (h - 96)
+      arr.forEach((n, i) => {
+        const x = w / 2 + (i - (arr.length - 1) / 2) * Math.min(112, (w - 80) / Math.max(1, arr.length))
+        pos[n.id] = { x, y }
       })
     })
     return pos
