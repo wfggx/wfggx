@@ -7,7 +7,7 @@ import type { Viewpoint, DoDAFView } from '@/types/api'
 import { MODE_LABEL, PRESENTATION, type Projection } from './views/shared'
 import { ProjectionView } from './views/ProjectionView'
 
-export default function Views() {
+export default function Views({ embedded = false }: { embedded?: boolean }) {
   const viewpoints = useAsync(() => viewsApi.viewpoints(), [])
   const views = useAsync(() => viewsApi.views(), [])
   const [vp, setVp] = useState<number | null>(null)
@@ -27,7 +27,7 @@ export default function Views() {
     [selected, domain, dataType, link]
   )
 
-  if (viewpoints.error || views.error) return <><PageHead title="视图矩阵" /><ErrorBox message={viewpoints.error || views.error} /></>
+  if (viewpoints.error || views.error) return embedded ? <ErrorBox message={viewpoints.error || views.error} /> : <><PageHead title="视图矩阵" /><ErrorBox message={viewpoints.error || views.error} /></>
   if (!viewpoints.data || !views.data) return <Loading />
 
   const vpList: Viewpoint[] = viewpoints.data
@@ -38,7 +38,7 @@ export default function Views() {
 
   return (
     <div className="stack">
-      <PageHead title="视图矩阵" desc={`8 视角 / ${viewList.length} 个 DoDAF 视图 · 严格按 52 视图要素与展现形式投影`} />
+      {!embedded && <PageHead title="视图矩阵" desc={`8 视角 / ${viewList.length} 个 DoDAF 视图 · 严格按 52 视图要素与展现形式投影`} />}
 
       <div className="card">
         <div className="card-title"><Grid3x3 size={14} style={{ verticalAlign: 'middle' }} /> 视角与覆盖筛选</div>

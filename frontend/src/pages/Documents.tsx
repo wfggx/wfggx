@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Upload, FileText, RefreshCw, Settings2, Languages, Check } from 'lucide-react'
+import { Upload, FileText, RefreshCw, Settings2, Languages, Check, Trash2 } from 'lucide-react'
 import { PageHead, Loading, ErrorBox, Empty, Pagination, useAsync, useToast, useDebounced } from '@/components/ui'
 import { documentsApi, translationApi } from '@/lib/api'
 import type { DocumentItem } from '@/types/api'
@@ -35,6 +35,9 @@ export default function Documents() {
   const [transMethod, setTransMethod] = useState<'auto' | 'rule'>('auto')
   const [generating, setGenerating] = useState(false)
   const [genInfo, setGenInfo] = useState<Record<string, unknown> | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<DocumentItem | null>(null)
+  const [deleteImpact, setDeleteImpact] = useState<Record<string, unknown> | null>(null)
+  const [deleting, setDeleting] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const paras = useAsync(
@@ -79,6 +82,27 @@ export default function Documents() {
       if (selected === doc.id) paras.reload()
     } catch (e) { toast((e as Error).message, 'error') }
     finally { setParsing(false) }
+  }
+
+  async function askDelete(doc: DocumentItem) {
+    setDeleteTarget(doc); setDeleteImpact(null)
+    try {
+      const r = await documentsApi.deleteImpact(doc.id) as Record<string, unknown>
+      setDeleteImpact(r)
+    } catch (e) { toast((e as Error).message, 'error'); setDeleteTarget(null) }
+  }
+
+  async function doDelete() {
+    if (!deleteTarget) return
+    setDeleting(true)
+    try {
+      await documentsApi.remove(deleteTarget.id)
+      toast(`已删除文档「${deleteTarget.title}」`)
+      if (selected === deleteTarget.id) setSelected(null)
+      setDeleteTarget(null); setDeleteImpact(null)
+      list.reload()
+    } catch (e) { toast((e as Error).message, 'error') }
+    finally { setDeleting(false) }
   }
 
   async function saveAttr(key: string, value: unknown) {
@@ -164,7 +188,10 @@ export default function Documents() {
                         <td className="mono">{d.docNo || '—'}</td>
                         <td><span className="badge badge-info">{d.classificationLabel}</span></td>
                         <td className="num mono">{d.pageCount}</td>
-                        <td><button className="btn btn-sm" disabled={parsing} onClick={() => doParse(d)}><RefreshCw size={13} /> 解析</button></td>
+                        <td><span className="row" style={{ gap: 6 }}>
+                          <button className="btn btn-sm" disabled={parsing} onClick={() => doParse(d)}><RefreshCw size={13} /> 解析</button>
+                          <button className="btn btn-sm btn-danger" title="删除文档" onClick={() => askDelete(d)}><Trash2 size={13} /></button>
+                        </span></td>
                       </tr>
                     ))}</tbody>
                   </table>
@@ -264,6 +291,28 @@ export default function Documents() {
                 )}
             </div>
           )}
+        </div>
+      )}
+
+      {deleteTarget && (
+        <div className="modal-backdrop" onClick={() => setDeleteTarget(null)}>
+          <div className="modal" onClick={e => e.stopPropagation()}>
+            <div className="card-title"><Trash2 size={14} style={{ verticalAlign: 'middle', color: 'var(--color-danger)' }} /> 删除文档</div>
+            <p className="text-sm">确定删除文档「{deleteTarget.title}」吗？此操作将从文档列表隐藏，可追溯审计。</p>
+            {deleteImpact ? (
+              <div className="text-sm text-muted" style={{ marginTop: 8 }}>
+                影响评估：{String(deleteImpact.versions ?? '—')} 个版本 · {String(deleteImpact.paragraphs ?? '—')} 段落 ·
+                <b style={{ color: 'var(--color-warn)' }}> {String(deleteImpact.instances ?? '—')} 个知识实例</b> · {String(deleteImpact.evidence ?? '—')} 条证据。
+                <div style={{ marginTop: 6 }}>已沉淀的知识实例与证据将<b>保留</b>，仅文档本体被软删除。</div>
+              </div>
+            ) : <div className="text-sm text-muted">正在评估影响…</div>}
+            <div className="row" style={{ justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
+              <button className="btn btn-sm" onClick={() => setDeleteTarget(null)}>取消</button>
+              <button className="btn btn-sm btn-danger" disabled={deleting || !deleteImpact} onClick={doDelete}>
+                {deleting ? '删除中…' : '确认删除'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

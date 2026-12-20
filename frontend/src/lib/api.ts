@@ -39,6 +39,8 @@ export const documentsApi = {
   list: (params?: Record<string, string | number>) =>
     api.get<Paged<DocumentItem>>('/documents', params),
   get: (id: number) => api.get<DocumentItem>(`/documents/${id}`),
+  deleteImpact: (id: number) => api.post<Record<string, unknown>>(`/documents/${id}/delete-impact`, {}),
+  remove: (id: number) => api.del<Record<string, unknown>>(`/documents/${id}`),
   paragraphs: (id: number, params?: Record<string, string | number>) =>
     api.get<Paged<Paragraph>>(`/documents/${id}/paragraphs`, params),
   importFile: (file: File, title: string, classification: number, docNo?: string) => {

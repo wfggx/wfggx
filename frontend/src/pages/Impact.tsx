@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Search, Eye, Network } from 'lucide-react'
+import { Search, Eye, Network, GitBranch, Package } from 'lucide-react'
 import { PageHead, KpiCard, Loading, Empty, useAsync, AsyncButton } from '@/components/ui'
 import { impactApi, instancesApi } from '@/lib/api'
 import { label } from '@/lib/labels'
+import SubsetPanel from '@/components/SubsetPanel'
 
 type ImpactResult = {
   analysisId: number
@@ -17,6 +18,7 @@ export default function Impact() {
   const [depth, setDepth] = useState(2)
   const [result, setResult] = useState<ImpactResult | null>(null)
   const [error, setError] = useState('')
+  const [tab, setTab] = useState<'analysis' | 'delivery'>('analysis')
 
   // 实例清单供选择（不用手输 ID）
   const instances = useAsync(
@@ -37,8 +39,19 @@ export default function Impact() {
 
   return (
     <div className="stack">
-      <PageHead title="影响分析" desc="沿本体关联遍历，评估一处变更会波及哪些知识实例与视图" />
+      <PageHead title="影响分析与知识包交付" desc="沿本体关联评估变更波及范围，并按密级裁剪生成可对外交付的知识子集" />
 
+      <div className="row" style={{ gap: 8, borderBottom: '1px solid var(--color-border)', paddingBottom: 8 }}>
+        <button className={`btn btn-sm ${tab === 'analysis' ? 'btn-primary' : ''}`} onClick={() => setTab('analysis')}>
+          <GitBranch size={13} /> 影响分析
+        </button>
+        <button className={`btn btn-sm ${tab === 'delivery' ? 'btn-primary' : ''}`} onClick={() => setTab('delivery')}>
+          <Package size={13} /> 知识包交付
+        </button>
+      </div>
+
+      {tab === 'delivery' ? <SubsetPanel /> : (
+      <>
       <div className="card">
         <div className="form-row">
           <div className="field" style={{ minWidth: 160, margin: 0 }}>
@@ -118,6 +131,8 @@ export default function Impact() {
             {nodeList.length > 100 && <div className="text-sm text-muted mt-4">仅显示前 100 个节点，共 {nodeList.length} 个。</div>}
           </div>
         </>
+      )}
+      </>
       )}
     </div>
   )

@@ -13,7 +13,7 @@ from app.api.deps import CurrentUser, get_current_user, require_role_at_least
 from app.core.errors import NotFoundError, ok
 from app.db.session import get_db
 from app.domain.clearance import CLEARANCE_LABELS
-from app.domain.services import document_service
+from app.domain.services import audit_service, document_service
 from app.infrastructure.repositories import document_repo
 from app.schemas.document import DocumentData, ImportResult, ParseResult, ProfileUpsert
 
@@ -98,6 +98,41 @@ def get_document(
     if not row:
         raise NotFoundError("文档不存在")
     return ok(_doc_dto(row))
+
+
+@router.post("/{document_id}/delete-impact")
+def delete_impact(
+    document_id: int,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_role_at_least("engineer")),
+):
+    """删除前影响评估：文档不存在时返回 404。"""
+    doc = document_repo.get_document(db, document_id, user.max_clearance)
+    if not doc:
+        raise NotFoundError("文档不存在")
+    return ok({"title": doc["title"], **document_repo.count_impact(db, document_id)})
+
+
+@router.delete("/{document_id}")
+def delete_document(
+    document_id: int,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_role_at_least("engineer")),
+):
+    """软删文档：保留版本/段落/已沉淀实例，仅从列表隐藏并写审计。"""
+    doc = document_repo.get_document(db, document_id, user.max_clearance)
+    if not doc:
+        raise NotFoundError("文档不存在")
+    impact = document_repo.count_impact(db, document_id)
+    if not document_repo.soft_delete(db, document_id):
+        raise NotFoundError("文档不存在或已删除")
+    audit_service.record(
+        db, user.id, user.username, "document_delete", "document",
+        resource_id=str(document_id), before={"title": doc["title"]},
+        after={"deleted": True, "impact": impact}, clearance=doc["classification"],
+    )
+    db.commit()
+    return ok({"id": document_id, "deleted": True, "impact": impact})
 
 
 @router.get("/{document_id}/profile")

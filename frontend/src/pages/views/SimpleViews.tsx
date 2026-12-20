@@ -1,10 +1,11 @@
 /** DoDAF 标准展示形式的渲染器：统计 / 表格 / 矩阵 / 序列 / 时序 / 状态机 / 实体关系。
  *  图形类视图（矩阵/序列/时序/状态机/ER）的图形元素接入 useViewShapes，可拖动/编辑/增删。 */
 import { useEffect, useMemo, useState } from 'react'
-import { Grid3x3, Link2, BarChart3, Network, Play, Pause } from 'lucide-react'
+import { Grid3x3, Link2, BarChart3, Network, Play, Pause, Database } from 'lucide-react'
 import { Empty } from '@/components/ui'
 import { useViewShapes } from '@/components/graphNode/useViewShapes'
 import { ViewEditToolbar, ViewEditPanel } from '@/components/graphNode/ViewEditControls'
+import NodeDataBinding from '@/components/graphNode/NodeDataBinding'
 import type { BaseNode, BaseEdge } from '@/components/graphNode/useGraphEdits'
 import type {
   StatsData, TableData, MatrixData, SequenceData, TimelineData, StateData, ERData,
@@ -92,19 +93,17 @@ export function MatrixView({ data, code = '', editable, reload }: { data: Matrix
 
   const cellId = (r: string, c: string) => `cell:${r}::${c}`
   const editedCount = elements.filter(n => S.isEdited(n.id)).length
-  // 表头编辑：双击行/列头改名，仅覆盖显示标签
-  const editHeader = (id: string, fallback: string, what: string) => {
-    if (!editable) return
-    S.setSelected(id)
-    const next = window.prompt(`编辑${what}`, S.lab(id, fallback))
-    if (next != null && next.trim()) S.g.rename(id, next.trim())
-  }
+  // 表头/单元格选中：打开内联编辑面板（含数据本体绑定），不再用 prompt
+  const selectElement = (id: string) => { if (editable) S.setSelected(id) }
+  const selNode = S.selected ? elements.find(n => n.id === S.selected) : null
+  const selIsHeader = !!selNode && (selNode.kind === 'rowhead' || selNode.kind === 'colhead')
+  const boundCount = elements.filter(n => (n.kind === 'rowhead' || n.kind === 'colhead')).length
 
   return (
     <div className="card">
       <div className="card-title"><Grid3x3 size={14} style={{ verticalAlign: 'middle' }} /> 矩阵视图（{rows.length}×{cols.length}）</div>
       <div className="row" style={{ gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
-        <span className="text-xs text-muted">{editable ? '双击行/列表头可改名 · 点击单元格切换级别 · 双击编辑值' : '矩阵展示'}</span>
+        <span className="text-xs text-muted">{editable ? '点击行/列表头编辑并绑定实例 · 点击单元格切换级别 · 双击编辑值' : '矩阵展示'}</span>
         {editedCount > 0 && <span className="badge badge-warn">{editedCount} 处已修订</span>}
         {editable && (
           <>
@@ -118,9 +117,9 @@ export function MatrixView({ data, code = '', editable, reload }: { data: Matrix
           <thead><tr>
             <th style={{ position: 'sticky', left: 0, background: 'var(--color-surface)', zIndex: 1 }}>{data.rowLabel}＼{data.colLabel}</th>
             {cols.map(c => <th key={c}
-              className={editable ? 'matrix-header-editable' : ''}
-              title={editable ? '双击编辑列头' : undefined}
-              onDoubleClick={() => editHeader(`col:${c}`, c, '列头')}
+              className={`${editable ? 'matrix-header-editable' : ''} ${S.selected === `col:${c}` ? 'matrix-header-selected' : ''}`}
+              title={editable ? '点击编辑列头并可绑定实例' : undefined}
+              onClick={() => selectElement(`col:${c}`)}
               style={{ textAlign: 'center', cursor: editable ? 'pointer' : 'default' }}>
               {S.lab(`col:${c}`, c)}
             </th>)}
@@ -129,9 +128,9 @@ export function MatrixView({ data, code = '', editable, reload }: { data: Matrix
             <tr key={r}>
               <td style={{ position: 'sticky', left: 0, background: 'var(--color-surface)', zIndex: 1, fontWeight: 600,
                 cursor: editable ? 'pointer' : 'default' }}
-                className={editable ? 'matrix-header-editable' : ''}
-                title={editable ? '双击编辑行头' : undefined}
-                onDoubleClick={() => editHeader(`row:${r}`, r, '行头')}>
+                className={`${editable ? 'matrix-header-editable' : ''} ${S.selected === `row:${r}` ? 'matrix-header-selected' : ''}`}
+                title={editable ? '点击编辑行头并可绑定实例' : undefined}
+                onClick={() => selectElement(`row:${r}`)}>
                 {S.lab(`row:${r}`, r)}
               </td>
               {cols.map(c => {
@@ -172,6 +171,37 @@ export function MatrixView({ data, code = '', editable, reload }: { data: Matrix
           </span>
         ))}
       </div>
+
+      {editable && selNode && (
+        <div className="card mt-4" style={{ borderColor: 'var(--color-accent)' }}>
+          <div className="card-title spread">
+            <span><Database size={14} style={{ verticalAlign: 'middle' }} /> 编辑{selIsHeader ? (selNode.kind === 'rowhead' ? '行表头' : '列表头') : '单元格'}：{S.lab(selNode.id, selNode.label)}</span>
+            <button className="btn btn-sm" onClick={() => S.setSelected(null)}>关闭</button>
+          </div>
+          <div className="field" style={{ maxWidth: 420 }}>
+            <label className="field-label">显示名称（保存后生效）</label>
+            <div className="row">
+              <input className="input" value={S.lab(selNode.id, selNode.label)}
+                onChange={e => S.g.rename(selNode.id, e.target.value)} />
+            </div>
+          </div>
+          {selIsHeader && (
+            <NodeDataBinding
+              viewCode={code}
+              nodeId={selNode.id}
+              labelEn={S.g.labelEns[selNode.id]}
+              definition={S.g.definitions[selNode.id]}
+              onSetLabelEn={v => S.g.setLabelEn(selNode.id, v)}
+              onSetDefinition={v => S.g.setDefinition(selNode.id, v)}
+            />
+          )}
+          <div className="text-xs text-muted" style={{ marginTop: 8 }}>
+            {selIsHeader
+              ? '绑定到实例后，改名称/英文名/定义将同步回写知识库；未绑定则仅改显示层。共 ' + boundCount + ' 个表头可绑定。'
+              : '单元格点击切换支撑级别，双击可改值。'}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

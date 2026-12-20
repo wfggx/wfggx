@@ -113,6 +113,40 @@ def get_version(db: Session, version_id: int) -> dict | None:
     return dict(row) if row else None
 
 
+def soft_delete(db: Session, doc_id: int) -> bool:
+    """软删文档：写 deleted_at。关联的版本/段落/画像保留，便于审计追溯。"""
+    now = _now()
+    r = db.execute(
+        text("UPDATE document SET deleted_at=:now, updated_at=:now "
+             "WHERE id=:id AND deleted_at IS NULL"),
+        {"id": doc_id, "now": now},
+    )
+    return r.rowcount > 0
+
+
+def count_impact(db: Session, doc_id: int) -> dict:
+    """统计文档删除影响面：版本/段落/实例/证据数量，供前端提示。"""
+    versions = [r[0] for r in db.execute(
+        text("SELECT id FROM document_version WHERE document_id=:d"), {"d": doc_id}
+    ).fetchall()]
+    if not versions:
+        return {"versions": 0, "paragraphs": 0, "instances": 0, "evidence": 0}
+    ph = ",".join(f":v{i}" for i in range(len(versions)))
+    params = {f"v{i}": v for i, v in enumerate(versions)}
+    paragraphs = db.execute(
+        text(f"SELECT COUNT(*) FROM paragraph WHERE version_id IN ({ph})"), params
+    ).scalar_one()
+    instances = db.execute(
+        text(f"SELECT COUNT(*) FROM instance WHERE version_id IN ({ph}) AND deleted_at IS NULL"), params
+    ).scalar_one()
+    evidence = db.execute(
+        text(f"SELECT COUNT(*) FROM evidence e JOIN paragraph p ON e.paragraph_id=p.id "
+             f"WHERE p.version_id IN ({ph})"), params
+    ).scalar_one()
+    return {"versions": len(versions), "paragraphs": paragraphs,
+            "instances": instances, "evidence": evidence}
+
+
 # ---------------- paragraph / structure ----------------
 
 def replace_paragraphs(db: Session, version_id: int, paragraphs: list[dict]) -> None:

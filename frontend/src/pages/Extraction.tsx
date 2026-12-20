@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react'
-import { ScanSearch, Play, Tags, Database, CheckCircle2 } from 'lucide-react'
+import { ScanSearch, Play, Tags, Database, CheckCircle2, ClipboardCheck } from 'lucide-react'
 import { PageHead, Loading, ErrorBox, Empty, AsyncButton, useAsync, useToast } from '@/components/ui'
 import { documentsApi, extractionApi, termsApi, termExtractionApi } from '@/lib/api'
 import { label } from '@/lib/labels'
+import ReviewPanel from '@/components/ReviewPanel'
 import type { ExtractionResult, DocumentItem, ExtractionJob } from '@/types/api'
 
 export default function Extraction() {
   const toast = useToast()
   const docs = useAsync(() => documentsApi.list(), [])
   const terms = useAsync(() => termsApi.list({ limit: 200 }), [])
+  const [stage, setStage] = useState<'extract' | 'review'>('extract')
   const [tab, setTab] = useState<'general' | 'term'>('general')
   const [docId, setDocId] = useState<number | null>(null)
   const [jobId, setJobId] = useState<number | null>(null)
@@ -99,11 +101,22 @@ export default function Extraction() {
 
   return (
     <div className="stack">
-      <PageHead title="要素抽取" desc="通用要素抽取 + 针对术语的定向抽取，均可批量进入术语与知识实例" />
+      <PageHead title="要素加工" desc="一条流水线完成要素抽取、候选复核与沉淀：抽取结果可直接进入复核队列裁定为知识实例" />
 
+      <div className="tabs">
+        <button className={`tab ${stage === 'extract' ? 'active' : ''}`} onClick={() => setStage('extract')}>
+          <ScanSearch size={14} /> ① 要素抽取
+        </button>
+        <button className={`tab ${stage === 'review' ? 'active' : ''}`} onClick={() => setStage('review')}>
+          <ClipboardCheck size={14} /> ② 复核裁定
+        </button>
+      </div>
+
+      {stage === 'review' ? <ReviewPanel /> : (
+      <>
       <div className="card">
         <div className="tabs">
-          <button className={`tab ${selected !== undefined && tab === 'general' ? 'active' : ''}`} onClick={() => setTab('general')}>
+          <button className={`tab ${tab === 'general' ? 'active' : ''}`} onClick={() => setTab('general')}>
             <ScanSearch size={14} /> 通用要素抽取
           </button>
           <button className={`tab ${tab === 'term' ? 'active' : ''}`} onClick={() => setTab('term')}>
@@ -213,6 +226,8 @@ export default function Extraction() {
               )}
           </div>
         </>
+      )}
+      </>
       )}
     </div>
   )

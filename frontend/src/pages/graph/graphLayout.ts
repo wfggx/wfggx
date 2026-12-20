@@ -197,9 +197,14 @@ export function layout(nodes: GNode[], edges: GEdge[], w: number, h: number,
       }
     }
     core.forEach((node, i) => { pos[node.id] = { x: p[i].x, y: p[i].y } })
+    // 超出 core 的节点：分散到多个同心环，避免全部堆在一个圆上形成白环
+    const perRing = Math.max(24, Math.ceil(Math.sqrt(rest.length) * 3))
     rest.forEach((node, i) => {
-      const a = i * golden
-      const r = Math.min(w, h) * 0.47
+      const ringIdx = Math.floor(i / perRing)
+      const inRing = i % perRing
+      const ringCount = Math.min(perRing, rest.length - ringIdx * perRing)
+      const a = (inRing / Math.max(1, ringCount)) * Math.PI * 2 + ringIdx * 0.4
+      const r = Math.min(w, h) * (0.42 + ringIdx * 0.06)
       pos[node.id] = { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r }
     })
     return pos
@@ -257,12 +262,15 @@ export function layout(nodes: GNode[], edges: GEdge[], w: number, h: number,
   const orphanKey = 'orphan'
   const realKeys = bucketKeys.filter(k => k !== orphanKey)
   const golden = Math.PI * (3 - Math.sqrt(5))
+  // 分簇中心环半径随分簇数自适应：簇越多环越大，避免簇间重叠
+  const clusterRing = Math.min(w, h) * (0.30 + Math.min(0.12, realKeys.length * 0.006))
   realKeys.forEach((key, ki) => {
     const arr = buckets[key]
     const baseA = (ki / Math.max(1, realKeys.length)) * Math.PI * 2
-    const bcx = cx + Math.cos(baseA) * Math.min(w, h) * 0.31
-    const bcy = cy + Math.sin(baseA) * Math.min(w, h) * 0.31
-    const clusterR = Math.min(w, h) * (0.075 + Math.min(0.065, arr.length * 0.0005))
+    const bcx = cx + Math.cos(baseA) * clusterRing
+    const bcy = cy + Math.sin(baseA) * clusterRing
+    // 单簇半径随规模增长，但受簇间距约束，避免互相覆盖
+    const clusterR = Math.min(w, h) * Math.min(0.11, 0.05 + arr.length * 0.0008)
     arr.forEach((n, i) => {
       const rr = Math.sqrt((i + 0.5) / Math.max(1, arr.length)) * clusterR
       const a = i * golden

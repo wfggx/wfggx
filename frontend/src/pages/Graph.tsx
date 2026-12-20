@@ -11,7 +11,7 @@ import GraphNode from '@/components/graphNode/GraphNode'
 import GraphFx from '@/components/graphNode/GraphFx'
 import NodeEditPanel from '@/components/graphNode/NodeEditPanel'
 
-export default function Graph() {
+export default function Graph({ embedded = false }: { embedded?: boolean }) {
   const toast = useToast()
   const [domain, setDomain] = useState('')
   const [layer, setLayer] = useState('')
@@ -35,6 +35,11 @@ export default function Graph() {
   const [applied, setApplied] = useState({ domain: '', layer: '', taskCode: '', keyword: '' })
   const [showWeak, setShowWeak] = useState(false)
   const [editMode, setEditMode] = useState(false)
+  // 大数据量降噪：节点类型开关 + 度数阈值（仅渲染层过滤，不改编辑数据/布局）
+  const [visibleKinds, setVisibleKinds] = useState<Record<string, boolean>>({
+    ontology: true, task: true, instance: true, term: true,
+  })
+  const [minDegree, setMinDegree] = useState(0)
 
   const data = useAsync(
     () => graphApi.data({
@@ -76,6 +81,24 @@ export default function Graph() {
     return m
   }, [nodes])
   const selectedNode = selected ? nodeById[selected] : null
+
+  // 降噪：按类型开关 + 度数阈值（编辑模式不过滤，保证可编辑全部节点）
+  const degreeMap = useMemo(() => {
+    const d: Record<string, number> = {}
+    nodes.forEach(n => { d[n.id] = 0 })
+    edges.forEach(e => {
+      if (d[e.source] != null) d[e.source]++
+      if (d[e.target] != null) d[e.target]++
+    })
+    return d
+  }, [nodes, edges])
+  const isVisible = (n: GNode) => {
+    if (editMode) return true
+    if (!visibleKinds[n.kind || '']) return false
+    if (minDegree > 0 && (degreeMap[n.id] ?? 0) < minDegree) return false
+    return true
+  }
+  const toggleKind = (k: string) => setVisibleKinds(prev => ({ ...prev, [k]: !prev[k] }))
 
   // 拖动节点：编辑模式下启用；画布平移与节点拖动共存
   const nodeDrag = useNodeDrag({
@@ -221,7 +244,7 @@ export default function Graph() {
 
   return (
     <div className="stack">
-      <PageHead
+      {!embedded && <PageHead
         title="全要素语义网"
         desc="本体节点 + 知识实例 + 术语构成一张语义网，按业务领域边界裁剪与浏览；可进入编辑模式拖动/改名/增删节点与关系"
         actions={
@@ -233,7 +256,15 @@ export default function Graph() {
             <button className="btn btn-sm" onClick={reset}><RotateCcw size={13} /> 重置</button>
           </div>
         }
-      />
+      />}
+      {embedded && (
+        <div className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>
+          <button className={`btn btn-sm ${editMode ? 'btn-primary' : ''}`} onClick={() => setEditMode(v => !v)}>
+            <Pencil size={13} /> {editMode ? '退出编辑' : '编辑节点'}
+          </button>
+          <button className="btn btn-sm" onClick={reset}><RotateCcw size={13} /> 重置</button>
+        </div>
+      )}
 
       <div className="card">
         <div className="card-title"><Filter size={14} style={{ verticalAlign: 'middle' }} /> 业务领域边界裁剪</div>
@@ -326,6 +357,13 @@ export default function Graph() {
                     <input type="checkbox" checked={showWeak} onChange={e => setShowWeak(e.target.checked)} />
                     弱关系（同本体族）
                   </label>
+                  <span className="text-xs text-muted" title="隐藏度数低于阈值的孤立节点，让大图更清晰">
+                    度数≥
+                    <select className="select" style={{ width: 52, padding: '2px 4px', marginLeft: 4 }}
+                      value={minDegree} onChange={e => setMinDegree(Number(e.target.value))}>
+                      {[0, 1, 2, 3, 5].map(d => <option key={d} value={d}>{d}</option>)}
+                    </select>
+                  </span>
                   <span className="text-xs text-muted">滚轮缩放 · {editMode ? '拖动节点改位置 · 双击改名' : '拖拽平移 · 点击节点看详情'}</span>
                 </div>
                 <svg ref={svgRef} className="kg-canvas" viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
@@ -371,6 +409,7 @@ export default function Graph() {
                   {edges.map((e, i) => {
                     const s = positions[e.source], t = positions[e.target]
                     if (!s || !t) return null
+                    if (!editMode && (!isVisible(nodeById[e.source]) || !isVisible(nodeById[e.target]))) return null
                     const touching = selected && (e.source === selected || e.target === selected)
                     const isSkeleton = SKELETON_EDGES.has(e.type || '')
                     const isManual = !!e.manual
@@ -392,7 +431,7 @@ export default function Graph() {
                   })}
                   {nodes.map(n => {
                     const p = positions[n.id]
-                    if (!p) return null
+                    if (!p || !isVisible(n as GNode)) return null
                     const r = edits.sizes[n.id] ?? baseRadius(n as GNode)
                     const showLabel = style === 'bubble' || style === 'org'
                       || (n as GNode).kind === 'ontology' || (n as GNode).kind === 'task'
@@ -420,12 +459,14 @@ export default function Graph() {
                     )
                   })}
                 </svg>
-                <div className="row mt-4" style={{ gap: 18 }}>
+                <div className="row mt-4" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <span className="text-xs text-muted">点击图例筛选类型：</span>
                   {Object.keys(KIND_LABEL).map(k => (
-                    <span key={k} className="row" style={{ gap: 6 }}>
+                    <button key={k} className={`btn btn-sm kind-filter ${visibleKinds[k] ? '' : 'kind-filter-off'}`}
+                      onClick={() => toggleKind(k)} title={`${visibleKinds[k] ? '隐藏' : '显示'}${KIND_LABEL[k]}`}>
                       <span style={{ width: 10, height: 10, borderRadius: '50%', background: KIND_COLOR[k], display: 'inline-block' }} />
-                      <span className="text-sm text-muted">{KIND_LABEL[k]}</span>
-                    </span>
+                      <span className="text-sm">{KIND_LABEL[k]}</span>
+                    </button>
                   ))}
                 </div>
               </div>

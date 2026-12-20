@@ -1,12 +1,22 @@
 import { useState } from 'react'
-import { Boxes, FileSearch, Rocket, X, Pencil, Save, Layers3 } from 'lucide-react'
+import { Boxes, FileSearch, Rocket, X, Pencil, Save, Layers3, Grid3x3, Network } from 'lucide-react'
 import { PageHead, Loading, ErrorBox, Empty, AsyncButton, Pagination, useAsync, useToast, useDebounced } from '@/components/ui'
 import { instancesApi } from '@/lib/api'
 import { label, clearanceClass } from '@/lib/labels'
+import Views from './Views'
+import Graph from './Graph'
 import type { Instance } from '@/types/api'
+
+type ViewMode = 'list' | 'matrix' | 'graph'
+const VIEW_MODES: { v: ViewMode; label: string; icon: typeof Boxes }[] = [
+  { v: 'list', label: '实例列表', icon: Boxes },
+  { v: 'matrix', label: '视图矩阵', icon: Grid3x3 },
+  { v: 'graph', label: '语义网', icon: Network },
+]
 
 export default function Instances() {
   const toast = useToast()
+  const [viewMode, setViewMode] = useState<ViewMode>('list')
   const [query, setQuery] = useState('')
   const search = useDebounced(query)
   const [page, setPage] = useState(1)
@@ -68,12 +78,25 @@ export default function Instances() {
     <div className="stack">
       <PageHead
         title="知识实例"
-        desc="浏览已沉淀的知识，查看原文证据与生命周期状态；点击行查看详情"
+        desc="同一批数据的多种展示：列表核验证据、视图矩阵看投影、语义网看关联；复用统一的人工修订与校核"
         actions={
-          <input className="input" style={{ width: 220 }} value={query}
-            onChange={e => { setQuery(e.target.value); setPage(1) }} placeholder="搜索标签…" />
+          viewMode === 'list'
+            ? <input className="input" style={{ width: 220 }} value={query}
+                onChange={e => { setQuery(e.target.value); setPage(1) }} placeholder="搜索标签…" />
+            : undefined
         }
       />
+      <div className="tabs">
+        {VIEW_MODES.map(m => (
+          <button key={m.v} className={`tab ${viewMode === m.v ? 'active' : ''}`} onClick={() => setViewMode(m.v)}>
+            <m.icon size={14} /> {m.label}
+          </button>
+        ))}
+      </div>
+
+      {viewMode !== 'list' ? (
+        viewMode === 'matrix' ? <Views embedded /> : <Graph embedded />
+      ) : (
       <div className="grid" style={{ gridTemplateColumns: detail ? '1.4fr 1fr' : '1fr' }}>
         <div className="card">
           <div className="card-title"><Boxes size={14} style={{ verticalAlign: 'middle' }} /> 实例（{instances.data?.total ?? 0}）</div>
@@ -161,6 +184,7 @@ export default function Instances() {
           </div>
         )}
       </div>
+      )}
     </div>
   )
 }
