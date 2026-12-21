@@ -38,15 +38,19 @@ export default function Login() {
           <div className="login-tagline">知识加工与体系工程管理平台 · 动态本体底座</div>
           <form className="login-form" onSubmit={submit}>
             {error && <div className="error-box">{error}</div>}
-            <button
-              type="button"
-              className="demo-account"
-              onClick={() => { setUsername('admin'); setPassword('Admin@12345'); setError('') }}
-              title="点击自动填入演示账号"
-            >
-              <span className="demo-account-label">本地演示账号（点击填入）</span>
-              <span className="demo-account-value">admin / Admin@12345</span>
-            </button>
+            {/* 演示账号仅在显式开启 VITE_DEMO_ACCOUNT=1 时显示；生产构建默认隐藏，
+                避免把默认口令暴露给客户（口令由 DEFAULT_ADMIN_PASSWORD 在服务端注入） */}
+            {import.meta.env.VITE_DEMO_ACCOUNT === '1' && (
+              <button
+                type="button"
+                className="demo-account"
+                onClick={() => { setUsername('admin'); setPassword('Admin@12345'); setError('') }}
+                title="点击自动填入演示账号"
+              >
+                <span className="demo-account-label">本地演示账号（点击填入）</span>
+                <span className="demo-account-value">admin / Admin@12345</span>
+              </button>
+            )}
             <div className="field">
               <label className="field-label">用户名</label>
               <div style={{ position: 'relative' }}>

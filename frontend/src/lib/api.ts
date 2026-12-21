@@ -198,9 +198,14 @@ export interface ProvenanceSource {
   detail: string
   extra: Record<string, unknown>
 }
+export interface ProvenanceDimension {
+  dim: string
+  present: boolean
+}
 export interface ProvenanceData {
   target: { kind: string; id: number; label: string | null }
   sources: ProvenanceSource[]
+  dimensions?: ProvenanceDimension[]
 }
 
 /** 视图矩阵 */

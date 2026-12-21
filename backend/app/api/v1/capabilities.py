@@ -99,8 +99,14 @@ def update_translation(
     if not t or t["documentId"] != document_id:
         from app.core.errors import NotFoundError
         raise NotFoundError("译文不存在")
+    before = {"status": t.get("status"), "translatedText": t.get("translatedText")}
     updated = repo.update_translation(db, document_id, translation_id,
                                       body.translated_text, body.status)
+    audit_service.record(db, user.id, user.username, "translation_update", "translation",
+                         resource_id=str(translation_id), before=before,
+                         after={"status": updated.get("status"),
+                                "translatedText": (updated.get("translatedText") or "")[:200]},
+                         clearance=0)
     db.commit()
     return ok(updated)
 
@@ -116,8 +122,13 @@ def approve_translation(
     if not t or t["documentId"] != document_id:
         from app.core.errors import NotFoundError
         raise NotFoundError("译文不存在")
+    before = {"status": t.get("status"), "translatedText": t.get("translatedText")}
     updated = repo.update_translation(db, document_id, translation_id,
                                       t["translatedText"], "approved")
+    audit_service.record(db, user.id, user.username, "translation_approve", "translation",
+                         resource_id=str(translation_id), before=before,
+                         after={"status": "approved", "translatedText": (t.get("translatedText") or "")[:200]},
+                         clearance=0)
     db.commit()
     return ok(updated)
 

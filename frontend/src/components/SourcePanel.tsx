@@ -60,6 +60,7 @@ export default function SourcePanel({ kind, id, compact = false }: {
     {data.error} <button className="btn btn-sm" onClick={() => data.reload()}>重试</button>
   </div>
   const sources = data.data?.sources || []
+  const dimensions = data.data?.dimensions || []
   if (sources.length === 0) return <div className="src-empty">暂无来源信息</div>
 
   // 按维度分组，保留首次出现顺序
@@ -69,9 +70,22 @@ export default function SourcePanel({ kind, id, compact = false }: {
     if (!g) { g = { dim: s.dim, items: [] }; groups.push(g) }
     g.items.push(s)
   }
+  const covered = dimensions.filter(d => d.present).length
 
   return (
     <div className={compact ? 'src-panel src-compact' : 'src-panel'}>
+      {dimensions.length > 0 && (
+        <div className="src-dim-map" title="统一九维来源契约：有值高亮，无值显式标注">
+          <span className="src-dim-map-title">来源维度 {covered}/{dimensions.length}</span>
+          <div className="src-dim-chips">
+            {dimensions.map(d => (
+              <span key={d.dim} className={`src-dim-chip ${d.present ? 'on' : 'off'}`}>
+                {d.present ? '✓' : '—'} {d.dim}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
       {groups.map(g => (
         <div className="src-group" key={g.dim}>
           <div className="src-group-title">

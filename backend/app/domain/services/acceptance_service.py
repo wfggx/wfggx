@@ -70,7 +70,6 @@ def dimension_completeness(db: Session) -> dict:
         "SELECT COUNT(*) FROM instance i WHERE i.deleted_at IS NULL "
         "AND EXISTS(SELECT 1 FROM instance_node_link WHERE instance_id=i.id) "
         "AND EXISTS(SELECT 1 FROM instance_view WHERE instance_id=i.id) "
-        "AND EXISTS(SELECT 1 FROM instance_node_link WHERE instance_id=i.id) "
         "AND EXISTS(SELECT 1 FROM instance_domain WHERE instance_id=i.id) "
         "AND EXISTS(SELECT 1 FROM instance_task WHERE instance_id=i.id)")
     return {"total": total, "complete": complete,

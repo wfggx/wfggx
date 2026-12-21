@@ -28,7 +28,9 @@ def audit_query(db: Session, *, max_clearance: int, page: int, limit: int,
     if date_from:
         where.append("created_at >= :df"); params["df"] = date_from
     if date_to:
-        where.append("created_at <= :dt"); params["dt"] = date_to
+        # 裸日期（YYYY-MM-DD）补全到当天 23:59:59.999999，避免漏掉整天记录
+        dt = date_to if len(date_to) > 10 else date_to + "T23:59:59.999999"
+        where.append("created_at <= :dt"); params["dt"] = dt
     wsql = " AND ".join(where)
     total = db.execute(text(f"SELECT COUNT(*) FROM audit_log WHERE {wsql}"), params).scalar_one()
     rows = db.execute(

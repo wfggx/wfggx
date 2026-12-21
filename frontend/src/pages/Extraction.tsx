@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ScanSearch, Play, Tags, Database, CheckCircle2, ClipboardCheck } from 'lucide-react'
-import { PageHead, Loading, ErrorBox, Empty, AsyncButton, useAsync, useToast } from '@/components/ui'
+import { PageHead, Loading, ErrorBox, Empty, AsyncButton, Pagination, useAsync, useToast } from '@/components/ui'
 import { documentsApi, extractionApi, termsApi, termExtractionApi } from '@/lib/api'
 import { label } from '@/lib/labels'
 import ReviewPanel from '@/components/ReviewPanel'
@@ -19,13 +19,17 @@ export default function Extraction() {
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [termSel, setTermSel] = useState<Set<string>>(new Set())
   const [termJobId, setTermJobId] = useState<number | null>(null)
+  const [resultPage, setResultPage] = useState(1)
+  const RESULT_LIMIT = 50
 
   const results = useAsync(
     () => jobId && job?.status === 'done'
-      ? extractionApi.results(jobId) as Promise<{ items: ExtractionResult[] }>
-      : Promise.resolve({ items: [] as ExtractionResult[] }),
-    [jobId, job?.status]
+      ? extractionApi.results(jobId, { page: resultPage, limit: RESULT_LIMIT }) as Promise<{ items: ExtractionResult[]; total: number }>
+      : Promise.resolve({ items: [] as ExtractionResult[], total: 0 }),
+    [jobId, job?.status, resultPage]
   )
+  // 换作业后结果页码归 1
+  useEffect(() => { setResultPage(1) }, [jobId])
 
   // 抽取是异步任务：提交后轮询状态，运行中显示进度，完成后再加载结果
   useEffect(() => {
@@ -56,7 +60,13 @@ export default function Extraction() {
       setJobId(j.id)
       setJob({ ...j, status: j.status || 'running' })
       setSelected(new Set())
-      toast('抽取任务已提交，正在处理…')
+      // 抽取为同步任务：返回时已完成，直接展示真实进度而非含糊的"提交中"
+      const prog = (j as { progress?: { done?: number; total?: number; conforms?: number } }).progress
+      if (j.status === 'done' && prog?.done != null) {
+        toast(`抽取完成：已处理 ${prog.done}/${prog.total ?? '?'} 段，合规 ${prog.conforms ?? 0} 条`)
+      } else {
+        toast('抽取任务已提交，正在处理…')
+      }
     } catch (e) { toast((e as Error).message, 'error') }
     finally { setRunning(false) }
   }
@@ -140,7 +150,7 @@ export default function Extraction() {
       {tab === 'general' ? (
         <div className="card">
           <div className="card-title">
-            <ScanSearch size={14} style={{ verticalAlign: 'middle' }} /> 抽取结果（{resultList.length}）
+            <ScanSearch size={14} style={{ verticalAlign: 'middle' }} /> 抽取结果（{results.data?.total ?? resultList.length}）
             <span className="row" style={{ float: 'right', gap: 8 }}>
               <AsyncButton className="btn btn-sm" busyText="处理中…" disabled={jobId === null || selected.size === 0}
                 onRun={() => doToTerms(false)} icon={<Tags size={13} />}>选中进术语（{selected.size}）</AsyncButton>
@@ -173,7 +183,7 @@ export default function Extraction() {
                         const s = new Set(selected); e.target.checked ? s.add(r.id) : s.delete(r.id); setSelected(s)
                       }} /></td>
                       <td className="mono text-muted">{i + 1}</td>
-                      <td>{r.label || r.text || '—'}</td>
+                      <td>{r.payload?.label || r.label || r.payload?.text || r.text || '—'}</td>
                       <td><span className="badge badge-info">{label('sourceChannel', r.sourceChannel)}</span></td>
                       <td className="mono">{r.confidence != null ? `${(r.confidence * 100).toFixed(0)}%` : '—'}</td>
                       <td>{r.conforms ? <span className="badge badge-ok">合规</span> : <span className="badge badge-warn">待核</span>}</td>
@@ -182,6 +192,9 @@ export default function Extraction() {
                 </table>
               </div>
             )}
+          {(results.data?.total ?? 0) > RESULT_LIMIT && (
+            <Pagination total={results.data?.total ?? 0} page={resultPage} limit={RESULT_LIMIT} onPage={setResultPage} />
+          )}
         </div>
       ) : (
         <>

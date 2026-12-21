@@ -114,8 +114,10 @@ def get_evidence(
     if inst["classification"] > user.max_clearance:
         raise ForbiddenError("无权限")
     rows = instance_repo.evidence_chain(db, instance_id)
-    return ok([{
+    items = [{
         "id": r["id"], "paragraphId": r["paragraph_id"], "quote": r["quote"],
         "pageNo": r["page_no"], "charStart": r["char_start"], "charEnd": r["char_end"],
         "sourceHash": r.get("source_hash"),
-    } for r in rows])
+    } for r in rows]
+    # 统一为分页信封，与前端 Paged 契约及站内其余列表端点一致
+    return ok({"items": items, "total": len(items)})

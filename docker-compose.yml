@@ -1,0 +1,36 @@
+# 条令知识工程平台 · 生产部署（单容器同源）
+# 用法：docker compose up -d --build
+# 访问：http://<服务器IP>:8765
+services:
+  doctrine-kg:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE: /api/v1
+    image: doctrine-kg:latest
+    container_name: doctrine-kg
+    restart: unless-stopped
+    ports:
+      - "8765:8765"
+    environment:
+      ENV: production
+      DEBUG: "false"
+      # 生产必须修改以下两项
+      JWT_SECRET: ${JWT_SECRET:?请在 .env 设置 JWT_SECRET（长度≥32字节）}
+      DEFAULT_ADMIN_PASSWORD: ${DEFAULT_ADMIN_PASSWORD:?请在 .env 设置 DEFAULT_ADMIN_PASSWORD}
+      DB_PATH: /app/backend/data/kg.db
+      LLM_MODE: ${LLM_MODE:-rule}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434/v1}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:1.5b}
+      MAX_CLEARANCE_LEVEL: ${MAX_CLEARANCE_LEVEL:-3}
+      SERVE_FRONTEND: "1"
+    volumes:
+      # 数据持久化：数据库、上传件、备份、日志
+      - kg-data:/app/backend/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  kg-data:
+    driver: local

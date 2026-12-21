@@ -58,7 +58,7 @@ export default function Impact() {
             <label className="field-label">目标类型</label>
             <select className="select" value={targetType} onChange={e => { setTargetType(e.target.value); setTargetId(null); setResult(null) }}>
               <option value="instance">知识实例</option>
-              <option value="node">本体节点</option>
+              <option value="ontology_node">本体节点</option>
               <option value="view">视图</option>
             </select>
           </div>
@@ -76,7 +76,7 @@ export default function Impact() {
             ) : (
               <input className="input" type="number" value={targetId ?? ''}
                 onChange={e => setTargetId(Number(e.target.value) || null)}
-                placeholder={`输入${targetType === 'node' ? '本体节点' : '视图'}编号`} />
+                placeholder={`输入${targetType === 'ontology_node' ? '本体节点' : '视图'}编号`} />
             )}
           </div>
           <div className="field" style={{ minWidth: 120, margin: 0 }}>

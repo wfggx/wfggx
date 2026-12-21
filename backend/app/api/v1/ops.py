@@ -1,7 +1,7 @@
 """运维端点（M7）：审计查询 / 指标树 / 备份管理。"""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentUser, require_role_at_least
@@ -15,7 +15,7 @@ router = APIRouter(prefix="/ops", tags=["ops"])
 
 @router.get("/audit")
 def audit_log(
-    page: int = 1, limit: int = 50,
+    page: int = Query(1, ge=1), limit: int = Query(50, ge=1, le=200),
     actor: str | None = None, action: str | None = None,
     resourceType: str | None = None,
     dateFrom: str | None = None, dateTo: str | None = None,
@@ -49,7 +49,8 @@ def snapshot(db: Session = Depends(get_db),
 def snapshots(scope: str | None = None, limit: int = 20,
               db: Session = Depends(get_db),
               _: CurrentUser = Depends(require_role_at_least("analyst"))):
-    return ok(ops_repo.list_snapshots(db, scope, limit))
+    items = ops_repo.list_snapshots(db, scope, limit)
+    return ok({"items": items, "total": len(items)})
 
 
 @router.post("/backup")
@@ -61,4 +62,5 @@ def backup_now(db: Session = Depends(get_db),
 @router.get("/backups")
 def backups(db: Session = Depends(get_db),
             _: CurrentUser = Depends(require_role_at_least("engineer"))):
-    return ok(ops_service.list_backups())
+    items = ops_service.list_backups()
+    return ok({"items": items, "total": len(items)})

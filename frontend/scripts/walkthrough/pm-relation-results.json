@@ -1,0 +1,24 @@
+{
+  "addStatus": 200,
+  "addResponse": {
+    "code": 0,
+    "data": {
+      "id": 1,
+      "sourceId": 1,
+      "targetId": 3,
+      "relationType": "reference",
+      "note": "走查临时关系"
+    },
+    "message": "ok"
+  },
+  "uiRows": 1,
+  "uiText": "出站 →关联引用ATP 3-21.21 斯特赖克旅战斗队步兵营（SBCT Infantry Battalion）走查临时关系0删除",
+  "deleteStatus": 200,
+  "deleteResponse": {
+    "code": 0,
+    "data": {
+      "deleted": true
+    },
+    "message": "ok"
+  }
+}

@@ -1,0 +1,151 @@
+[
+  {
+    "tag": "LOGIN",
+    "url": "http://127.0.0.1:5173/"
+  },
+  {
+    "tag": "DOC_LIST",
+    "docRows": 4,
+    "docHeaders": [
+      "标题",
+      "文号",
+      "密级",
+      "页数",
+      "译文",
+      "操作"
+    ],
+    "docPager": "共 4 条 · 第 1/1 页10 条/页20 条/页50 条/页100 条/页上一页下一页",
+    "transBadges": [
+      " 300 段",
+      " 300 段",
+      " 300 段"
+    ]
+  },
+  {
+    "tag": "UPLOAD_EMPTY",
+    "toast": "请选择文件"
+  },
+  {
+    "tag": "UPLOAD_BAD_EXT",
+    "toast": "暂不支持 .md 格式，支持：TXT / PDF / Word(.docx) / Excel(.xlsx)"
+  },
+  {
+    "tag": "DOC_PARAGRAPHS",
+    "rendered": 50,
+    "first": "P1·002 October 2015 ADRP 1-03 1-1",
+    "last": "P3·49United States replacement center.",
+    "pagerCount": 0
+  },
+  {
+    "tag": "DOC_ATTRIBUTES",
+    "attrInputs": 6,
+    "titleValue": "ADRP 1-03 陆军通用任务清单（Chapter 1 机动与机动战）",
+    "toast": ""
+  },
+  {
+    "tag": "DOC_TRANSLATIONS",
+    "rendered": 50,
+    "approveEnabled": 49,
+    "toast": "",
+    "title": "文档 #1 · ADRP 1-03 陆军通用任务清单（Chapter 1 机动与机动战）段落浏览 管理属性 译文管理 逐段对照 文档关系"
+  },
+  {
+    "tag": "DOC_COMPARE",
+    "rendered": 200,
+    "firstSrc": "02 October 2015 ADRP 1-03 1-1",
+    "firstTgt": "02 October 2015 ADRP 1-03 1-1",
+    "pagerCount": 0
+  },
+  {
+    "tag": "DOC_RELATIONS",
+    "emptyText": "",
+    "targetOptions": 4,
+    "toast": "请选择目标文档"
+  },
+  {
+    "tag": "DOC_DELETE_IMPACT",
+    "impactText": "删除文档确定删除文档「ADRP 1-03 陆军通用任务清单（Chapter 1 机动与机动战）」吗？此操作将从文档列表隐藏，可追溯审计。影响评估：1 个版本 · 2351 段落 · 177 个知识实例 · 1466 条证据 · 0 条文档关系。已沉淀的知识实例与证据将保留，仅文档本体被软删除。取消确认删除",
+    "confirmDisabled": false
+  },
+  {
+    "tag": "EXTRACTION_READY",
+    "selected": "1"
+  },
+  {
+    "tag": "EXTRACTION_RUN",
+    "elapsedMs": 10912,
+    "progressSeen": [
+      "选择文档并点击「启动抽取」，处理完成后自动显示结果"
+    ],
+    "resultRows": 50,
+    "resultTitle": "抽取结果（50）选中进术语（0）全部进术语",
+    "failedText": "",
+    "toast": "抽取任务已提交，正在处理…"
+  },
+  {
+    "tag": "EXTRACTION_TO_TERMS_ENTRY",
+    "buttons": [
+      "选中进术语（1）",
+      "全部进术语"
+    ]
+  },
+  {
+    "tag": "EXTRACTION_TERM_RUN",
+    "termButtonCount": 193,
+    "pickedTerms": [
+      "联合作战",
+      "联合部队"
+    ],
+    "termRows": 3,
+    "emptyTexts": [],
+    "saveInstancesDisabled": false,
+    "toast": ""
+  },
+  {
+    "tag": "ALIGN_LIST",
+    "renderedRows": 20,
+    "totalText": "共 1810 条候选",
+    "pager": "共 1810 条 · 第 1/91 页10 条/页20 条/页50 条/页100 条/页上一页下一页",
+    "firstRow": "1Maneuver Warfighting新术语（待建）新术语（待建）150%需复核待裁定采纳拒绝"
+  },
+  {
+    "tag": "ALIGN_PAGINATION",
+    "page2FirstIndex": "21"
+  },
+  {
+    "tag": "ALIGN_FILTER",
+    "matchType": "new",
+    "totalText": "共 500 条候选"
+  },
+  {
+    "tag": "ALIGN_ANALYZE",
+    "before": "共 1810 条候选",
+    "after": "共 1810 条候选",
+    "toast": ""
+  },
+  {
+    "tag": "ALIGN_DECISION",
+    "mergeButtonCount": 0,
+    "decisionBadge": "已采纳",
+    "toast": "已采纳为领域术语"
+  },
+  {
+    "tag": "CONSOLE_ERRORS",
+    "errors": [
+      "Failed to load resource: the server responded with a status of 400 (Bad Request)"
+    ]
+  },
+  {
+    "tag": "PAGE_ERRORS",
+    "errors": []
+  },
+  {
+    "tag": "API_FAILURES",
+    "failures": [
+      {
+        "status": 400,
+        "url": "/api/v1/documents"
+      }
+    ]
+  }
+]

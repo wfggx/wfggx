@@ -63,7 +63,8 @@ export default function Situation() {
   const [labelDensity, setLabelDensity] = useState<'key' | 'more' | 'all'>('key')
 
   const graph = useAsync(
-    () => graphApi.data({ maxNodes: 200, showWeak: false, ...(docId ? { documentId: docId } : {}) }) as Promise<GraphData>,
+    // maxNodes 覆盖全量实例（约 530），确保按条令筛选后数量完整；画布仍只渲染 top 150 降噪
+    () => graphApi.data({ maxNodes: 800, showWeak: false, ...(docId ? { documentId: docId } : {}) }) as Promise<GraphData>,
     [docId]
   )
   const graphDocs = useAsync(() => graphApi.documents(), [])
@@ -97,6 +98,7 @@ export default function Situation() {
 
   const baseNodes = useMemo<BaseNode[]>(() => (filtered?.nodes || []).map(n => ({
     id: n.id, label: n.label, kind: n.kind, group: n.domain,
+    refId: n.refId, documentId: n.documentId, documentTitle: n.documentTitle, versionNo: n.versionNo,
   })), [filtered])
   const baseEdges = useMemo<GEdge[]>(() => filtered?.edges || [], [filtered])
 
@@ -284,9 +286,12 @@ export default function Situation() {
   if (loading) return <div className="card"><Loading text="加载知识大脑数据…" /></div>
   if (graph.error) return <div className="card"><ErrorBox message="知识大脑数据加载失败" onRetry={graph.reload} /></div>
 
-  const instanceTotal = Number(dstat.coveredInstances ?? scale.instances ?? 0)
+  // HUD 统一用"总量"口径：实例总数取 scale.instances（非四维完整数），
+  // 关系取新增的 instanceRelations（非本体边 ontologyEdges），避免对账歧义
+  const instanceTotal = Number(scale.instances ?? g?.stats?.instances ?? 0)
+  const instanceCovered = Number(dstat.coveredInstances ?? 0)
   const taskTotal = Number(dstat.tasks ?? 0)
-  const relationTotal = Number(scale.relations ?? 0)
+  const relationTotal = Number(scale.instanceRelations ?? scale.relations ?? 0)
   const nodeShown = nodes.length
   const maxDeg = Math.max(1, ...Object.values(degMap))
   const isChord = mode === 'chord'
@@ -318,9 +323,9 @@ export default function Situation() {
             <div className="sit-hud-sub">KNOWLEDGE GRAPH · LIVE SITUATION</div></div>
         </div>
         <div className="sit-hud-stats">
-          <div><span>条令文档</span><b>{String(scale.documents ?? 0).padStart(3, '0')}</b></div>
-          <div><span>知识实例</span><b>{String(instanceTotal).padStart(3, '0')}</b></div>
-          <div><span>语义关系</span><b>{String(relationTotal).padStart(4, '0')}</b></div>
+          <div title="有效文档数（未软删且密级可见）"><span>条令文档</span><b>{String(scale.documents ?? 0).padStart(3, '0')}</b></div>
+          <div title={`知识实例总数；其中四维归属完整 ${instanceCovered} 条`}><span>知识实例</span><b>{String(instanceTotal).padStart(3, '0')}</b></div>
+          <div title="实例关系数（不含本体语义边）"><span>语义关系</span><b>{String(relationTotal).padStart(4, '0')}</b></div>
           <div><span>术语节点</span><b>{String(g?.stats?.terms ?? 0).padStart(3, '0')}</b></div>
         </div>
         <div className="sit-hud-counter">
@@ -477,7 +482,8 @@ export default function Situation() {
             </g>
           </svg>
           <div className="sit-stage-foot">
-            <span><b>{focusIds ? focusIds.size : nodeShown}</b> 节点</span><span><b>{edges.length}</b> 关系</span>
+            <span><b>{focusIds ? focusIds.size : nodeShown}</b> 节点</span>
+            <span><b>{focusIds ? edges.filter(e => focusIds.has(e.source) && focusIds.has(e.target)).length : edges.length}</b> 关系</span>
             {focusHops > 0 && <span className="sit-edit-hint">聚焦 {focusHops} 跳邻域</span>}
             {editMode && <span className="sit-edit-hint">编辑中：拖动节点改位置 · 下方面板改名/增删关系</span>}
             <span className="sit-stage-hint">{editMode ? '保存前自动校核一致性/完整性' : '点击节点查看画像 · 切换上方形式 · 开启自动巡航'}</span>
@@ -572,7 +578,12 @@ export default function Situation() {
             {Object.entries(quality).map(([k, v]) => {
               const num = typeof v === 'number' ? v : Number(v)
               const pct = num <= 1 ? num * 100 : num
-              return <div key={k} className="sit-ops-row"><span>{k}</span>
+              const QUALITY_LABEL: Record<string, string> = {
+                evidenceAnchorRate: '证据锚定率', gatePassRate: '闸门通过率',
+                dimensionCompleteness: '四维归属完整率', conformsRate: '抽取合规率',
+                reviewRate: '人工复核率', publicationRate: '发布采纳率',
+              }
+              return <div key={k} className="sit-ops-row"><span>{QUALITY_LABEL[k] || k}</span>
                 <div className="sit-bar-track"><i style={{ width: `${Math.min(100, pct)}%` }} /></div>
                 <b>{typeof v === 'number' ? (v <= 1 ? `${(v * 100).toFixed(1)}%` : v) : String(v)}</b></div>
             })}

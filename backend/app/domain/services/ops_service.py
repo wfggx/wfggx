@@ -46,7 +46,20 @@ def metrics(db: Session, max_clearance: int) -> dict:
         "publishedInstances": scalar(
             "SELECT COUNT(*) FROM instance WHERE lifecycle_state='approved' AND classification <= :mc "
             "AND deleted_at IS NULL", mc),
+        # relations 历史上指本体边数；保留兼容字段，同时提供明确口径字段避免对账歧义
         "relations": scalar("SELECT COUNT(*) FROM ontology_edge"),
+        "ontologyEdges": scalar("SELECT COUNT(*) FROM ontology_edge"),
+        "instanceRelations": scalar(
+            "SELECT COUNT(*) FROM instance_relation ir JOIN instance i ON i.id=ir.source_id "
+            "WHERE i.deleted_at IS NULL AND i.classification <= :mc", mc),
+        "documentsAll": scalar("SELECT COUNT(*) FROM document"),
+        "scaleNotes": {
+            "documents": "有效文档数（未软删且密级可见）",
+            "documentsAll": "全部文档数（含软删）",
+            "relations": "本体边数（历史字段，等同 ontologyEdges）",
+            "ontologyEdges": "本体语义网络边数",
+            "instanceRelations": "实例关系数",
+        },
     }
     # 质量维度
     total_results = scalar(

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Upload, FileText, RefreshCw, Settings2, Languages, Check, Trash2, GitBranch, BookOpen } from 'lucide-react'
 import { PageHead, Loading, ErrorBox, Empty, Pagination, useAsync, useToast, useDebounced } from '@/components/ui'
 import { documentsApi, translationApi } from '@/lib/api'
@@ -32,6 +32,13 @@ export default function Documents() {
   )
   const [selected, setSelected] = useState<number | null>(null)
   const [panel, setPanel] = useState<DocPanel>('paragraphs')
+  // 面板内长列表独立分页（真实库单文档段落可达数千）
+  const [paraPage, setParaPage] = useState(1)
+  const [transPage, setTransPage] = useState(1)
+  const [cmpPage, setCmpPage] = useState(1)
+  const PANEL_LIMIT = 50
+  // 切换文档或面板时页码归 1（避免停在第 N 页却无数据的空列表）
+  useEffect(() => { setParaPage(1); setTransPage(1); setCmpPage(1) }, [selected, panel])
   const [title, setTitle] = useState('')
   const [classification, setClassification] = useState(1)
   const [file, setFile] = useState<File | null>(null)
@@ -50,9 +57,9 @@ export default function Documents() {
 
   const paras = useAsync(
     () => selected !== null && panel === 'paragraphs'
-      ? documentsApi.paragraphs(selected) as Promise<{ items: Record<string, unknown>[] }>
-      : Promise.resolve({ items: [] as Record<string, unknown>[] }),
-    [selected, panel]
+      ? documentsApi.paragraphs(selected, { page: paraPage, limit: PANEL_LIMIT }) as Promise<{ items: Record<string, unknown>[]; total: number }>
+      : Promise.resolve({ items: [] as Record<string, unknown>[], total: 0 }),
+    [selected, panel, paraPage]
   )
   const attrs = useAsync(
     () => selected !== null && panel === 'attributes'
@@ -61,14 +68,15 @@ export default function Documents() {
   )
   const translations = useAsync(
     () => selected !== null && panel === 'translation'
-      ? translationApi.list(selected) : Promise.resolve({ items: [] as Record<string, unknown>[] }),
-    [selected, panel]
+      ? translationApi.list(selected, { page: transPage, limit: PANEL_LIMIT })
+      : Promise.resolve({ items: [] as Record<string, unknown>[], total: 0 }),
+    [selected, panel, transPage]
   )
   const compare = useAsync(
     () => selected !== null && panel === 'compare'
-      ? translationApi.compare(selected, { targetLang: 'zh', limit: 200 })
-      : Promise.resolve({ items: [] as Record<string, unknown>[] }),
-    [selected, panel]
+      ? translationApi.compare(selected, { targetLang: 'zh', page: cmpPage, limit: PANEL_LIMIT })
+      : Promise.resolve({ items: [] as Record<string, unknown>[], total: 0 }),
+    [selected, panel, cmpPage]
   )
   const relations = useAsync(
     () => selected !== null && panel === 'relations'
@@ -117,8 +125,14 @@ export default function Documents() {
     try {
       const detail = await documentsApi.get(doc.id) as DocumentItem & { versionId?: number }
       if (!detail.versionId) throw new Error('文档无版本，无法解析')
-      await documentsApi.parse(doc.id, detail.versionId)
-      toast('解析完成')
+      const parseResult = await documentsApi.parse(doc.id, detail.versionId) as { warnings?: string[]; paragraphCount?: number } | undefined
+      const warnings = parseResult?.warnings || []
+      if (warnings.length) {
+        // 后端为保护证据锚点跳过重解析，必须把告警透传给用户，避免误以为已刷新
+        toast(warnings.join('；'), 'error')
+      } else {
+        toast(`解析完成${parseResult?.paragraphCount != null ? ` · ${parseResult.paragraphCount} 段` : ''}`)
+      }
       list.reload()
       if (selected === doc.id) paras.reload()
     } catch (e) { toast((e as Error).message, 'error') }
@@ -233,7 +247,7 @@ export default function Documents() {
                         <td><a onClick={() => { setSelected(d.id); setPanel('compare') }} style={{ cursor: 'pointer' }}
                           title={Number(d.translationCount) > 0 ? '查看逐段对照' : '尚未生成译文'}>
                           {Number(d.translationCount) > 0
-                            ? <span className="badge badge-ok"><Languages size={11} /> {d.translationCount} 段</span>
+                            ? <span className="badge badge-ok" style={{ whiteSpace: 'nowrap' }}><Languages size={11} /> {d.translationCount} 段</span>
                             : <span className="badge" style={{ opacity: 0.55 }}>—</span>}
                         </a></td>
                         <td><span className="row" style={{ gap: 6 }}>
@@ -277,6 +291,9 @@ export default function Documents() {
                   ))}
                 </div>
               )
+          )}
+          {panel === 'paragraphs' && (paras.data?.total ?? 0) > PANEL_LIMIT && (
+            <Pagination total={paras.data?.total ?? 0} page={paraPage} limit={PANEL_LIMIT} onPage={setParaPage} />
           )}
 
           {panel === 'attributes' && (
@@ -332,6 +349,9 @@ export default function Documents() {
                   </div>
                 )}
             </div>
+          )}
+          {panel === 'compare' && (compare.data?.total ?? 0) > PANEL_LIMIT && (
+            <Pagination total={compare.data?.total ?? 0} page={cmpPage} limit={PANEL_LIMIT} onPage={setCmpPage} />
           )}
 
           {panel === 'relations' && (
@@ -410,6 +430,9 @@ export default function Documents() {
                     ))}
                   </div>
                 )}
+              {(translations.data?.total ?? 0) > PANEL_LIMIT && (
+                <Pagination total={translations.data?.total ?? 0} page={transPage} limit={PANEL_LIMIT} onPage={setTransPage} />
+              )}
             </div>
           )}
         </div>

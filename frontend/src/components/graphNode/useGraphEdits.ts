@@ -12,6 +12,11 @@ export type BaseNode = {
   x?: number
   y?: number
   manual?: boolean
+  // 知识库对象引用与来源（透传，不参与编辑 diff，用于节点画像来源面板）
+  refId?: number
+  documentId?: number | null
+  documentTitle?: string
+  versionNo?: number
 }
 export type BaseEdge = { source: string; target: string; relation: string; type?: string; manual?: boolean }
 
@@ -41,6 +46,17 @@ export function useGraphEdits(baseNodes: BaseNode[], baseEdges: BaseEdge[], pers
   // ref 保存最新布局，effect 依赖 layoutPositions 以响应样式切换。
   const layoutRef = useRef(layoutPositions)
   layoutRef.current = layoutPositions
+  // 基线快照：persist.load 完成后的状态。save 时只提交与基线的差异（diff），
+  // 避免把数百个未变更节点卷入校核——真实库存在大量同名实例，
+  // 全量提交会触发 V9「同名不同实例」误判，阻断一切编辑（P0）。
+  type Baseline = {
+    positions: Record<string, { x: number; y: number }>
+    labels: Record<string, string>; labelEns: Record<string, string>
+    definitions: Record<string, string>; sizes: Record<string, number>
+    colors: Record<string, string>; removed: string[]; removedEdges: string[]
+    extraIds: Set<string>; extraEdgeKeys: Set<string>
+  }
+  const baselineRef = useRef<Baseline | null>(null)
 
   // 基础数据或布局变化时，重置为干净状态并叠加已保存修订
   useEffect(() => {
@@ -82,6 +98,14 @@ export function useGraphEdits(baseNodes: BaseNode[], baseEdges: BaseEdge[], pers
       }
       setPositions(pos); setLabels(lab); setLabelEns(labEn); setDefinitions(defs); setSizes(sz); setColors(co)
       setRemoved(rm); setRemovedEdges(rmEdge); setExtraNodes(extras); setExtraEdges(extraEs)
+      // 记录基线（深拷贝位置，避免后续 setPositions 的引用共享）
+      baselineRef.current = {
+        positions: Object.fromEntries(Object.entries(pos).map(([k, v]) => [k, { ...v }])),
+        labels: { ...lab }, labelEns: { ...labEn }, definitions: { ...defs },
+        sizes: { ...sz }, colors: { ...co }, removed: [...rm], removedEdges: [...rmEdge],
+        extraIds: new Set(extras.map(n => n.id)),
+        extraEdgeKeys: new Set(extraEs.map(e => edgeKey(e.source, e.target))),
+      }
     }).catch(() => {})
     return () => { alive = false }
   }, [baseNodes, baseEdges, layoutPositions])
@@ -153,28 +177,76 @@ export function useGraphEdits(baseNodes: BaseNode[], baseEdges: BaseEdge[], pers
     window.dispatchEvent(new CustomEvent('dkg:validation-report', { detail: list }))
   }
 
+  function posEq(a?: { x: number; y: number }, b?: { x: number; y: number }): boolean {
+    if (!a || !b) return a === b
+    return Math.round(a.x) === Math.round(b.x) && Math.round(a.y) === Math.round(b.y)
+  }
   async function save() {
     setSaving(true)
     try {
+      const base = baselineRef.current
       const allBase = [...baseNodes, ...extraNodes]
-      const nodeEdits = allBase.map(n => ({
-        nodeId: n.id, label: labels[n.id] ?? n.label,
-        labelEn: labelEns[n.id], definition: definitions[n.id],
-        kind: n.kind, group: n.group,
-        x: Math.round(positions[n.id]?.x ?? n.x ?? 0),
-        y: Math.round(positions[n.id]?.y ?? n.y ?? 0),
-        size: sizes[n.id], color: colors[n.id],
-        deleted: removed.includes(n.id),
-      }))
-      const edgeEdits = [
-        ...baseEdges.map(e => ({ source: e.source, target: e.target, relation: e.relation,
-          deleted: removedEdges.includes(edgeKey(e.source, e.target)) })),
-        ...extraEdges.map(e => ({ source: e.source, target: e.target, relation: e.relation, deleted: false })),
-      ]
-      // 边的 type 仅用于运行时抽样，不持久化（重载后由 graph_data 恢复原始类型）
+      const nodeEdits: Record<string, unknown>[] = []
+      for (const n of allBase) {
+        const id = n.id
+        const isNew = base ? !base.extraIds.has(id) && extraNodes.some(x => x.id === id) : extraNodes.some(x => x.id === id)
+        const nowDel = removed.includes(id)
+        const wasDel = base ? base.removed.includes(id) : false
+        const label = labels[id] ?? n.label
+        const baseLabel = base ? (base.labels[id] ?? (baseNodes.find(x => x.id === id)?.label)) : n.label
+        const labelEn = labelEns[id]
+        const baseLabelEn = base ? base.labelEns[id] : undefined
+        const def = definitions[id]
+        const baseDef = base ? base.definitions[id] : undefined
+        const size = sizes[id]
+        const baseSize = base ? base.sizes[id] : undefined
+        const color = colors[id]
+        const baseColor = base ? base.colors[id] : undefined
+        const changed = isNew || nowDel !== wasDel
+          || label !== baseLabel || (labelEn || '') !== (baseLabelEn || '')
+          || (def || '') !== (baseDef || '')
+          || size !== baseSize || color !== baseColor
+          || !posEq(positions[id], base?.positions[id])
+        if (!changed) continue
+        nodeEdits.push({
+          nodeId: id, label, labelEn, definition: def,
+          kind: n.kind, group: n.group,
+          x: Math.round(positions[id]?.x ?? n.x ?? 0),
+          y: Math.round(positions[id]?.y ?? n.y ?? 0),
+          size, color, deleted: nowDel,
+        })
+      }
+      // 边：新增边 + 本轮删除的边（只提交变更，避免无关边进入校核）
+      const edgeEdits: NonNullable<ViewEdits['edges']> = []
+      for (const e of baseEdges) {
+        const k = edgeKey(e.source, e.target)
+        const nowDel = removedEdges.includes(k)
+        const wasDel = base ? base.removedEdges.includes(k) : false
+        if (nowDel !== wasDel) {
+          edgeEdits.push({ source: e.source, target: e.target, relation: e.relation, deleted: nowDel })
+        }
+      }
+      for (const e of extraEdges) {
+        edgeEdits.push({ source: e.source, target: e.target, relation: e.relation, deleted: false })
+      }
+      // 无任何变更：直接返回，避免空提交触发校核
+      if (nodeEdits.length === 0 && edgeEdits.length === 0) {
+        emitViolations([])
+        return { saved: 0 }
+      }
+      // 提交后更新基线为当前状态
       const result = await persist.save({ nodes: nodeEdits as ViewEdits['nodes'], edges: edgeEdits })
       const report = (result as { validation?: { violations?: ApiViolation[] } } | null)?.validation
       emitViolations(report?.violations || [])
+      // 保存成功：把当前状态设为新基线（节点/边 diff 已落库）
+      if (base) {
+        base.positions = Object.fromEntries(Object.entries(positions).map(([k, v]) => [k, { ...v }]))
+        base.labels = { ...labels }; base.labelEns = { ...labelEns }; base.definitions = { ...definitions }
+        base.sizes = { ...sizes }; base.colors = { ...colors }
+        base.removed = [...removed]; base.removedEdges = [...removedEdges]
+        base.extraIds = new Set(extraNodes.map(n => n.id))
+        base.extraEdgeKeys = new Set(extraEdges.map(e => edgeKey(e.source, e.target)))
+      }
       return result
     } catch (e) {
       if (e instanceof ApiError && e.violations.length) emitViolations(e.violations)

@@ -97,6 +97,7 @@ export interface ExtractionResult {
   job_id?: number
   label?: string
   text?: string
+  payload?: { label?: string; text?: string; definition?: string; [key: string]: unknown }
   conforms?: number
   confidence?: number
   sourceChannel?: string

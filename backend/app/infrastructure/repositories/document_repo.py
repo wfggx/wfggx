@@ -101,7 +101,9 @@ def list_documents(db: Session, max_clearance: int, limit: int, offset: int,
 
 def get_document(db: Session, doc_id: int, max_clearance: int) -> dict | None:
     row = db.execute(
-        text(f"SELECT *, {_LATEST_VERSION} FROM document "
+        text(f"SELECT *, {_LATEST_VERSION}, "
+             "(SELECT COUNT(*) FROM translation t WHERE t.document_id=document.id) AS translation_count "
+             "FROM document "
              "WHERE id=:id AND deleted_at IS NULL AND classification <= :mc"),
         {"id": doc_id, "mc": max_clearance},
     ).mappings().first()

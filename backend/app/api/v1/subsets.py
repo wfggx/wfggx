@@ -37,7 +37,9 @@ def create_subset(body: SubsetCreate,
 @router.get("")
 def list_subsets(db: Session = Depends(get_db),
                  user: CurrentUser = Depends(require_role_at_least("analyst"))):
-    return ok(subset_service_export_list(db, user.max_clearance))
+    items = subset_service_export_list(db, user.max_clearance)
+    # 统一为分页信封，与前端 Paged<Subset> 契约一致
+    return ok({"items": items, "total": len(items)})
 
 
 def subset_service_export_list(db: Session, max_clearance: int) -> list[dict]:

@@ -2,17 +2,24 @@
 
 用法：python deploy/backup.py
 建议由系统定时任务每日调用。备份文件含审计表，加密存放由运维层负责。
+数据库路径优先取环境变量 DB_PATH，未设置时回退到 backend/data/kg.db，
+与后端运行时配置保持一致（兼容 kg_real.db 等自定义库）。
 """
 from __future__ import annotations
 
+import os
 import shutil
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parents[1]
-DB_PATH = PROJECT / "backend" / "data" / "kg.db"
-BACKUP_DIR = PROJECT / "backend" / "data" / "backups"
+DEFAULT_DB = PROJECT / "backend" / "data" / "kg.db"
+_env_db = os.getenv("DB_PATH")
+DB_PATH = Path(_env_db) if _env_db else DEFAULT_DB
+if not DB_PATH.is_absolute():
+    DB_PATH = PROJECT / "backend" / _env_db
+BACKUP_DIR = DB_PATH.parent / "backups"
 RETENTION_DAYS = 30
 
 

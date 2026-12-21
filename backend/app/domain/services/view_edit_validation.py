@@ -319,11 +319,12 @@ def validate_edits(db: Session, nodes: list[dict], edges: list[dict],
                 ), {"i": r["objectId"]}).mappings().first()
                 if not cur or not cur["version_id"]:
                     continue
+                # revision_no 可能为 NULL，SQL 中 = NULL 永不成立；用 IS 兼容空版本
                 others = db.execute(text(
                     "SELECT i.id, i.label_en, i.definition, i.classification "
                     "FROM instance i JOIN document_version dv ON dv.id=i.version_id "
                     "JOIN document d ON d.id=dv.document_id "
-                    "WHERE d.doc_no=:dn AND d.revision_no=:rn AND i.label=:l AND i.id<>:i"
+                    "WHERE d.doc_no IS :dn AND d.revision_no IS :rn AND i.label=:l AND i.id<>:i"
                 ), {"dn": cur["doc_no"], "rn": cur["revision_no"],
                     "l": meta["label"], "i": r["objectId"]}).mappings().all()
                 for other in others:

@@ -1,0 +1,21 @@
+{
+  "toast": "解析完成",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "code": 0,
+        "data": {
+          "versionId": 1,
+          "paragraphCount": 2351,
+          "structureNodeCount": 0,
+          "pagesCovered": 54,
+          "warnings": [
+            "该版本已有下游证据/对齐数据，跳过重解析以保护证据锚点（幂等返回）"
+          ]
+        },
+        "message": "ok"
+      }
+    }
+  ]
+}
