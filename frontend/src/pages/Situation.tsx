@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { Radar, Activity, Layers3, Target, Search, Maximize2, Pause, Play, ChevronRight,
   CheckCircle2, XCircle, ArrowRight, Pencil, Save, RotateCcw } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -44,6 +44,7 @@ export default function Situation() {
   const toast = useToast()
   const [kinds, setKinds] = useState<Record<string, boolean>>({ ontology: true, task: true, instance: true, term: true })
   const [domain, setDomain] = useState('')
+  const [docId, setDocId] = useState<number | ''>('')
   const [keyword, setKeyword] = useState('')
   const [appliedKeyword, setAppliedKeyword] = useState('')
   const [selected, setSelected] = useState<string | null>(null)
@@ -53,9 +54,19 @@ export default function Situation() {
   const [mode, setMode] = useState<ModeKey>('terrain')
   const [editMode, setEditMode] = useState(false)
   const svgRef = useRef<SVGSVGElement | null>(null)
+  const [svgEl, setSvgEl] = useState<SVGSVGElement | null>(null)
+  const setSvgRef = useCallback((el: SVGSVGElement | null) => { svgRef.current = el; setSvgEl(el) }, [])
   const dragRef = useRef<{ id: string; sx: number; sy: number; ox: number; oy: number } | null>(null)
+  const panRef = useRef<{ sx: number; sy: number; ox: number; oy: number } | null>(null)
+  const [view, setView] = useState({ k: 1, x: 0, y: 0 })
+  const [focusHops, setFocusHops] = useState<0 | 1 | 2>(0)
+  const [labelDensity, setLabelDensity] = useState<'key' | 'more' | 'all'>('key')
 
-  const graph = useAsync(() => graphApi.data({ maxNodes: 200, showWeak: false }) as Promise<GraphData>, [])
+  const graph = useAsync(
+    () => graphApi.data({ maxNodes: 200, showWeak: false, ...(docId ? { documentId: docId } : {}) }) as Promise<GraphData>,
+    [docId]
+  )
+  const graphDocs = useAsync(() => graphApi.documents(), [])
   const metrics = useAsync(() => opsApi.metrics(), [])
   const dstats = useAsync(() => domainOntologyApi.stats(), [])
   const report = useAsync(() => acceptanceApi.report(), [])
@@ -155,6 +166,26 @@ export default function Situation() {
     return { byType, neighbors: neighbors.slice(0, 8), total: neighbors.length }
   }, [selected, edges, nodeById, edits.labels])
 
+  // 聚焦邻域：选中节点后按 hops 计算可见节点集合（0 = 不聚焦，全部可见）
+  const focusIds = useMemo(() => {
+    if (!selected || focusHops === 0) return null
+    const adj: Record<string, Set<string>> = {}
+    edges.forEach(e => {
+      if (!adj[e.source]) adj[e.source] = new Set()
+      if (!adj[e.target]) adj[e.target] = new Set()
+      adj[e.source].add(e.target)
+      adj[e.target].add(e.source)
+    })
+    const seen = new Set([selected])
+    let frontier = [selected]
+    for (let h = 0; h < focusHops; h++) {
+      const next: string[] = []
+      frontier.forEach(id => (adj[id] || []).forEach(nb => { if (!seen.has(nb)) { seen.add(nb); next.push(nb) } }))
+      frontier = next
+    }
+    return seen
+  }, [selected, focusHops, edges])
+
   const wordCloud = useMemo(() => {
     if (!filtered) return []
     return [...filtered.nodes]
@@ -172,7 +203,7 @@ export default function Situation() {
     ? selectedNode.kind : null
   const srcId = (selectedNode as GNode | undefined)?.refId || null
 
-  // ---- 拖动节点（编辑模式）----
+  // ---- 节点点选/拖动（编辑模式）+ 画布平移 ----
   function ptrDown(e: PointerEvent<SVGGElement>, id: string) {
     setSelected(id)
     if (!editMode) return
@@ -182,15 +213,51 @@ export default function Situation() {
     dragRef.current = { id, sx: e.clientX, sy: e.clientY, ox: p.x, oy: p.y }
     ;(e.target as Element).setPointerCapture?.(e.pointerId)
   }
-  function ptrMove(e: PointerEvent<SVGSVGElement>) {
-    const d = dragRef.current
-    if (!d || !svgRef.current) return
-    const rect = svgRef.current.getBoundingClientRect()
-    const dx = (e.clientX - d.sx) * (W / rect.width)
-    const dy = (e.clientY - d.sy) * (H / rect.height)
-    edits.setPositions(prev => ({ ...prev, [d.id]: { x: d.ox + dx, y: d.oy + dy } }))
+  function canvasDown(e: PointerEvent<SVGSVGElement>) {
+    // 只有点在画布空白处（非节点）才平移；编辑模式不平移以免与节点拖动冲突
+    if (editMode) return
+    if ((e.target as Element).closest('.sit-node')) return
+    panRef.current = { sx: e.clientX, sy: e.clientY, ox: view.x, oy: view.y }
+    ;(e.target as Element).setPointerCapture?.(e.pointerId)
   }
-  function ptrUp() { dragRef.current = null }
+  function ptrMove(e: PointerEvent<SVGSVGElement>) {
+    const rect = svgRef.current?.getBoundingClientRect()
+    if (!rect) return
+    const d = dragRef.current
+    if (d) {
+      const dx = (e.clientX - d.sx) * (W / rect.width) / view.k
+      const dy = (e.clientY - d.sy) * (H / rect.height) / view.k
+      edits.setPositions(prev => ({ ...prev, [d.id]: { x: d.ox + dx, y: d.oy + dy } }))
+      return
+    }
+    const pan = panRef.current
+    if (pan) {
+      const dx = (e.clientX - pan.sx) * (W / rect.width)
+      const dy = (e.clientY - pan.sy) * (H / rect.height)
+      setView(v => ({ ...v, x: pan.ox + dx, y: pan.oy + dy }))
+    }
+  }
+  function ptrUp() { dragRef.current = null; panRef.current = null }
+  // 滚轮缩放用原生非被动监听器，避免 React 被动 onWheel 无法 preventDefault 导致页面同时滚动
+  useEffect(() => {
+    const el = svgEl
+    if (!el) return
+    const handler = (e: WheelEvent) => {
+      e.preventDefault()
+      const rect = el.getBoundingClientRect()
+      const mx = (e.clientX - rect.left) * (W / rect.width)
+      const my = (e.clientY - rect.top) * (H / rect.height)
+      setView(v => {
+        const k = Math.max(0.5, Math.min(5, v.k * (e.deltaY < 0 ? 1.12 : 0.89)))
+        const x = mx - (mx - v.x) * (k / v.k)
+        const y = my - (my - v.y) * (k / v.k)
+        return { k, x, y }
+      })
+    }
+    el.addEventListener('wheel', handler, { passive: false })
+    return () => el.removeEventListener('wheel', handler)
+  }, [svgEl])
+  function resetView() { setView({ k: 1, x: 0, y: 0 }) }
 
   async function doSave() {
     try {
@@ -209,7 +276,8 @@ export default function Situation() {
   function applySearch() { setAppliedKeyword(keyword.trim()); setSelected(null) }
   function resetAll() {
     setKinds({ ontology: true, task: true, instance: true, term: true })
-    setDomain(''); setKeyword(''); setAppliedKeyword(''); setSelected(null)
+    setDomain(''); setDocId(''); setKeyword(''); setAppliedKeyword(''); setSelected(null)
+    setFocusHops(0); setLabelDensity('key'); resetView()
     toast('大屏已重置', 'success')
   }
 
@@ -281,6 +349,17 @@ export default function Situation() {
               <button key={d} className={`sit-domain ${domain === d ? 'on' : ''}`} onClick={() => { setDomain(d); setSelected(null) }}>{d}</button>
             ))}
           </div>
+          <div className="sit-section-label">条令 / 文档</div>
+          <div className="sit-domains">
+            <button className={`sit-domain ${!docId ? 'on' : ''}`} onClick={() => { setDocId(''); setSelected(null) }}>全部条令</button>
+            {(graphDocs.data?.items || []).map(d => (
+              <button key={d.documentId} className={`sit-domain ${docId === d.documentId ? 'on' : ''}`}
+                title={`${d.documentTitle} · ${d.instanceCount} 个实例`}
+                onClick={() => { setDocId(d.documentId); setSelected(null) }}>
+                {d.documentTitle} <small style={{ opacity: 0.6 }}>{d.instanceCount}</small>
+              </button>
+            ))}
+          </div>
           <div className="sit-section-label">高频要素</div>
           <div className="sit-cloud">
             {wordCloud.map(n => (
@@ -300,6 +379,9 @@ export default function Situation() {
               <span className="sit-stage-idx">0{MODE_OPTIONS.findIndex(([k]) => k === mode) + 1} / {mode.toUpperCase()}</span>
               <b>{String(modeInfo[1])}</b>
               <span className="sit-stage-desc">{String(modeInfo[2])}</span>
+              {!!docId && <span className="sit-focus-doc">
+                条令聚焦：{graphDocs.data?.items.find(d => d.documentId === docId)?.documentTitle || `#${docId}`}
+              </span>}
             </div>
             <div className="sit-search">
               <Search size={14} />
@@ -313,8 +395,29 @@ export default function Situation() {
               <button key={k} className={`sit-mode ${mode === k ? 'on' : ''}`} onClick={() => setMode(k)}>{label}</button>
             ))}
           </div>
-          <svg ref={svgRef} className="sit-svg" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet"
-            onPointerMove={ptrMove} onPointerUp={ptrUp} onPointerLeave={ptrUp}>
+          <div className="sit-tools">
+            <span className="sit-tools-label">聚焦</span>
+            {([0, 1, 2] as const).map(h => (
+              <button key={h} className={`sit-tool ${focusHops === h ? 'on' : ''}`} disabled={!selected && h > 0}
+                title={h === 0 ? '显示全部节点' : `只看选中节点 ${h} 跳关系链`}
+                onClick={() => setFocusHops(h)}>{h === 0 ? '全部' : `${h} 跳`}</button>
+            ))}
+            <span className="sit-tools-sep" />
+            <span className="sit-tools-label">标签</span>
+            {([['key', '重点'], ['more', '较多'], ['all', '全部']] as const).map(([v, l]) => (
+              <button key={v} className={`sit-tool ${labelDensity === v ? 'on' : ''}`}
+                onClick={() => setLabelDensity(v)}>{l}</button>
+            ))}
+            <span className="sit-tools-sep" />
+            <button className="sit-tool" title="缩小" onClick={() => setView(v => ({ ...v, k: Math.max(0.5, v.k * 0.85) }))}>−</button>
+            <span className="sit-tool-zoom">{Math.round(view.k * 100)}%</span>
+            <button className="sit-tool" title="放大" onClick={() => setView(v => ({ ...v, k: Math.min(5, v.k * 1.18) }))}>＋</button>
+            <button className="sit-tool" title="复位视图" onClick={resetView}>复位</button>
+            <span className="sit-tools-hint">滚轮缩放 · 空白处拖动平移 · 点节点看详情</span>
+          </div>
+          <svg ref={setSvgRef} className="sit-svg"
+            viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet"
+            onPointerDown={canvasDown} onPointerMove={ptrMove} onPointerUp={ptrUp} onPointerLeave={ptrUp}>
             <defs>
               <filter id="sit-glow" x="-100%" y="-100%" width="300%" height="300%">
                 <feGaussianBlur stdDeviation="3.2" result="b" />
@@ -322,6 +425,7 @@ export default function Situation() {
               </filter>
               <radialGradient id="sit-halo"><stop offset="0%" stopColor="#38BDF8" stopOpacity="0.16" /><stop offset="100%" stopColor="#38BDF8" stopOpacity="0" /></radialGradient>
             </defs>
+            <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
             {isTerrain && <>
               <GridFloor />
               <ellipse cx={W / 2} cy={H * 0.70} rx={W * 0.42} ry={H * 0.15} fill="url(#sit-halo)" />
@@ -329,6 +433,7 @@ export default function Situation() {
             {isChord && <circle cx={W / 2} cy={H / 2} r={Math.min(W, H) * 0.40} fill="none" stroke="#1B4A63" strokeWidth={0.8} opacity={0.6} />}
             {mode === 'radial' && [0.16, 0.28, 0.40].map(f => <circle key={f} cx={W / 2} cy={H / 2} r={Math.min(W, H) * f} fill="none" stroke="#1B4A63" strokeWidth={0.7} opacity={0.45} />)}
             {edges.map((e, i) => {
+              if (focusIds && !(focusIds.has(e.source) && focusIds.has(e.target))) return null
               const s = positions[e.source], t = positions[e.target]
               if (!s || !t) return null
               const active = selected && (e.source === selected || e.target === selected)
@@ -343,6 +448,7 @@ export default function Situation() {
               return <line key={i} x1={s.x} y1={s.y} x2={t.x} y2={t.y} {...common} />
             })}
             {nodes.map(n => {
+              if (focusIds && !focusIds.has(n.id)) return null
               const p = positions[n.id]
               if (!p) return null
               const label = edits.labels[n.id] ?? n.label
@@ -351,22 +457,28 @@ export default function Situation() {
               const color = edits.colors[n.id] || HUD[n.kind || ''] || '#38BDF8'
               const baseR = layoutPositions[n.id]?.r ?? 5
               const r = sizeOverride ?? baseR
-              const showLabel = isSel || (degMap[n.id] ?? 0) >= 12
+              const deg = degMap[n.id] ?? 0
+              const labelMin = labelDensity === 'all' ? 0 : labelDensity === 'more' ? 5 : 12
+              const showLabel = isSel || deg >= labelMin
               return (
-                <g key={n.id} className="sit-node" onPointerDown={e => ptrDown(e, n.id)}>
+                <g key={n.id} className={`sit-node ${isSel ? 'is-sel' : ''}`} onPointerDown={e => ptrDown(e, n.id)}>
                   {isTerrain && <line x1={p.x} y1={(layoutPositions[n.id] as ModePos)?.gy ?? p.y} x2={p.x} y2={p.y} stroke={color} strokeWidth={0.7} opacity={0.32} />}
                   {isSel && <circle cx={p.x} cy={p.y} r={r + 9} fill="none" stroke={color} strokeWidth={1} opacity={0.6} className="sit-sel-ring" />}
                   <circle cx={p.x} cy={p.y} r={r} fill={color} opacity={isSel ? 1 : 0.82}
-                    filter={isSel || (degMap[n.id] ?? 0) >= 10 ? 'url(#sit-glow)' : undefined} />
+                    filter={isSel || deg >= 10 ? 'url(#sit-glow)' : undefined} />
                   <circle cx={p.x} cy={p.y} r={Math.max(1.2, r * 0.28)} fill="#EAFBFF" opacity={0.9} />
                   {showLabel && <text x={p.x} y={p.y - r - 5} textAnchor="middle" fill={isSel ? '#FFFFFF' : '#9CC5D9'}
                     fontSize={isSel ? 12 : 9.5} className="sit-node-label">{label.length > 16 ? label.slice(0, 15) + '…' : label}</text>}
+                  {/* 透明命中热区：节点小时也能点中 */}
+                  <circle cx={p.x} cy={p.y} r={Math.max(r + 8, 11)} fill="transparent" className="sit-hit" />
                 </g>
               )
             })}
+            </g>
           </svg>
           <div className="sit-stage-foot">
-            <span><b>{nodeShown}</b> 节点</span><span><b>{edges.length}</b> 关系</span>
+            <span><b>{focusIds ? focusIds.size : nodeShown}</b> 节点</span><span><b>{edges.length}</b> 关系</span>
+            {focusHops > 0 && <span className="sit-edit-hint">聚焦 {focusHops} 跳邻域</span>}
             {editMode && <span className="sit-edit-hint">编辑中：拖动节点改位置 · 下方面板改名/增删关系</span>}
             <span className="sit-stage-hint">{editMode ? '保存前自动校核一致性/完整性' : '点击节点查看画像 · 切换上方形式 · 开启自动巡航'}</span>
           </div>
@@ -388,6 +500,10 @@ export default function Situation() {
                 <div><span>连接度</span><b>{degMap[selectedNode.id] ?? 0}</b></div>
                 <div><span>类型</span><b>{selectedNode.kind || 'manual'}</b></div>
               </div>
+              {(selectedNode as GNode).documentTitle && (
+                <div className="sit-detail-note">所属条令：{String((selectedNode as GNode).documentTitle)}
+                  {(selectedNode as GNode).versionNo ? ` · 版本 ${String((selectedNode as GNode).versionNo)}` : ''}</div>
+              )}
               <div className="sit-gauges">
                 <Gauge value={(degMap[selectedNode.id] ?? 0) / maxDeg} label="连接度" color={HUD[selectedNode.kind || ''] || '#38BDF8'} />
                 <Gauge value={Number(quality.evidenceAnchorRate ?? 0)} label="证据锚定" color="#34D399" />

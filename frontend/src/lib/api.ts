@@ -77,6 +77,8 @@ async function parseForm(path: string, versionId: number): Promise<unknown> {
 export const translationApi = {
   list: (docId: number, params?: Record<string, string | number>) =>
     api.get<Paged<Record<string, unknown>>>(`/documents/${docId}/translations`, params),
+  compare: (docId: number, params?: Record<string, string | number>) =>
+    api.get<Paged<Record<string, unknown>>>(`/documents/${docId}/translations/compare`, params),
   generate: (docId: number, body: { versionId?: number; targetLang: string; method?: string; limit?: number }) =>
     request<Paged<Record<string, unknown>>>(`/documents/${docId}/translations/generate`, {
       method: 'POST', body,
@@ -260,6 +262,8 @@ export const domainOntologyApi = {
 export const graphApi = {
   data: (params?: Record<string, string | number | boolean>) =>
     api.get<Record<string, unknown>>('/graph', params),
+  documents: () =>
+    api.get<{ items: { documentId: number; documentTitle: string; instanceCount: number }[] }>('/graph/documents'),
   node: (kind: string, id: number) =>
     api.get<Record<string, unknown>>(`/graph/node/${kind}/${id}`),
   subgraph: (nodeKey: string, hops: number, relations: string[]) =>

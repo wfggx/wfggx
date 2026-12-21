@@ -43,7 +43,8 @@ def _doc_dto(row: dict) -> dict:
         classification=row["classification"],
         classificationLabel=CLEARANCE_LABELS.get(row["classification"], ""),
         fmt=_source_fmt(row), pageCount=row.get("page_count"),
-        versionId=row.get("version_id"), createdAt=row["created_at"],
+        versionId=row.get("version_id"), translationCount=row.get("translation_count", 0),
+        createdAt=row["created_at"],
     ).model_dump(by_alias=True)
 
 

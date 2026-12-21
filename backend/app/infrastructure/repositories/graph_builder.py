@@ -90,6 +90,8 @@ def add_instance_nodes(nodes: dict[str, dict], inst_rows: list, visible_inst: se
             "layer": d.get("layer"), "sourceChannel": d["source_channel"],
             "confidence": d.get("confidence"), "lifecycleState": d.get("lifecycle_state"),
             "classification": d["classification"], "ontologyNodeId": d.get("ontology_node_id"),
+            "documentId": d.get("document_id"), "documentTitle": d.get("document_title"),
+            "versionNo": d.get("version_no"),
         }
 
 

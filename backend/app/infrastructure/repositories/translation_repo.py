@@ -92,3 +92,57 @@ def get_translation(db: Session, translation_id: int, max_clearance: int) -> dic
         {"id": translation_id, "mc": max_clearance},
     ).mappings().first()
     return _translation_dto(dict(row)) if row else None
+
+
+def compare_segments(db: Session, document_id: int, target_lang: str | None,
+                     limit: int, offset: int, max_clearance: int) -> tuple[list[dict], int]:
+    """逐段对照：以段落为骨架 LEFT JOIN 译文，按页码/段序对齐。
+
+    每条返回 sourceText（原文）与 translatedText（译文或空），并带译文 id/status/channel，
+    便于前端左右对照、逐段校对批准。未生成译文的段落也会返回（translatedText=None）。
+    """
+    doc = db.execute(
+        text("SELECT id FROM document WHERE id=:d AND deleted_at IS NULL AND classification <= :mc"),
+        {"d": document_id, "mc": max_clearance},
+    ).first()
+    if not doc:
+        return [], 0
+    v = db.execute(
+        text("SELECT id FROM document_version WHERE document_id=:d "
+             "ORDER BY version_no DESC, id DESC LIMIT 1"), {"d": document_id}
+    ).first()
+    if not v:
+        return [], 0
+    version_id = int(v[0])
+    lang = target_lang or "zh"
+    total = db.execute(
+        text("SELECT COUNT(*) FROM paragraph WHERE version_id=:v"), {"v": version_id}
+    ).scalar_one()
+    rows = db.execute(
+        text(
+            "SELECT p.id AS para_id, p.page_no, p.para_index, p.text AS source_text, "
+            "       t.id AS trans_id, t.translated_text, t.status, t.channel, t.method, "
+            "       t.confidence, t.degraded_from, t.target_lang, t.source_lang "
+            "FROM paragraph p "
+            "LEFT JOIN translation t ON t.para_id=p.id AND t.version_id=p.version_id "
+            "   AND t.target_lang=:tl "
+            "WHERE p.version_id=:v ORDER BY p.page_no, p.para_index LIMIT :lim OFFSET :off"
+        ),
+        {"v": version_id, "tl": lang, "lim": limit, "off": offset},
+    ).mappings().all()
+    items = []
+    for r in rows:
+        d = dict(r)
+        items.append({
+            "paraId": d["para_id"], "pageNo": d["page_no"], "paraIndex": d["para_index"],
+            "sourceText": d["source_text"],
+            "translationId": d["trans_id"],
+            "translatedText": d["translated_text"],
+            "status": d["status"] or "missing",
+            "channel": d["channel"] or "rule",
+            "method": d["method"],
+            "confidence": d["confidence"],
+            "degradedFrom": json.loads(d["degraded_from"] or "[]"),
+            "targetLang": lang, "sourceLang": d["source_lang"],
+        })
+    return items, total

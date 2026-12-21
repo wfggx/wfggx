@@ -26,6 +26,7 @@ class DocumentData(BaseModel):
     fmt: str
     page_count: int | None = Field(alias="pageCount", default=None)
     version_id: int | None = Field(alias="versionId", default=None)
+    translation_count: int = Field(alias="translationCount", default=0)
     created_at: str = Field(alias="createdAt")
 
 

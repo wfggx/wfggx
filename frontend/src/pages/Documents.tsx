@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Upload, FileText, RefreshCw, Settings2, Languages, Check, Trash2, GitBranch } from 'lucide-react'
+import { Upload, FileText, RefreshCw, Settings2, Languages, Check, Trash2, GitBranch, BookOpen } from 'lucide-react'
 import { PageHead, Loading, ErrorBox, Empty, Pagination, useAsync, useToast, useDebounced } from '@/components/ui'
 import { documentsApi, translationApi } from '@/lib/api'
 import type { DocumentItem } from '@/types/api'
@@ -9,7 +9,7 @@ const CLASSIFICATIONS = [
   { v: 2, label: '秘密' }, { v: 3, label: '机密' },
 ]
 
-type DocPanel = 'paragraphs' | 'attributes' | 'translation' | 'relations'
+type DocPanel = 'paragraphs' | 'attributes' | 'translation' | 'compare' | 'relations'
 
 const CHANNEL_LABEL: Record<string, string> = {
   cloud: '云端模型', ollama: 'Ollama 本地', rule: '规则兜底',
@@ -62,6 +62,12 @@ export default function Documents() {
   const translations = useAsync(
     () => selected !== null && panel === 'translation'
       ? translationApi.list(selected) : Promise.resolve({ items: [] as Record<string, unknown>[] }),
+    [selected, panel]
+  )
+  const compare = useAsync(
+    () => selected !== null && panel === 'compare'
+      ? translationApi.compare(selected, { targetLang: 'zh', limit: 200 })
+      : Promise.resolve({ items: [] as Record<string, unknown>[] }),
     [selected, panel]
   )
   const relations = useAsync(
@@ -176,6 +182,7 @@ export default function Documents() {
       await translationApi.update(selected, tid, { translatedText: text, status: 'approved' })
       toast('译文已保存并批准')
       translations.reload()
+      compare.reload()
     } catch (e) { toast((e as Error).message, 'error') }
   }
 
@@ -216,13 +223,19 @@ export default function Documents() {
               <>
                 <div style={{ maxHeight: 420, overflow: 'auto' }}>
                   <table className="data-table">
-                    <thead><tr><th>标题</th><th>文号</th><th>密级</th><th>页数</th><th>操作</th></tr></thead>
+                    <thead><tr><th>标题</th><th>文号</th><th>密级</th><th>页数</th><th>译文</th><th>操作</th></tr></thead>
                     <tbody>{docs.map(d => (
                       <tr key={d.id} className={selected === d.id ? 'active' : ''}>
                         <td><a onClick={() => { setSelected(d.id); setPanel('paragraphs') }} style={{ cursor: 'pointer' }}>{d.title}</a></td>
                         <td className="mono">{d.docNo || '—'}</td>
                         <td><span className="badge badge-info">{d.classificationLabel}</span></td>
                         <td className="num mono">{d.pageCount}</td>
+                        <td><a onClick={() => { setSelected(d.id); setPanel('compare') }} style={{ cursor: 'pointer' }}
+                          title={Number(d.translationCount) > 0 ? '查看逐段对照' : '尚未生成译文'}>
+                          {Number(d.translationCount) > 0
+                            ? <span className="badge badge-ok"><Languages size={11} /> {d.translationCount} 段</span>
+                            : <span className="badge" style={{ opacity: 0.55 }}>—</span>}
+                        </a></td>
                         <td><span className="row" style={{ gap: 6 }}>
                           <button className="btn btn-sm" disabled={parsing} onClick={() => doParse(d)}><RefreshCw size={13} /> 解析</button>
                           <button className="btn btn-sm btn-danger" title="删除文档" onClick={() => askDelete(d)}><Trash2 size={13} /></button>
@@ -246,6 +259,7 @@ export default function Documents() {
               <button className={`btn btn-sm ${panel === 'paragraphs' ? 'btn-primary' : ''}`} onClick={() => setPanel('paragraphs')}>段落浏览</button>
               <button className={`btn btn-sm ${panel === 'attributes' ? 'btn-primary' : ''}`} onClick={() => setPanel('attributes')}><Settings2 size={13} /> 管理属性</button>
               <button className={`btn btn-sm ${panel === 'translation' ? 'btn-primary' : ''}`} onClick={() => setPanel('translation')}><Languages size={13} /> 译文管理</button>
+              <button className={`btn btn-sm ${panel === 'compare' ? 'btn-primary' : ''}`} onClick={() => setPanel('compare')}><BookOpen size={13} /> 逐段对照</button>
               <button className={`btn btn-sm ${panel === 'relations' ? 'btn-primary' : ''}`} onClick={() => setPanel('relations')}><GitBranch size={13} /> 文档关系</button>
             </span>
           </div>
@@ -292,6 +306,32 @@ export default function Documents() {
                   </select></div>
               </div>
             )
+          )}
+
+          {panel === 'compare' && (
+            <div className="stack">
+              <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                <span className="text-sm text-muted">
+                  以原文段落为骨架逐段对齐译文（含未生成译文的段落），可在右侧直接校对并批准。
+                </span>
+                <button className="btn btn-sm" style={{ marginLeft: 'auto' }}
+                  onClick={() => setPanel('translation')}><Languages size={13} /> 去生成译文</button>
+              </div>
+              {compare.loading ? <Loading /> : compare.error ? <ErrorBox message={compare.error} onRetry={compare.reload} /> :
+                (compare.data?.items || []).length === 0 ? <Empty text="暂无段落，请先解析文档" /> : (
+                  <div className="cmp-table">
+                    <div className="cmp-head">
+                      <div>原文段落 <small>SOURCE</small></div>
+                      <div>中文译文 <small>TARGET · zh</small></div>
+                    </div>
+                    <div className="cmp-body">
+                      {(compare.data?.items || []).map((s, i) => (
+                        <CompareRow key={i} seg={s} onSave={saveTranslation} />
+                      ))}
+                    </div>
+                  </div>
+                )}
+            </div>
           )}
 
           {panel === 'relations' && (
@@ -425,6 +465,44 @@ function TransRow({ t, onSave }: { t: Record<string, unknown>; onSave: (id: numb
         <button className="btn btn-sm" disabled={status === 'approved'} onClick={() => onSave(Number(t.id), text)}>
           <Check size={13} /> 保存并批准
         </button>
+      </div>
+    </div>
+  )
+}
+
+/** 逐段对照行：左原文、右译文，逐段可校对批准 */
+function CompareRow({ seg, onSave }: { seg: Record<string, unknown>; onSave: (id: number, text: string) => void }) {
+  const tid = seg.translationId != null ? Number(seg.translationId) : null
+  const status = String(seg.status ?? 'missing')
+  const [text, setText] = useState(String(seg.translatedText ?? ''))
+  const conf = typeof seg.confidence === 'number' ? seg.confidence : null
+  return (
+    <div className="cmp-row">
+      <div className="cmp-src">
+        <div className="cmp-meta">
+          <span className="code">P{String(seg.pageNo ?? '—')}·{String(seg.paraIndex ?? '')}</span>
+          <span className="text-xs text-muted">{String(seg.sourceText ?? '').length} 字</span>
+        </div>
+        <div className="cmp-text">{String(seg.sourceText ?? '')}</div>
+      </div>
+      <div className="cmp-tgt">
+        <div className="cmp-meta">
+          {tid !== null ? (
+            <>
+              <span className={`badge ${status === 'approved' ? 'badge-ok' : 'badge-warn'}`}>{status}</span>
+              <span className="text-xs text-muted">{CHANNEL_LABEL[String(seg.channel)] || String(seg.channel)}{conf !== null ? ` · 置信 ${conf}` : ''}</span>
+            </>
+          ) : <span className="badge badge-warn">未生成</span>}
+        </div>
+        {tid !== null ? (
+          <>
+            <textarea className="textarea" value={text} onChange={e => setText(e.target.value)} rows={3} />
+            <button className="btn btn-sm" disabled={status === 'approved'}
+              onClick={() => onSave(tid, text)}><Check size={13} /> 保存并批准</button>
+          </>
+        ) : (
+          <div className="cmp-text text-muted">尚未生成译文，请到「译文管理」生成后逐段对照。</div>
+        )}
       </div>
     </div>
   )

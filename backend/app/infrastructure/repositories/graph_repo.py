@@ -82,7 +82,13 @@ def graph_data(db: Session, *, max_clearance: int, domain: str | None, view_code
         where.append("i.id IN (SELECT instance_id FROM instance_task WHERE task_code LIKE :tc)")
         params["tc"] = f"{task_code}%"
     inst_rows = db.execute(
-        text(f"SELECT i.* FROM instance i WHERE {' AND '.join(where)} ORDER BY i.id LIMIT :lim"),
+        text(
+            f"SELECT i.*, dv.document_id AS document_id, d.title AS document_title, "
+            f"dv.version_no AS version_no FROM instance i "
+            f"LEFT JOIN document_version dv ON dv.id=i.version_id "
+            f"LEFT JOIN document d ON d.id=dv.document_id "
+            f"WHERE {' AND '.join(where)} ORDER BY i.id LIMIT :lim"
+        ),
         {**params, "lim": max_nodes},
     ).mappings().all()
     visible_inst = {r["id"] for r in inst_rows}
@@ -120,6 +126,28 @@ def graph_data(db: Session, *, max_clearance: int, domain: str | None, view_code
         "clipping": {"domain": domain, "viewCode": view_code, "layer": layer,
                      "keyword": keyword, "taskCode": task_code},
     }
+
+
+def graph_documents(db: Session, *, max_clearance: int) -> list[dict]:
+    """图谱中出现的条令/文档清单（含各自实例数），供前端按文档筛选。"""
+    rows = db.execute(
+        text(
+            "SELECT d.id AS document_id, d.title AS document_title, "
+            "COUNT(i.id) AS instance_count "
+            "FROM instance i "
+            "JOIN document_version dv ON dv.id=i.version_id "
+            "JOIN document d ON d.id=dv.document_id "
+            "WHERE i.deleted_at IS NULL AND i.classification <= :mc "
+            "AND d.deleted_at IS NULL "
+            "GROUP BY d.id, d.title ORDER BY instance_count DESC, d.id"
+        ),
+        {"mc": max_clearance},
+    ).mappings().all()
+    return [
+        {"documentId": r["document_id"], "documentTitle": r["document_title"],
+         "instanceCount": r["instance_count"]}
+        for r in rows
+    ]
 
 
 def graph_subgraph(db: Session, *, node_key: str, hops: int,

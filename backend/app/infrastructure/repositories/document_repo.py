@@ -89,8 +89,10 @@ def list_documents(db: Session, max_clearance: int, limit: int, offset: int,
     ).scalar_one()
     rows = db.execute(
         text(
-            f"SELECT *, {_LATEST_VERSION} FROM document WHERE {where} "
-            "ORDER BY id DESC LIMIT :lim OFFSET :off"
+            f"SELECT document.*, {_LATEST_VERSION}, "
+            "(SELECT COUNT(*) FROM translation t WHERE t.document_id=document.id) AS translation_count "
+            f"FROM document WHERE {where} "
+            "ORDER BY document.id DESC LIMIT :lim OFFSET :off"
         ),
         {**params, "lim": limit, "off": offset},
     ).mappings().all()

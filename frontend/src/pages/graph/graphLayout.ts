@@ -4,6 +4,7 @@ export type GNode = {
   label: string; labelEn?: string; layer?: string; dataGroup?: string; classification?: number;
   lifecycleState?: string; domain?: string;
   taskCode?: string; parentCode?: string; semanticRoles?: string[];
+  documentId?: number | null; documentTitle?: string; versionNo?: number;
 }
 export type GEdge = { source: string; target: string; relation: string; type: string; implStatus?: string }
 export type GraphData = {

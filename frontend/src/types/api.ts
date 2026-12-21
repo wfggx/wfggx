@@ -40,6 +40,8 @@ export interface DocumentItem {
   classificationLabel: string
   fmt: string
   pageCount: number
+  versionId?: number | null
+  translationCount?: number
   createdAt: string
 }
 

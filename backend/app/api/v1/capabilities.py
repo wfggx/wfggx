@@ -58,6 +58,21 @@ def list_translations(
     return ok({"items": items, "total": total, "page": page, "limit": limit})
 
 
+@doc_router.get("/{document_id}/translations/compare")
+def compare_translation_segments(
+    document_id: int,
+    targetLang: str | None = None,
+    page: int = 1, limit: int = 50,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """逐段对照：以原文段落为骨架，左右对齐译文（含未翻译段落）。"""
+    limit = min(max(limit, 1), 200)
+    items, total = repo.compare_segments(
+        db, document_id, targetLang, limit, (page - 1) * limit, user.max_clearance)
+    return ok({"items": items, "total": total, "page": page, "limit": limit})
+
+
 @doc_router.post("/{document_id}/translations/generate")
 def generate_translations(
     document_id: int,
@@ -478,6 +493,15 @@ def graph_data(
         task_code=taskCode, max_tasks=min(max(1, maxTasks), 500),
         include_weak=showWeak, document_id=documentId,
     ))
+
+
+@router.get("/graph/documents")
+def graph_documents(
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """图谱中出现的条令/文档清单（含实例数），供前端按文档筛选图谱。"""
+    return ok({"items": repo.graph_documents(db, max_clearance=user.max_clearance)})
 
 
 @router.get("/graph/subgraph")
