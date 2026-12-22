@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { BookMarked, Network, Plus, Layers, Pencil, CheckCircle2, ShieldCheck, Database } from 'lucide-react'
-import { PageHead, Loading, ErrorBox, Empty, Pagination, useAsync, useToast, useDebounced } from '@/components/ui'
-import { termsApi } from '@/lib/api'
+import { BookMarked, Network, Plus, Layers, Pencil, CheckCircle2, ShieldCheck, Database, RefreshCw } from 'lucide-react'
+import { PageHead, Loading, ErrorBox, Empty, Pagination, KpiCard, useAsync, useToast, useDebounced } from '@/components/ui'
+import { standardTermApi, termsApi } from '@/lib/api'
 import { label } from '@/lib/labels'
 import SourcePanel from '@/components/SourcePanel'
 
@@ -14,7 +14,10 @@ export default function Terms() {
   const [ontoPage, setOntoPage] = useState(1)
   const [ontoLimit, setOntoLimit] = useState(20)
   const [selected, setSelected] = useState<Set<number>>(new Set())
-  const [tab, setTab] = useState<'terms' | 'candidates' | 'ontology'>('terms')
+  const [tab, setTab] = useState<'terms' | 'candidates' | 'ontology' | 'standard'>('terms')
+  const [stdType, setStdType] = useState('')
+  const [stdPage, setStdPage] = useState(1)
+  const [stdLimit, setStdLimit] = useState(20)
   const [newTerm, setNewTerm] = useState('')
   const [editing, setEditing] = useState<Record<string, unknown> | null>(null)
   const [form, setForm] = useState({ canonical: '', labelEn: '', definition: '', domain: '' })
@@ -36,7 +39,32 @@ export default function Terms() {
     [tab, ontoPage, ontoLimit]
   )
 
+  const stdStats = useAsync(
+    () => tab === 'standard' ? standardTermApi.stats() : Promise.resolve({} as Record<string, unknown>),
+    [tab]
+  )
+  const stdTerms = useAsync(
+    () => tab === 'standard'
+      ? standardTermApi.list({
+          page: stdPage, limit: stdLimit,
+          ...(stdType ? { elementType: stdType } : {}),
+          ...(search ? { search } : {}),
+        })
+      : Promise.resolve({ items: [] as Record<string, unknown>[], total: 0 }),
+    [tab, stdPage, stdLimit, stdType, search]
+  )
+
   const items = terms.data?.items || []
+  const stdRows = (stdTerms.data?.items || []) as Record<string, unknown>[]
+  const byType = (stdStats.data?.byType || {}) as Record<string, number>
+
+  async function rebuildStandard() {
+    try {
+      const r = await standardTermApi.rebuild()
+      toast(`标准术语集已同步：${r.standardTerms ?? 0} 条，DM2 骨架边 +${r.addedEdges ?? 0}`, 'success')
+      stdStats.reload(); stdTerms.reload(); terms.reload(); nodes.reload()
+    } catch (e) { toast((e as Error).message, 'error') }
+  }
 
   async function toOntology(termId: number | null) {
     try {
@@ -95,10 +123,71 @@ export default function Terms() {
           <button className={`tab ${tab === 'terms' ? 'active' : ''}`} onClick={() => setTab('terms')}><BookMarked size={14} /> 术语库</button>
           <button className={`tab ${tab === 'candidates' ? 'active' : ''}`} onClick={() => setTab('candidates')}><Pencil size={14} /> 待确认候选</button>
           <button className={`tab ${tab === 'ontology' ? 'active' : ''}`} onClick={() => setTab('ontology')}><Layers size={14} /> 领域本体节点</button>
+          <button className={`tab ${tab === 'standard' ? 'active' : ''}`} onClick={() => { setTab('standard'); setStdPage(1) }}><BookMarked size={14} /> 标准术语集</button>
         </div>
       </div>
 
-      {tab !== 'ontology' ? (
+      {tab === 'standard' ? (
+        <>
+          <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(120px,1fr))' }}>
+            <KpiCard label="标准术语" value={Number(stdStats.data?.total || 0)} hint="中英双语" />
+            <KpiCard label="实体" value={Number(byType.entity || 0)} hint="entity" />
+            <KpiCard label="关系" value={Number(byType.relation || 0)} hint="DM2 R01~R37" />
+            <KpiCard label="规则" value={Number(byType.rule || 0)} hint="rule" />
+            <KpiCard label="公理" value={Number(byType.axiom || 0)} hint="axiom" />
+            <KpiCard label="函数" value={Number(byType.function || 0)} hint="function" />
+            <KpiCard label="动作" value={Number(byType.action || 0)} hint="action" />
+          </div>
+          <div className="card">
+            <div className="card-title spread">
+              <span><BookMarked size={14} style={{ verticalAlign: 'middle' }} /> 内部标准术语集（{stdTerms.data?.total ?? 0}）</span>
+              <button className="btn btn-sm" onClick={rebuildStandard}><RefreshCw size={13} /> 同步 DM2 本体</button>
+            </div>
+            <div className="form-row">
+              <div className="field" style={{ minWidth: 220, flex: 1, margin: 0 }}>
+                <label className="field-label">搜索中英文名 / 别名 / 编码</label>
+                <input className="input" value={query} onChange={e => { setQuery(e.target.value); setStdPage(1) }} placeholder="如：火力 / fire support / R08" />
+              </div>
+              <div className="field" style={{ minWidth: 180, margin: 0 }}>
+                <label className="field-label">本体要素类型</label>
+                <select className="input" value={stdType} onChange={e => { setStdType(e.target.value); setStdPage(1) }}>
+                  <option value="">全部六类要素</option>
+                  <option value="entity">实体 entity</option>
+                  <option value="relation">关系 relation</option>
+                  <option value="rule">规则 rule</option>
+                  <option value="axiom">公理 axiom</option>
+                  <option value="function">函数 function</option>
+                  <option value="action">动作 action</option>
+                </select>
+              </div>
+            </div>
+            {stdTerms.loading ? <Loading /> : stdTerms.error ? <ErrorBox message={stdTerms.error} onRetry={stdTerms.reload} /> :
+              stdRows.length === 0 ? <Empty text="没有匹配的标准术语" /> : (
+                <>
+                  <div style={{ maxHeight: 600, overflow: 'auto' }}>
+                    <table className="data-table">
+                      <thead><tr><th>编码</th><th>中文标准名</th><th>英文标准名</th><th>要素</th><th>DM2 数据组</th><th>DM2 关系</th><th>别名</th><th>本体节点</th></tr></thead>
+                      <tbody>{stdRows.map(t => (
+                        <tr key={String(t.id)}>
+                          <td className="mono text-xs">{String(t.term_code)}</td>
+                          <td><b>{String(t.canonical_zh)}</b></td>
+                          <td className="text-sm">{String(t.canonical_en)}</td>
+                          <td><span className="badge badge-info">{String((t.element_type_zh as string) || t.element_type)}</span></td>
+                          <td>{String(t.dm2_group ?? '—')}</td>
+                          <td className="mono text-xs">{String(t.dm2_relation_code ?? '—')}</td>
+                          <td className="text-xs text-muted">{((t.aliases as { alias?: string; label?: string }[]) || []).map(a => a.alias ?? a.label ?? '').filter(Boolean).slice(0, 3).join('、') || '—'}</td>
+                          <td className="mono text-xs">{t.node_id ? `L1 #${t.node_id}` : '—'}</td>
+                        </tr>
+                      ))}</tbody>
+                    </table>
+                  </div>
+                  <Pagination total={stdTerms.data?.total} page={stdPage} limit={stdLimit}
+                    onPage={setStdPage} onLimit={n => { setStdLimit(n); setStdPage(1) }} />
+                </>
+              )}
+          </div>
+        </>
+      ) : tab !== 'ontology' ? (
         <>
           <div className="card">
             <div className="form-row">

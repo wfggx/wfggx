@@ -16,7 +16,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.errors import BadRequestError
-from app.domain.services import audit_service, domain_ontology_service
+from app.domain.services import audit_service, domain_ontology_service, standard_terminology_service
 from app.domain.services.validator import ValidationContext, validate_candidate
 from app.infrastructure.ai.provider import DegradedProvider
 from app.infrastructure.ai.prompts import CANDIDATE_SCHEMA, render_extraction_system
@@ -37,18 +37,24 @@ def _get_provider() -> DegradedProvider:
 def _build_context(db: Session) -> ValidationContext:
     """从 DB 装配闸门上下文（本体节点、关系契约、已有边、术语库）。"""
     nodes, node_ids, node_kinds = [], set(), {}
-    for r in db.execute(text("SELECT code,iri,label_zh,layer,data_group FROM ontology_node")):
-        nid = r[0] or r[1]
+    for r in db.execute(text("SELECT id,code,iri,label_zh,layer,data_group FROM ontology_node")):
+        nid = r[1] or r[2]
+        node_ids.add(str(r[0]))  # 数据库主键 ID（标准术语 L1 节点绑定用）
         node_ids.add(str(nid))
-        node_ids.add(str(r[1]))
-        node_kinds[str(nid)] = r[4] or ""
-        nodes.append({"code": r[0], "iri": r[1], "label_zh": r[2], "layer": r[3], "data_group": r[4]})
+        node_ids.add(str(r[2]))
+        node_kinds[str(r[0])] = r[5] or ""
+        node_kinds[str(nid)] = r[5] or ""
+        nodes.append({"id": r[0], "code": r[1], "iri": r[2], "label_zh": r[3],
+                      "layer": r[4], "data_group": r[5]})
     rdom, rrange = {}, {}
     for r in db.execute(text("SELECT code,domain_group,range_group FROM relation_contract")):
         rdom[r[0]] = r[1] or ""
         rrange[r[0]] = r[2] or ""
     edges = {(r[0], r[1]) for r in db.execute(text("SELECT source_id,target_id FROM ontology_edge"))}
     terms = {r[0].strip().lower() for r in db.execute(text("SELECT canonical FROM term"))}
+    for r in db.execute(text("SELECT canonical_zh, canonical_en FROM standard_term")):
+        terms.add((r[0] or "").strip().lower())
+        terms.add((r[1] or "").strip().lower())
     return ValidationContext(node_ids=node_ids, node_kinds=node_kinds,
                              relation_domains=rdom, relation_ranges=rrange,
                              edges=edges, known_terms=terms)
@@ -75,6 +81,12 @@ def create_job(db: Session, *, document_id: int, version_id: int, idempotency_ke
         raise BadRequestError("无可抽取段落，请先解析分段")
 
     ctx = _build_context(db)
+    std_index = standard_terminology_service.extraction_index(db)
+    # 标准术语 L1 节点进入校验上下文（不进提示词，避免淹没 LLM 上下文）
+    std_node_codes = [str(v) for v in std_index["l1ByCode"].values()]
+    # 对外上下文只传可 JSON 序列化的 surface 定义，正则在规则通道内按文本缓存编译
+    std_surfaces = [{k: v for k, v in s.items() if k != "pattern"}
+                    for s in std_index["surfaces"]]
     # 提示词节点：冻结 L0 基础本体 + 本段命中的 ART 领域任务节点，避免 899 节点淹没上下文。
     foundation_nodes = [
         dict(r) for r in db.execute(text(
@@ -101,7 +113,7 @@ def create_job(db: Session, *, document_id: int, version_id: int, idempotency_ke
             {"code": f"ART-{t['task_code']}", "label_zh": t["title_zh"],
              "data_group": "Task", "layer": "L1"} for t in task_nodes
         ]
-        node_codes = [n["code"] for n in prompt_nodes if n.get("code")]
+        node_codes = [n["code"] for n in prompt_nodes if n.get("code")] + std_node_codes
         messages = [
             {"role": "system", "content": render_extraction_system(
                 prompt_nodes, p["id"], p["page_no"], para_text, task_nodes)},
@@ -109,6 +121,7 @@ def create_job(db: Session, *, document_id: int, version_id: int, idempotency_ke
              + "__KG_CONTEXT__" + json.dumps({
                  "text": para_text, "para_id": p["id"], "page_no": p["page_no"],
                  "node_codes": node_codes, "task_nodes": task_nodes,
+                 "standardSurfaces": std_surfaces, "dm2Relations": std_index["relations"],
              }, ensure_ascii=False)},
         ]
         try:

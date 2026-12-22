@@ -46,6 +46,14 @@ async def lifespan(app: FastAPI):
             log_event(logger, 20, "domain_ontology_ready", **domain)
     except Exception as exc:  # noqa: BLE001 - 自举失败不阻断服务，可在运维中心重建
         log_event(logger, 30, "domain_ontology_bootstrap_failed", error=str(exc))
+    # 内部标准术语集幂等自举：中英双语六类要素 + DM2 领域本体骨架。
+    try:
+        from app.domain.services import standard_terminology_service
+        with SessionLocal() as db:
+            std = standard_terminology_service.ensure_built(db)
+            log_event(logger, 20, "standard_terminology_ready", **std)
+    except Exception as exc:  # noqa: BLE001 - 自举失败不阻断服务，可手动重建
+        log_event(logger, 30, "standard_terminology_bootstrap_failed", error=str(exc))
     # 默认管理员幂等初始化：客户部署用空库启动时自动创建 admin，
     # 让 DEFAULT_ADMIN_PASSWORD 真正生效（否则 Docker 起来后无人能登录）。
     try:

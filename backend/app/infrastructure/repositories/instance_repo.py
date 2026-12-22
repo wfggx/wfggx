@@ -18,17 +18,18 @@ def promote(db: Session, *, ontology_node_id: int, label: str, label_en: str | N
             source_channel: str, confidence: float | None, version_id: int | None,
             result_id: int, classification: int, evidence_ids: list[int],
             node_links: list[int], views: list[str], domains: list[str],
-            tasks: list[str]) -> int:
+            tasks: list[str], element_type: str | None = None) -> int:
     """approved 候选提升为正式实例，并写入四维归属。返回 instance_id。"""
     r = db.execute(
         text(
             "INSERT INTO instance(ontology_node_id,label,label_en,layer,source_channel,confidence,"
-            "review_status,classification,lifecycle_state,version_id,result_id,created_at,updated_at) "
-            "VALUES(:on,:lb,:lbe,:ly,:sc,:cf,'approved',:cl,'candidate',:vi,:ri,:ca,:ua)"
+            "review_status,classification,lifecycle_state,version_id,result_id,element_type,"
+            "created_at,updated_at) "
+            "VALUES(:on,:lb,:lbe,:ly,:sc,:cf,'approved',:cl,'candidate',:vi,:ri,:et,:ca,:ua)"
         ),
         {"on": ontology_node_id, "lb": label, "lbe": label_en, "ly": layer, "sc": source_channel,
          "cf": confidence, "cl": classification, "vi": version_id, "ri": result_id,
-         "ca": _now(), "ua": _now()},
+         "et": element_type, "ca": _now(), "ua": _now()},
     )
     iid = r.lastrowid
     for eid in evidence_ids:

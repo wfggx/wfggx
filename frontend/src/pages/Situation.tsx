@@ -383,7 +383,6 @@ export default function Situation() {
             <div className="sit-stage-title">
               <span className="sit-stage-idx">0{MODE_OPTIONS.findIndex(([k]) => k === mode) + 1} / {mode.toUpperCase()}</span>
               <b>{String(modeInfo[1])}</b>
-              <span className="sit-stage-desc">{String(modeInfo[2])}</span>
               {!!docId && <span className="sit-focus-doc">
                 条令聚焦：{graphDocs.data?.items.find(d => d.documentId === docId)?.documentTitle || `#${docId}`}
               </span>}

@@ -33,12 +33,12 @@ export function Empty({ text = '暂无数据' }: { text?: string }) {
   )
 }
 
-export function PageHead({ title, desc, actions }: { title: string; desc?: string; actions?: ReactNode }) {
+// 功能名称下不展示小字说明；desc 参数保留以兼容既有调用，但不再渲染。
+export function PageHead({ title, actions }: { title: string; desc?: string; actions?: ReactNode }) {
   return (
     <div className="page-head spread">
       <div>
         <h1 className="page-title">{title}</h1>
-        {desc && <div className="page-desc">{desc}</div>}
       </div>
       {actions && <div className="row">{actions}</div>}
     </div>

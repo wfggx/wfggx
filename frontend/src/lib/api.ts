@@ -135,6 +135,15 @@ export const termsApi = {
     api.get<Paged<Record<string, unknown>>>('/ontology/nodes', params),
 }
 
+/** 内部标准术语集：中英双语 + 六类本体要素 + DM2 关系绑定 */
+export const standardTermApi = {
+  stats: () => api.get<Record<string, unknown>>('/standard-terminology/stats'),
+  list: (params?: Record<string, string | number>) =>
+    api.get<Paged<Record<string, unknown>>>('/standard-terminology/terms', params),
+  relations: () => api.get<{ items: Record<string, unknown>; total: number }>('/standard-terminology/relations'),
+  rebuild: () => request<Record<string, unknown>>('/standard-terminology/rebuild', { method: 'POST', body: {} }),
+}
+
 /** 术语定向抽取（保存进知识实例） */
 export const termExtractionApi = {
   create: (documentId: number, versionId: number, terms: string[]) =>

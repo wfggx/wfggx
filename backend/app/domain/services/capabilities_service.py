@@ -199,7 +199,8 @@ def _load_terms_for_extraction(db: Session, terms: list[str], max_clearance: int
     out: list[dict] = []
     seen: set[tuple[str, str]] = set()
 
-    def add(surface: str, canonical: str, term_id: int | None) -> None:
+    def add(surface: str, canonical: str, term_id: int | None,
+            meta: dict | None = None) -> None:
         surface = (surface or "").strip()
         if len(surface) < 2:
             return
@@ -207,7 +208,29 @@ def _load_terms_for_extraction(db: Session, terms: list[str], max_clearance: int
         if key in seen:
             return
         seen.add(key)
-        out.append({"surface": surface, "canonical": canonical, "term_id": term_id})
+        out.append({"surface": surface, "canonical": canonical, "term_id": term_id,
+                    **(meta or {})})
+
+    def std_meta(standard_code: str | None, tid: int | None) -> dict:
+        if not standard_code:
+            return {}
+        row = db.execute(
+            text("SELECT element_type,dm2_group,dm2_relation_code,semantic_role,canonical_en "
+                 "FROM standard_term WHERE term_code=:c"), {"c": standard_code}
+        ).mappings().first()
+        link = db.execute(
+            text("SELECT ontology_node_id FROM term_ontology_link WHERE term_id=:t LIMIT 1"),
+            {"t": tid},
+        ).first() if tid else None
+        return {
+            "elementType": (row or {}).get("element_type") or "entity",
+            "labelEn": (row or {}).get("canonical_en"),
+            "dm2Group": (row or {}).get("dm2_group"),
+            "dm2RelationCode": (row or {}).get("dm2_relation_code"),
+            "semanticRole": (row or {}).get("semantic_role") or "SR-01",
+            "standardTermCode": standard_code,
+            "nodeId": str(link[0]) if link else None,
+        }
 
     if terms:
         # 显式给定：既可能是中文主名，也可能是英文别名；查库补全另一语种 surface
@@ -216,35 +239,46 @@ def _load_terms_for_extraction(db: Session, terms: list[str], max_clearance: int
             if not t:
                 continue
             row = db.execute(
-                text("SELECT id, canonical, label_en FROM term WHERE deleted_at IS NULL "
-                     "AND classification <= :mc AND (canonical = :t OR label_en = :t) LIMIT 1"),
+                text("SELECT id, canonical, label_en, standard_term_code FROM term "
+                     "WHERE deleted_at IS NULL "
+                     "AND classification <= :mc AND (canonical = :t OR label_en = :t "
+                     "OR id IN (SELECT term_id FROM term_alt_label WHERE label=:t)) "
+                     "ORDER BY CASE WHEN canonical=:t THEN 0 WHEN label_en=:t THEN 1 ELSE 2 END, id LIMIT 1"),
                 {"mc": max_clearance, "t": t},
             ).mappings().first()
             if row:
                 canonical = row["canonical"]
                 tid = row["id"]
-                add(t, canonical, tid)
+                meta = std_meta(row["standard_term_code"], tid)
+                add(t, canonical, tid, meta)
                 if row["label_en"]:
-                    add(row["label_en"], canonical, tid)
+                    add(row["label_en"], canonical, tid, meta)
+                for (alt,) in db.execute(
+                    text("SELECT label FROM term_alt_label WHERE term_id=:t"), {"t": tid}
+                ).all():
+                    add(alt, canonical, tid, meta)
             else:
                 add(t, t, None)
         return out
 
     rows = db.execute(
-        text("SELECT id, canonical, label_en FROM term WHERE deleted_at IS NULL AND classification <= :mc"),
+        text("SELECT id, canonical, label_en, standard_term_code FROM term "
+             "WHERE deleted_at IS NULL AND classification <= :mc"),
         {"mc": max_clearance},
     ).mappings().all()
     for row in rows:
-        add(row["canonical"], row["canonical"], row["id"])
+        meta = std_meta(row["standard_term_code"], row["id"])
+        add(row["canonical"], row["canonical"], row["id"], meta)
         if row["label_en"]:
-            add(row["label_en"], row["canonical"], row["id"])
+            add(row["label_en"], row["canonical"], row["id"], meta)
     alts = db.execute(
-        text("SELECT a.label, a.term_id, t.canonical FROM term_alt_label a "
-             "JOIN term t ON t.id=a.term_id WHERE t.deleted_at IS NULL AND t.classification <= :mc"),
+        text("SELECT a.label, a.term_id, t.canonical, t.standard_term_code "
+             "FROM term_alt_label a JOIN term t ON t.id=a.term_id "
+             "WHERE t.deleted_at IS NULL AND t.classification <= :mc"),
         {"mc": max_clearance},
     ).all()
-    for label, tid, canonical in alts:
-        add(label, canonical, tid)
+    for label, tid, canonical, scode in alts:
+        add(label, canonical, tid, std_meta(scode, tid))
     return out
 
 
@@ -305,7 +339,15 @@ def run_term_extraction(db: Session, *, document_id: int, version_id: int,
                     "term": surface,
                     "term_id": td["term_id"],
                     "layer": "term",
-                    "semantic_role": "SR-01",
+                    "element_type": td.get("elementType") or "entity",
+                    "elementType": td.get("elementType") or "entity",
+                    "dm2Group": td.get("dm2Group"),
+                    "dm2RelationCode": td.get("dm2RelationCode"),
+                    "standardTermCode": td.get("standardTermCode"),
+                    "labelEn": td.get("labelEn"),
+                    "semantic_role": td.get("semanticRole") or "SR-01",
+                    "semantic_roles": [td.get("semanticRole") or "SR-01"],
+                    "ontology_node_id": td.get("nodeId"),
                     "evidence": {
                         "quote": quote, "char_start": start, "char_end": end,
                         "page_no": p["page_no"],
@@ -393,13 +435,17 @@ def _assign_term_views_domains(db: Session, instance_id: int, result: dict) -> N
     """
     payload = json.loads(result.get("payload_json") or "{}")
     term_id = payload.get("term_id")
-    domain = payload.get("domain")
+    domain = payload.get("dm2Group") or payload.get("domain")
+    element_type = payload.get("elementType") or payload.get("element_type")
+    roles = payload.get("semantic_roles") or ([payload["semantic_role"]] if payload.get("semantic_role") else [])
     if term_id:
         row = db.execute(
-            text("SELECT domain FROM term WHERE id=:t"), {"t": term_id}
+            text("SELECT domain,element_type,standard_term_code FROM term WHERE id=:t"),
+            {"t": term_id},
         ).mappings().first()
-        if row and row["domain"]:
-            domain = row["domain"]
+        if row:
+            domain = domain or row["domain"]
+            element_type = element_type or row["element_type"]
         # 术语 realizes 的本体节点 -> 实例节点挂接
         links = db.execute(
             text("SELECT ontology_node_id FROM term_ontology_link WHERE term_id=:t"),
@@ -410,13 +456,36 @@ def _assign_term_views_domains(db: Session, instance_id: int, result: dict) -> N
                 text("INSERT OR IGNORE INTO instance_node_link(instance_id,ontology_node_id) VALUES(:i,:n)"),
                 {"i": instance_id, "n": nid},
             )
+    if payload.get("ontology_node_id"):
+        db.execute(
+            text("INSERT OR IGNORE INTO instance_node_link(instance_id,ontology_node_id) VALUES(:i,:n)"),
+            {"i": instance_id, "n": str(payload["ontology_node_id"])},
+        )
     if domain:
         db.execute(
             text("INSERT OR IGNORE INTO instance_domain(instance_id,domain_group) VALUES(:i,:d)"),
             {"i": instance_id, "d": domain},
         )
-    # 术语实例默认挂 AV-2 集成字典视图
-    db.execute(
-        text("INSERT OR IGNORE INTO instance_view(instance_id,view_code) VALUES(:i,'AV-2')"),
-        {"i": instance_id},
-    )
+    if element_type:
+        db.execute(
+            text("UPDATE instance SET element_type=:e WHERE id=:i"),
+            {"e": element_type, "i": instance_id},
+        )
+    # 术语实例挂 AV-2 集成字典，并按六类要素语义角色投影到对应 DoDAF 视图
+    views = {"AV-2"}
+    if roles:
+        from app.domain.services import domain_ontology_service
+        views.update(domain_ontology_service.role_views(roles))
+    if element_type == "rule":
+        views.update({"OV-6a", "OV-6b"})
+    elif element_type == "axiom":
+        views.update({"AV-1", "AV-2"})
+    elif element_type == "function":
+        views.update({"OV-6b", "OV-6c"})
+    elif element_type == "relation":
+        views.update({"OV-3", "OV-4"})
+    for v in views:
+        db.execute(
+            text("INSERT OR IGNORE INTO instance_view(instance_id,view_code) VALUES(:i,:v)"),
+            {"i": instance_id, "v": v},
+        )

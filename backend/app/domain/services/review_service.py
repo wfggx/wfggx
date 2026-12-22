@@ -99,6 +99,42 @@ def promote_result(db: Session, result: dict, *, classification: int,
                 if int(nid) not in node_links:
                     node_links.append(int(nid))
 
+    # 标准术语集锚定：六类要素 + DM2 归属 + 视图投影
+    element_type = payload.get("elementType") or payload.get("element_type")
+    roles_std = payload.get("semantic_roles") or []
+    dm2_group = payload.get("dm2Group")
+    if dm2_group and dm2_group not in domains:
+        domains.append(dm2_group)
+    if roles_std:
+        for v in domain_ontology_service.role_views(roles_std):
+            if v not in views:
+                views.append(v)
+    if element_type == "rule":
+        for v in ("OV-6a", "OV-6b"):
+            if v not in views:
+                views.append(v)
+    elif element_type == "axiom":
+        for v in ("AV-1", "AV-2"):
+            if v not in views:
+                views.append(v)
+    elif element_type == "function":
+        for v in ("OV-6b", "OV-6c"):
+            if v not in views:
+                views.append(v)
+    elif element_type == "relation":
+        for v in ("OV-3", "OV-4"):
+            if v not in views:
+                views.append(v)
+    if "AV-2" not in views and (payload.get("standardTermCode") or element_type):
+        views.append("AV-2")
+    if element_type:
+        l0_row = db.execute(
+            text("SELECT id FROM ontology_node WHERE layer='L0' AND data_group=:g LIMIT 1"),
+            {"g": dm2_group},
+        ).first() if dm2_group else None
+        if l0_row and int(l0_row[0]) not in node_links:
+            node_links.append(int(l0_row[0]))
+
     iid = instance_repo.promote(
         db,
         ontology_node_id=node_id,
@@ -113,6 +149,7 @@ def promote_result(db: Session, result: dict, *, classification: int,
         evidence_ids=evidence_ids,
         node_links=node_links,
         views=views, domains=domains, tasks=tasks,
+        element_type=element_type,
     )
     # 生命周期自动跟踪：candidate（review_status=pending 候选）
     lifecycle_service.track_candidate(
