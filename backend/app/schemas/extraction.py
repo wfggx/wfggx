@@ -10,6 +10,7 @@ class ExtractionJobRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
     document_id: int = Field(alias="documentId")
     version_id: int = Field(alias="versionId")
+    ontology_scope: dict[str, Any] | None = Field(default=None, alias="ontologyScope")
 
 
 class ExtractionJobData(BaseModel):
@@ -22,6 +23,7 @@ class ExtractionJobData(BaseModel):
     degraded_from: list[str] = Field(alias="degradedFrom", default_factory=list)
     progress: dict[str, Any] = Field(default_factory=dict)
     error: dict[str, Any] | None = None
+    ontology_scope: dict[str, Any] | None = Field(default=None, alias="ontologyScope")
 
 
 class ResultItem(BaseModel):

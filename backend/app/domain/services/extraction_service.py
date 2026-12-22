@@ -61,7 +61,7 @@ def _build_context(db: Session) -> ValidationContext:
 
 
 def create_job(db: Session, *, document_id: int, version_id: int, idempotency_key: str,
-               user_id: int, user_name: str) -> dict:
+               user_id: int, user_name: str, ontology_scope: dict | None = None) -> dict:
     """段5-6：创建并执行抽取任务（幂等）。"""
     # 画像确认门禁
     profile = document_repo.get_profile(db, version_id)
@@ -81,8 +81,11 @@ def create_job(db: Session, *, document_id: int, version_id: int, idempotency_ke
         raise BadRequestError("无可抽取段落，请先解析分段")
 
     ctx = _build_context(db)
-    std_index = standard_terminology_service.extraction_index(db)
-    # 标准术语 L1 节点进入校验上下文（不进提示词，避免淹没 LLM 上下文）
+    # 通用要素抽取严格依据领域本体（L1 概念/六类要素/DM2 关系契约）构建锚点索引
+    scope = {k: v for k, v in (ontology_scope or {}).items()
+             if k in ("elementTypes", "dataGroups", "domains") and v}
+    std_index = standard_terminology_service.extraction_index(db, scope=scope or None)
+    # 所选领域本体的 L1 节点进入校验上下文（不进提示词，避免淹没 LLM 上下文）
     std_node_codes = [str(v) for v in std_index["l1ByCode"].values()]
     # 词典索引注入规则通道常驻缓存，避免每段重复序列化上万条 surface
     rule_extractor.configure(std_index)
@@ -96,7 +99,9 @@ def create_job(db: Session, *, document_id: int, version_id: int, idempotency_ke
     job = extraction_repo.create_job(
         db, document_id=document_id, version_id=version_id, key=idempotency_key,
         source_range={"para_count": len(paragraphs), "version_id": version_id},
-        params={"llm_mode": _get_provider().channel_used or "rule"},
+        params={"llm_mode": _get_provider().channel_used or "rule",
+                "basis": "domain_ontology", "ontologyScope": scope,
+                "anchorCount": std_index.get("anchorCount", 0)},
     )
     extraction_repo.update_job(db, job["id"], status="running",
                                started_at=datetime.now(timezone.utc).isoformat())
@@ -120,6 +125,7 @@ def create_job(db: Session, *, document_id: int, version_id: int, idempotency_ke
              + "__KG_CONTEXT__" + json.dumps({
                  "text": para_text, "para_id": p["id"], "page_no": p["page_no"],
                  "node_codes": node_codes, "task_nodes": task_nodes,
+                 "ontologyScope": scope,
              }, ensure_ascii=False)},
         ]
         try:
@@ -180,7 +186,9 @@ def create_job(db: Session, *, document_id: int, version_id: int, idempotency_ke
     audit_service.record(
         db, user_id, user_name, "extraction_run", "extraction_job",
         resource_id=str(job["id"]),
-        after={"channel": channel_used, "degraded_from": provider.degraded_from, **progress},
+        after={"channel": channel_used, "degraded_from": provider.degraded_from,
+               "basis": "domain_ontology", "ontologyScope": scope,
+               "anchorCount": std_index.get("anchorCount", 0), **progress},
     )
     db.commit()
     return extraction_repo.get_job(db, job["id"])  # type: ignore[return-value]
@@ -190,3 +198,75 @@ def llm_status() -> dict:
     """供 /health 反映当前通道与熔断状态。"""
     p = _get_provider()
     return {"channel": p.channel_used, "breakers": p.breaker_states()}
+
+
+def save_extraction_results_to_instances(
+    db: Session, *, job_id: int, result_ids: list[int] | None = None,
+    all_results: bool = False, user_id: int, user_name: str, max_clearance: int,
+) -> dict:
+    """通用要素抽取（基于领域本体）的合规候选 → 正式知识实例。
+
+    仅提升 conforms=1 且带真实证据锚点的候选；复用复核提升链路，保证
+    本体节点链接、四维归属（版本/任务/视图/领域）、来源与生命周期完整。
+    """
+    from app.core.errors import ForbiddenError, NotFoundError
+    from app.domain.services import lifecycle_service, review_service
+    from app.infrastructure.repositories import instance_repo
+
+    job = extraction_repo.get_job(db, job_id)
+    if not job:
+        raise NotFoundError("抽取任务不存在")
+    if job["status"] != "done":
+        raise BadRequestError("抽取任务尚未完成")
+    doc = db.execute(text(
+        "SELECT id,classification FROM document WHERE id=:id AND deleted_at IS NULL"
+    ), {"id": job["document_id"]}).mappings().first()
+    if not doc:
+        raise NotFoundError("文档不存在")
+    doc_cls = int(doc["classification"] or 0)
+    if doc_cls > max_clearance:
+        raise ForbiddenError("密级超出权限")
+
+    if all_results or result_ids is None:
+        rows = db.execute(text(
+            "SELECT * FROM extraction_result WHERE job_id=:j AND conforms=1 ORDER BY id"),
+            {"j": job_id},
+        ).mappings().all()
+    else:
+        ids = [int(x) for x in result_ids]
+        if not ids:
+            return {"promoted": 0, "skipped": 0, "alreadyPromoted": 0, "instanceCount": 0}
+        marks = ",".join(f":r{i}" for i in range(len(ids)))
+        rows = db.execute(text(
+            f"SELECT * FROM extraction_result WHERE job_id=:j AND conforms=1 AND id IN ({marks}) ORDER BY id"),
+            {"j": job_id, **{f"r{i}": v for i, v in enumerate(ids)}},
+        ).mappings().all()
+
+    existing = {int(r[0]) for r in db.execute(
+        text("SELECT result_id FROM instance WHERE result_id IS NOT NULL AND deleted_at IS NULL")
+    ).all()}
+    promoted = skipped = already = 0
+    for row in rows:
+        rid = int(row["id"])
+        if rid in existing:
+            already += 1
+            continue
+        ev = db.execute(text("SELECT COUNT(*) FROM evidence WHERE result_id=:r"), {"r": rid}).scalar_one()
+        if not ev:
+            skipped += 1
+            continue
+        iid = review_service.promote_result(
+            db, dict(row), classification=doc_cls, version_id=job["version_id"])
+        db.execute(text("UPDATE extraction_result SET review_status='approved' WHERE id=:id"), {"id": rid})
+        lifecycle_service.on_review_approved(db, "instance", iid, reviewer_id=user_id)
+        instance_repo.set_lifecycle_state(db, iid, "approved")
+        existing.add(rid)
+        promoted += 1
+    result = {"promoted": promoted, "skipped": skipped,
+              "alreadyPromoted": already, "instanceCount": promoted}
+    audit_service.record(
+        db, user_id, user_name, "extraction_results_to_instances", "extraction_job",
+        resource_id=str(job_id), after=result, clearance=doc_cls,
+    )
+    db.commit()
+    return result

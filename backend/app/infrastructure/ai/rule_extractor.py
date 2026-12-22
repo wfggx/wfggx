@@ -257,6 +257,14 @@ def extract(messages: list[dict], json_schema: dict) -> dict:
     task_nodes = {t.get("task_code"): t for t in ctx.get("task_nodes", []) if isinstance(t, dict)}
     surfaces = ctx.get("standardSurfaces") or _INDEX_CACHE["surfaces"]
     relations = ctx.get("dm2Relations") or _INDEX_CACHE["relations"]
+    scope = ctx.get("ontologyScope") or {}
+    # 严格领域本体模式：仅保留绑定 L1 本体锚点的标准术语与 DM2 域值关系候选，
+    # 关闭无本体锚点的通用正则兜底，确保抽取结果 100% 来自所选领域本体。
+    strict_scope = bool(scope)
+    allow_art = (not strict_scope
+                 or (not scope.get("elementTypes") or "task" in scope["elementTypes"]))
+    if strict_scope and scope.get("domains") and "art_task" not in scope["domains"]:
+        allow_art = False
     items: list[dict[str, Any]] = []
 
     # 1) 标准术语集锚定抽取（六类要素）
@@ -286,6 +294,7 @@ def extract(messages: list[dict], json_schema: dict) -> dict:
             "layer": "relation" if etype == "relation" else "entity",
             "label": label_zh, "labelEn": td.get("labelEn"),
             "term": quote, "termCode": td.get("termCode"),
+            "standardTermCode": td.get("termCode"),
             "elementType": etype, "dm2Group": td.get("dm2Group"),
             "dm2RelationCode": td.get("dm2RelationCode"),
             "semantic_roles": roles, "source_channel": "llm",
@@ -302,7 +311,7 @@ def extract(messages: list[dict], json_schema: dict) -> dict:
 
     # 3) 通用正则兜底（标准术语未覆盖的中文关系/实体与 ART 任务标题）
     seen_quotes = {it["evidence"]["quote"] for it in items}
-    for m in _REL_RE.finditer(text):
+    for m in (_REL_RE.finditer(text) if not strict_scope else []):
         quote = m.group(0)
         if quote in seen_quotes:
             continue
@@ -318,7 +327,7 @@ def extract(messages: list[dict], json_schema: dict) -> dict:
             "dm2RelationCode": _rel_code(m.group(2)),
             "evidence": ev,
         })
-    for m in _REL_EN_RE.finditer(text):
+    for m in (_REL_EN_RE.finditer(text) if not strict_scope else []):
         quote = m.group(0)
         if quote in seen_quotes:
             continue
@@ -335,7 +344,7 @@ def extract(messages: list[dict], json_schema: dict) -> dict:
             "dm2RelationCode": _rel_code(m.group(2)),
             "evidence": ev,
         })
-    for m in _ENT_RE.finditer(text):
+    for m in (_ENT_RE.finditer(text) if not strict_scope else []):
         quote = m.group(0)
         if quote in seen_quotes:
             continue
@@ -352,7 +361,7 @@ def extract(messages: list[dict], json_schema: dict) -> dict:
             "confidence": 0.62 if matched else 0.5,
             "needs_review": True, "evidence": ev,
         })
-    for m in _ENT_ART_RE.finditer(text):
+    for m in (_ENT_ART_RE.finditer(text) if allow_art else []):
         quote = m.group(0).strip()
         ev = _evidence(text, para_id, page_no, quote, m.start(), m.end())
         if not ev or quote in seen_quotes:

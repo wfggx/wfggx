@@ -24,10 +24,10 @@ const navGroups: NavGroup[] = [
     label: '知识加工',
     items: [
       { to: '/documents', label: '文档管理', icon: FileText },
-      { to: '/extraction', label: '要素加工', icon: ScanSearch },
-      { to: '/alignment', label: '术语对齐', icon: GitMerge },
       { to: '/terms', label: '本体管理', icon: BookMarked },
       { to: '/task-ontology', label: '领域本体', icon: ListTree },
+      { to: '/alignment', label: '术语对齐', icon: GitMerge },
+      { to: '/extraction', label: '要素加工', icon: ScanSearch },
       { to: '/instances', label: '知识实例', icon: Boxes },
     ],
   },

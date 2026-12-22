@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { BookMarked, Network, Plus, Layers, Pencil, CheckCircle2, ShieldCheck, Database, RefreshCw } from 'lucide-react'
+import { BookMarked, Network, Plus, Layers, Pencil, CheckCircle2, ShieldCheck, Database, RefreshCw, Orbit } from 'lucide-react'
 import { PageHead, Loading, ErrorBox, Empty, Pagination, KpiCard, useAsync, useToast, useDebounced } from '@/components/ui'
-import { standardTermApi, termsApi } from '@/lib/api'
+import { ontologyGraphApi, standardTermApi, termsApi } from '@/lib/api'
 import { label } from '@/lib/labels'
 import SourcePanel from '@/components/SourcePanel'
+import OntologyGraph from '@/components/OntologyGraph'
 
 export default function Terms() {
   const toast = useToast()
@@ -14,7 +15,9 @@ export default function Terms() {
   const [ontoPage, setOntoPage] = useState(1)
   const [ontoLimit, setOntoLimit] = useState(20)
   const [selected, setSelected] = useState<Set<number>>(new Set())
-  const [tab, setTab] = useState<'terms' | 'candidates' | 'ontology' | 'standard'>('terms')
+  const [tab, setTab] = useState<'foundation' | 'terms' | 'candidates' | 'ontology' | 'standard'>('foundation')
+  const [relFilter, setRelFilter] = useState('')
+  const [tierFilter, setTierFilter] = useState('')
   const [stdType, setStdType] = useState('')
   const [stdPage, setStdPage] = useState(1)
   const [stdLimit, setStdLimit] = useState(20)
@@ -37,6 +40,12 @@ export default function Terms() {
       ? termsApi.ontologyNodes({ page: ontoPage, limit: ontoLimit })
       : Promise.resolve({ items: [] as Record<string, unknown>[], total: 0 }),
     [tab, ontoPage, ontoLimit]
+  )
+  const foundation = useAsync(
+    () => tab === 'foundation'
+      ? ontologyGraphApi.foundation(relFilter ? { relationCode: relFilter } : undefined)
+      : Promise.resolve(null as Record<string, any> | null),
+    [tab, relFilter]
   )
 
   const stdStats = useAsync(
@@ -116,21 +125,91 @@ export default function Terms() {
 
   return (
     <div className="stack">
-      <PageHead title="本体管理" desc="术语库管理，并将术语批量沉淀为 L1 领域本体节点" />
+      <PageHead title="本体管理" desc="DM2 基础本体（L0 冻结底座）、标准术语集与运行术语库的一体化管理" />
 
       <div className="card">
         <div className="tabs">
+          <button className={`tab ${tab === 'foundation' ? 'active' : ''}`} onClick={() => setTab('foundation')}><Orbit size={14} /> 基础本体图谱</button>
+          <button className={`tab ${tab === 'standard' ? 'active' : ''}`} onClick={() => { setTab('standard'); setStdPage(1) }}><BookMarked size={14} /> 标准术语集</button>
           <button className={`tab ${tab === 'terms' ? 'active' : ''}`} onClick={() => setTab('terms')}><BookMarked size={14} /> 术语库</button>
           <button className={`tab ${tab === 'candidates' ? 'active' : ''}`} onClick={() => setTab('candidates')}><Pencil size={14} /> 待确认候选</button>
           <button className={`tab ${tab === 'ontology' ? 'active' : ''}`} onClick={() => setTab('ontology')}><Layers size={14} /> 领域本体节点</button>
-          <button className={`tab ${tab === 'standard' ? 'active' : ''}`} onClick={() => { setTab('standard'); setStdPage(1) }}><BookMarked size={14} /> 标准术语集</button>
         </div>
       </div>
 
-      {tab === 'standard' ? (
+      {tab === 'foundation' ? (
         <>
+          <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(130px,1fr))' }}>
+            <KpiCard label="DM2 数据组" value={foundation.data?.stats?.dataGroups ?? 12} hint="L0 冻结底座" />
+            <KpiCard label="官方关系契约" value={foundation.data?.stats?.officialRelations ?? 37} hint="R01~R37" />
+            <KpiCard label="L0 骨架边" value={foundation.data?.stats?.l0Edges ?? 0} hint="契约域值落边" />
+            <KpiCard label="当前可见边" value={foundation.data?.stats?.visibleEdges ?? 0} hint={relFilter ? `筛选 ${relFilter}` : '按端点聚合'} />
+            <KpiCard label="严格校验" value={foundation.data?.verify?.ok ? '通过' : '未通过'} hint="12 组 / 37 关系 / 全冻结" />
+          </div>
+          <div className="card">
+            <div className="card-title spread">
+              <span><Orbit size={14} style={{ verticalAlign: 'middle' }} /> 基础本体图谱结构 · DM2 12 数据组</span>
+              <span className="row" style={{ gap: 8 }}>
+                <select className="select" value={relFilter} onChange={e => setRelFilter(e.target.value)}>
+                  <option value="">全部 R01~R37 关系（聚合视图）</option>
+                  {(foundation.data?.relations || []).map((r: Record<string, any>) => (
+                    <option key={r.code} value={r.code}>{r.code} {r.labelZh} · {r.l0EdgeCount} 边</option>
+                  ))}
+                </select>
+                <button className="btn btn-sm" onClick={foundation.reload}><RefreshCw size={13} /> 重新核验</button>
+              </span>
+            </div>
+            {foundation.loading ? <Loading /> : foundation.error ? <ErrorBox message={foundation.error} onRetry={foundation.reload} /> : foundation.data ? (
+              <OntologyGraph mode="foundation" nodes={foundation.data.nodes} edges={foundation.data.edges}
+                relationFilter={relFilter || null} />
+            ) : <Empty />}
+            <p className="text-sm text-muted mt-4">
+              基础本体依据 DoDAF v2.02 Vol.II DM2 12 数据组与 R01~R37 官方关系契约建立，L0 节点冻结不可编辑；领域本体（L1）均挂载于此底座。
+            </p>
+          </div>
+          <div className="card">
+            <div className="card-title spread">
+              <span><ShieldCheck size={14} style={{ verticalAlign: 'middle' }} /> DM2 关系契约（{foundation.data?.relations?.length ?? 37}）</span>
+              <select className="select" value={tierFilter} onChange={e => setTierFilter(e.target.value)}>
+                <option value="">全部来源层级</option>
+                <option value="A_owl">A 类 · OWL 原生</option>
+                <option value="B_datasemantic">B 类 · 数据语义</option>
+                <option value="C_engineering">C 类 · 工程约束</option>
+              </select>
+            </div>
+            <div style={{ maxHeight: 420, overflow: 'auto' }}>
+              <table className="data-table">
+                <thead><tr><th>编码</th><th>关系名</th><th>定义域→值域</th><th>层级</th><th>L0 边</th><th>实现</th><th>权威出处</th></tr></thead>
+                <tbody>{(foundation.data?.relations || []).filter((r: Record<string, any>) =>
+                  !tierFilter || String(r.sourceTier).startsWith(tierFilter.split('_')[0])
+                ).map((r: Record<string, any>) => (
+                  <tr key={r.code}>
+                    <td className="mono"><b>{r.code}</b></td>
+                    <td>{r.labelZh} <span className="text-xs text-muted">{r.name}</span></td>
+                    <td className="mono text-xs">{r.domainRange}</td>
+                    <td><span className="badge badge-info">{r.sourceTier}</span></td>
+                    <td className="mono">{r.l0EdgeCount}</td>
+                    <td><span className={`badge ${r.implementation === 'implemented' ? 'badge-ok' : ''}`}>{r.implementation}</span></td>
+                    <td className="text-xs text-muted">{String(r.sourceNote || '').slice(0, 60)}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      ) : tab === 'standard' ? (
+        <>
+          <div className="card">
+            <div className="card-title"><Database size={14} style={{ verticalAlign: 'middle' }} /> 标准术语集 ↔ 术语库 ↔ 领域本体（主数据与运行投影）</div>
+            <div className="text-sm" style={{ lineHeight: 1.8 }}>
+              <div><b>标准术语集（主数据，{Number(stdStats.data?.total || 0)} 条）</b>：定名、定类、定归属。其中内部中英双语标准术语 {Number(((stdStats.data as any)?.byStatus || {}).internalStandard || 0)} 条、DoD JP 1-02 权威术语 {Number(((stdStats.data as any)?.byStatus || {}).dodOfficial || 0)} 条，附 {Number(stdStats.data?.aliasCount || 0)} 条别名；每条绑定六类要素、DM2 12 数据组与 R01~R37 关系码。</div>
+              <div><b>术语库（运行词表，{Number(stdStats.data?.runningTermCount || 0)} 条）</b>：由标准术语集同步投影生成，承载中英主名、别名、缩写与抽取/对齐候选；全部 {Number(stdStats.data?.standardMappedTermCount || 0)} 条均通过 <span className="mono">standard_term_code</span> 强绑定标准术语集，绝非两套并行数据。</div>
+              <div><b>领域本体（L1，{Number(stdStats.data?.l1NodeCount || 0)} 节点）</b>：标准术语生成 L1 节点并通过 R02 挂载 L0 基础本体；术语库经 <span className="mono">term_ontology_link</span> 关联本体节点，抽取与对齐共用同一套词典索引。</div>
+            </div>
+          </div>
           <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(120px,1fr))' }}>
-            <KpiCard label="标准术语" value={Number(stdStats.data?.total || 0)} hint="中英双语" />
+            <KpiCard label="标准术语" value={Number(stdStats.data?.total || 0)} hint="中英双语 + DoD 权威" />
+            <KpiCard label="运行术语库" value={Number(stdStats.data?.runningTermCount || 0)} hint="standard_term_code 映射" />
             <KpiCard label="实体" value={Number(byType.entity || 0)} hint="entity" />
             <KpiCard label="关系" value={Number(byType.relation || 0)} hint="DM2 R01~R37" />
             <KpiCard label="规则" value={Number(byType.rule || 0)} hint="rule" />
@@ -206,7 +285,7 @@ export default function Terms() {
               <button className="btn btn-sm btn-primary" disabled={selected.size === 0} onClick={() => toOntology(null)}>
                 <Network size={13} /> 选中进本体（{selected.size}）
               </button>
-              <span className="text-sm text-muted">术语是要素抽取与知识实例的语义锚点，进入本体后可在语义网中呈现</span>
+              <span className="text-sm text-muted">术语库是标准术语集的运行投影（中英主名/别名/缩写/候选），全部以 standard_term_code 绑定；进入本体后可在语义网中呈现</span>
             </div>
           </div>
           <div className="card">

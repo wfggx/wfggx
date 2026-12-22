@@ -300,15 +300,20 @@ def ensure_built(db: Session, *, user_id: int = 1, user_name: str = "system") ->
             "rebuilt": existing != len(terms)}
 
 
-def extraction_index(db: Session) -> dict[str, Any]:
+def extraction_index(db: Session, *, scope: dict | None = None) -> dict[str, Any]:
     """装配抽取锚点索引：中英 surface + 别名 + 六类要素 + DM2 归属 + 关系域值。
 
     返回结构供 rule_extractor 与 capabilities_service 共用，确保抽取与本体
-    使用同一套标准术语，不再各查各的字典。
+    使用同一套标准术语，不再各查各的字典。scope 可限定领域本体范围
+    （elementTypes / dataGroups / domains），使抽取严格依据所选 L1 本体。
     """
+    scope = scope or {}
+    ets = set(scope.get("elementTypes") or [])
+    dgs = set(scope.get("dataGroups") or [])
+    doms = set(scope.get("domains") or [])
     rows = db.execute(text(
         "SELECT term_code,canonical_zh,canonical_en,element_type,dm2_group,"
-        "dm2_relation_code,semantic_role FROM standard_term "
+        "dm2_relation_code,semantic_role,status FROM standard_term "
         "WHERE status IN ('standard','dod_official')"
     )).mappings().all()
     l1 = _l1_by_code(db)
@@ -327,6 +332,12 @@ def extraction_index(db: Session) -> dict[str, Any]:
         nid = l1.get(code)
         # 归一到 L0 数据组名，保证与 DM2 关系契约的域值集合一致
         group = _GROUP_ALIAS.get(r["dm2_group"] or "", r["dm2_group"])
+        if ets and r["element_type"] not in ets:
+            continue
+        if dgs and group not in dgs:
+            continue
+        if doms and ("internal_standard" if r["status"] == "standard" else "dod_official") not in doms:
+            continue
         for surface, lang, weight in [(zh, "zh", 0.95), (en, "en", 0.92)]:
             key = (normalize_key(surface), code)
             if key in seen:
@@ -359,6 +370,9 @@ def extraction_index(db: Session) -> dict[str, Any]:
         "WHERE standard_term_code LIKE 'DOD-AB-%' AND deleted_at IS NULL"
     )).all()
     for code, abbr, dfn in abbrev_rows:
+        if (ets and "entity" not in ets) or (dgs and "InformationAndData" not in dgs) \
+                or (doms and "dod_official" not in doms):
+            continue
         key = (normalize_key(abbr), code)
         if key in seen:
             continue
@@ -373,15 +387,20 @@ def extraction_index(db: Session) -> dict[str, Any]:
     # 按 surface 长度降序，优先长术语（避免 "fire" 抢占 "fire support"）
     surfaces.sort(key=lambda x: -len(x["surface"]))
     compiled = []
+    used_codes: set[str] = set()
     for s in surfaces:
         pat = build_pattern(s["surface"])
         if pat:
             compiled.append({**s, "pattern": pat})
+            if s.get("nodeId"):
+                used_codes.add(s["termCode"])
     return {
         "surfaces": compiled,
         "relations": dm2_contract(),
         "l0Groups": _l0_groups(db),
-        "l1ByCode": l1,
+        "l1ByCode": {k: v for k, v in l1.items() if k in used_codes} if scope else l1,
+        "anchorCount": len(compiled),
+        "scope": scope,
     }
 
 
@@ -394,11 +413,28 @@ def stats(db: Session) -> dict:
         text("SELECT COUNT(*) FROM term t JOIN term_ontology_link l ON l.term_id=t.id "
              "WHERE t.standard_term_code IS NOT NULL")
     ).scalar_one())
+    by_status = {r[0]: int(r[1]) for r in db.execute(
+        text("SELECT status,COUNT(*) FROM standard_term GROUP BY status")
+    ).all()}
+    running_terms = int(db.execute(
+        text("SELECT COUNT(*) FROM term WHERE deleted_at IS NULL")
+    ).scalar_one())
+    mapped_terms = int(db.execute(
+        text("SELECT COUNT(*) FROM term WHERE standard_term_code IS NOT NULL AND deleted_at IS NULL")
+    ).scalar_one())
+    l1_nodes = int(db.execute(
+        text("SELECT COUNT(*) FROM ontology_node WHERE layer='L1'")
+    ).scalar_one())
     return {
         "total": sum(by_type.values()),
         "byType": {k: by_type.get(k, 0) for k in ELEMENT_TYPES},
+        "byStatus": {"internalStandard": by_status.get("standard", 0),
+                     "dodOfficial": by_status.get("dod_official", 0)},
         "elementTypeLabels": ELEMENT_TYPES,
         "aliasCount": aliases,
+        "runningTermCount": running_terms,
+        "standardMappedTermCount": mapped_terms,
+        "l1NodeCount": l1_nodes,
         "linkedOntologyNodes": linked,
         "dm2Relations": len(dm2_contract()),
     }

@@ -4,8 +4,8 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from app.api.v1 import (acceptance, alignment, auth, capabilities, chat, documents, domain_ontology,
-                        extraction, impact, instances, lifecycle, ops, provenance, review,
-                        standard_terminology, subsets, system, views)
+                        extraction, impact, instances, lifecycle, ontology_graph, ops, provenance,
+                        review, standard_terminology, subsets, system, views)
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
@@ -13,6 +13,7 @@ api_router.include_router(auth.router)
 api_router.include_router(capabilities.doc_router)
 api_router.include_router(capabilities.router)
 api_router.include_router(domain_ontology.router)
+api_router.include_router(ontology_graph.router)
 api_router.include_router(standard_terminology.router)
 api_router.include_router(documents.router)
 api_router.include_router(alignment.router)

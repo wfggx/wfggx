@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
-import { ScanSearch, Play, Tags, Database, CheckCircle2, ClipboardCheck } from 'lucide-react'
+import { ScanSearch, Play, Tags, Database, CheckCircle2, ClipboardCheck, Layers } from 'lucide-react'
 import { PageHead, Loading, ErrorBox, Empty, AsyncButton, Pagination, useAsync, useToast } from '@/components/ui'
-import { documentsApi, extractionApi, termsApi, termExtractionApi } from '@/lib/api'
-import { label } from '@/lib/labels'
+import { documentsApi, extractionApi, ontologyGraphApi, termsApi, termExtractionApi } from '@/lib/api'
 import ReviewPanel from '@/components/ReviewPanel'
 import type { ExtractionResult, DocumentItem, ExtractionJob } from '@/types/api'
 
@@ -20,6 +19,10 @@ export default function Extraction() {
   const [termSel, setTermSel] = useState<Set<string>>(new Set())
   const [termJobId, setTermJobId] = useState<number | null>(null)
   const [resultPage, setResultPage] = useState(1)
+  const [scopeType, setScopeType] = useState('')
+  const [scopeGroup, setScopeGroup] = useState('')
+  const [scopeDomain, setScopeDomain] = useState('')
+  const facets = useAsync(() => ontologyGraphApi.facets(), [])
   const RESULT_LIMIT = 50
 
   const results = useAsync(
@@ -56,14 +59,20 @@ export default function Extraction() {
     try {
       const detail = await documentsApi.get(docId) as DocumentItem & { versionId?: number }
       if (!detail.versionId) { toast('文档无版本，请先导入并解析', 'error'); return }
-      const j = await extractionApi.createJob(docId, detail.versionId)
+      const scope: Record<string, string[]> = {}
+      if (scopeType) scope.elementTypes = [scopeType]
+      if (scopeGroup) scope.dataGroups = [scopeGroup]
+      if (scopeDomain) scope.domains = [scopeDomain]
+      const j = await extractionApi.createJob(docId, detail.versionId,
+        Object.keys(scope).length ? scope : undefined)
       setJobId(j.id)
       setJob({ ...j, status: j.status || 'running' })
       setSelected(new Set())
       // 抽取为同步任务：返回时已完成，直接展示真实进度而非含糊的"提交中"
       const prog = (j as { progress?: { done?: number; total?: number; conforms?: number } }).progress
+      const anchors = (j as { ontologyScope?: { anchorCount?: number } }).ontologyScope?.anchorCount
       if (j.status === 'done' && prog?.done != null) {
-        toast(`抽取完成：已处理 ${prog.done}/${prog.total ?? '?'} 段，合规 ${prog.conforms ?? 0} 条`)
+        toast(`领域本体锚定抽取完成：${anchors ?? '—'} 个本体锚点，已处理 ${prog.done}/${prog.total ?? '?'} 段，合规 ${prog.conforms ?? 0} 条`)
       } else {
         toast('抽取任务已提交，正在处理…')
       }
@@ -76,6 +85,15 @@ export default function Extraction() {
     try {
       const r = await extractionApi.toTerms(jobId, all ? { all: true } : { resultIds: [...selected] })
       toast(`已批量进入术语：${(r as { adopted?: number }).adopted ?? 0} 条`)
+    } catch (e) { toast((e as Error).message, 'error') }
+  }
+
+  async function doToInstances(all: boolean) {
+    if (jobId === null) return
+    try {
+      const r = await extractionApi.toInstances(jobId, all ? { all: true } : { resultIds: [...selected] })
+      toast(`已传入知识实例：${r.promoted ?? 0} 条（已存在 ${r.alreadyPromoted ?? 0}、无证据跳过 ${r.skipped ?? 0}）`, 'success')
+      results.reload()
     } catch (e) { toast((e as Error).message, 'error') }
   }
 
@@ -111,7 +129,7 @@ export default function Extraction() {
 
   return (
     <div className="stack">
-      <PageHead title="要素加工" desc="一条流水线完成要素抽取、候选复核与沉淀：抽取结果可直接进入复核队列裁定为知识实例" />
+      <PageHead title="要素加工" desc="依据 L1 领域本体（六类要素 + DM2 关系契约）锚定抽取实例候选，复核后沉淀为知识实例" />
 
       <div className="tabs">
         <button className={`tab ${stage === 'extract' ? 'active' : ''}`} onClick={() => setStage('extract')}>
@@ -127,12 +145,55 @@ export default function Extraction() {
       <div className="card">
         <div className="tabs">
           <button className={`tab ${tab === 'general' ? 'active' : ''}`} onClick={() => setTab('general')}>
-            <ScanSearch size={14} /> 通用要素抽取
+            <ScanSearch size={14} /> 通用要素抽取（基于领域本体）
           </button>
           <button className={`tab ${tab === 'term' ? 'active' : ''}`} onClick={() => setTab('term')}>
-            <Tags size={14} /> 术语定向抽取
+            <Tags size={14} /> 术语定向抽取（辅助补抽）
           </button>
         </div>
+        {tab === 'general' && (
+          <>
+            <div className="card-title mt-4"><Layers size={14} style={{ verticalAlign: 'middle' }} /> 抽取依据 · 领域本体范围（L1 节点 / DM2 关系契约）</div>
+            <div className="form-row">
+              <div className="field" style={{ minWidth: 140, margin: 0 }}>
+                <label className="field-label">本体要素类型</label>
+                <select className="select" value={scopeType} onChange={e => setScopeType(e.target.value)}>
+                  <option value="">全部六类要素</option>
+                  {(facets.data?.elementTypes || []).filter((o: any) => o.value !== 'task').map((o: any) => (
+                    <option key={o.value} value={o.value}>{o.label}（{o.count}）</option>
+                  ))}
+                </select>
+              </div>
+              <div className="field" style={{ minWidth: 160, margin: 0 }}>
+                <label className="field-label">DM2 数据组范围</label>
+                <select className="select" value={scopeGroup} onChange={e => setScopeGroup(e.target.value)}>
+                  <option value="">全部 12 组</option>
+                  {(facets.data?.dataGroups || []).map((o: any) => (
+                    <option key={o.value} value={o.value}>{o.label}（{o.count}）</option>
+                  ))}
+                </select>
+              </div>
+              <div className="field" style={{ minWidth: 180, margin: 0 }}>
+                <label className="field-label">领域来源</label>
+                <select className="select" value={scopeDomain} onChange={e => setScopeDomain(e.target.value)}>
+                  <option value="">内部标准 + DoD 权威</option>
+                  {(facets.data?.domains || []).filter((o: any) =>
+                    ['internal_standard', 'dod_official'].includes(o.value)).map((o: any) => (
+                    <option key={o.value} value={o.value}>{o.label}（{o.count}）</option>
+                  ))}
+                </select>
+              </div>
+              {(job as any)?.ontologyScope?.anchorCount != null && (
+                <div className="field" style={{ minWidth: 160, margin: 0 }}>
+                  <label className="field-label">本次本体锚点</label>
+                  <div className="badge badge-info" style={{ marginTop: 6 }}>
+                    {(job as any).ontologyScope.anchorCount} 条 · 依据 {(job as any).ontologyScope.basis || 'domain_ontology'}
+                  </div>
+                </div>
+              )}
+            </div>
+          </>
+        )}
         <div className="form-row mt-4">
           <div className="field" style={{ minWidth: 260, flex: 1, margin: 0 }}>
             <label className="field-label">选择文档</label>
@@ -153,12 +214,14 @@ export default function Extraction() {
             <ScanSearch size={14} style={{ verticalAlign: 'middle' }} /> 抽取结果（{results.data?.total ?? resultList.length}）
             <span className="row" style={{ float: 'right', gap: 8 }}>
               <AsyncButton className="btn btn-sm" busyText="处理中…" disabled={jobId === null || selected.size === 0}
-                onRun={() => doToTerms(false)} icon={<Tags size={13} />}>选中进术语（{selected.size}）</AsyncButton>
+                onRun={() => doToInstances(false)} icon={<CheckCircle2 size={13} />}>选中进知识实例（{selected.size}）</AsyncButton>
               <AsyncButton className="btn btn-sm btn-primary" busyText="处理中…" disabled={jobId === null || resultList.length === 0}
-                onRun={() => doToTerms(true)} icon={<Database size={13} />}>全部进术语</AsyncButton>
+                onRun={() => doToInstances(true)} icon={<Database size={13} />}>全部合规候选进知识实例</AsyncButton>
+              <AsyncButton className="btn btn-sm" busyText="处理中…" disabled={jobId === null || selected.size === 0}
+                onRun={() => doToTerms(false)} icon={<Tags size={13} />}>进术语</AsyncButton>
             </span>
           </div>
-          {jobId === null ? <Empty text="选择文档并点击「启动抽取」，处理完成后自动显示结果" /> :
+          {jobId === null ? <Empty text="选择文档与领域本体范围，点击「启动抽取」生成带本体锚点的实例候选" /> :
             job?.status === 'running' || job?.status === 'queued' ? (
               <div className="state-box">
                 <Loading text="正在抽取，请稍候…" />
@@ -175,20 +238,28 @@ export default function Extraction() {
               <div style={{ maxHeight: 560, overflow: 'auto' }}>
                 <table className="data-table">
                   <thead><tr>
-                    <th></th><th>#</th><th>要素文本</th><th>通道</th><th>置信度</th><th>合规</th>
+                    <th></th><th>#</th><th>要素实例文本</th><th>本体要素</th><th>DM2 组</th><th>本体锚点</th><th>关系码</th><th>领域核对</th><th>置信度</th><th>合规</th>
                   </tr></thead>
-                  <tbody>{resultList.map((r, i) => (
+                  <tbody>{resultList.map((r, i) => {
+                    const p = (r.payload || {}) as Record<string, any>
+                    const dc = p.domainCheck as Record<string, any> | undefined
+                    return (
                     <tr key={r.id ?? i}>
                       <td><input type="checkbox" checked={selected.has(r.id)} onChange={e => {
                         const s = new Set(selected); e.target.checked ? s.add(r.id) : s.delete(r.id); setSelected(s)
                       }} /></td>
                       <td className="mono text-muted">{i + 1}</td>
-                      <td>{r.payload?.label || r.label || r.payload?.text || r.text || '—'}</td>
-                      <td><span className="badge badge-info">{label('sourceChannel', r.sourceChannel)}</span></td>
+                      <td><b>{p.label || r.label || p.text || r.text || '—'}</b> <span className="text-xs text-muted">{p.term || ''}</span></td>
+                      <td><span className="badge badge-info">{p.elementType || p.layer || '—'}</span></td>
+                      <td className="text-xs">{p.dm2Group || '—'}</td>
+                      <td className="mono text-xs">{p.ontology_node_id ? `L1 #${p.ontology_node_id}` : p.standardTermCode || '—'}</td>
+                      <td className="mono text-xs">{p.dm2RelationCode || p.relation?.type || '—'}</td>
+                      <td className="text-xs">{dc ? (dc.status === 'conforms' ? '覆盖完整' : dc.status === 'partial' ? '部分覆盖' : '未匹配任务') : '—'}</td>
                       <td className="mono">{r.confidence != null ? `${(r.confidence * 100).toFixed(0)}%` : '—'}</td>
                       <td>{r.conforms ? <span className="badge badge-ok">合规</span> : <span className="badge badge-warn">待核</span>}</td>
                     </tr>
-                  ))}</tbody>
+                    )
+                  })}</tbody>
                 </table>
               </div>
             )}

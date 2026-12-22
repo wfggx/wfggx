@@ -1,8 +1,10 @@
 import { useState } from 'react'
-import { GitBranch, ListTree, Search, ShieldCheck, RefreshCw, CheckCircle2 } from 'lucide-react'
+import { GitBranch, ListTree, Search, ShieldCheck, RefreshCw, CheckCircle2, Orbit, Database } from 'lucide-react'
 import { PageHead, Loading, ErrorBox, Empty, KpiCard, Pagination, useAsync, useDebounced, useToast, AsyncButton, ConfirmButton } from '@/components/ui'
-import { domainOntologyApi } from '@/lib/api'
+import { domainOntologyApi, ontologyGraphApi } from '@/lib/api'
 import { label } from '@/lib/labels'
+import OntologyGraph from '@/components/OntologyGraph'
+import SourcePanel from '@/components/SourcePanel'
 
 type TaskRow = {
   task_code: string; parent_code: string | null; level: number;
@@ -50,6 +52,31 @@ export default function TaskOntology() {
   const [checkResult, setCheckResult] = useState<CheckResult | null>(null)
   const [checkError, setCheckError] = useState('')
 
+  // 领域本体图谱结构：按类型 / 范围 / 领域 / 层级 / 关系码组合筛选
+  const [tab, setTab] = useState<'graph' | 'tasks'>('graph')
+  const [gType, setGType] = useState('')
+  const [gGroup, setGGroup] = useState('')
+  const [gDomain, setGDomain] = useState('')
+  const [gLayer, setGLayer] = useState('')
+  const [gRel, setGRel] = useState('')
+  const [gSearch, setGSearch] = useState('')
+  const [gLimit, setGLimit] = useState(180)
+  const [gSelOnto, setGSelOnto] = useState<number | null>(null)
+  const gQuery = useDebounced(gSearch, 300)
+  const facets = useAsync(() => tab === 'graph' ? ontologyGraphApi.facets() : Promise.resolve({} as Record<string, any>), [tab])
+  const graph = useAsync(
+    () => tab === 'graph' ? ontologyGraphApi.domain({
+      ...(gType ? { elementType: gType } : {}),
+      ...(gGroup ? { dataGroup: gGroup } : {}),
+      ...(gDomain ? { domain: gDomain } : {}),
+      ...(gLayer ? { layer: gLayer } : {}),
+      ...(gRel ? { relationCode: gRel } : {}),
+      ...(gQuery ? { search: gQuery } : {}),
+      limit: gLimit,
+    }) : Promise.resolve(null as Record<string, any> | null),
+    [tab, gType, gGroup, gDomain, gLayer, gRel, gQuery, gLimit]
+  )
+
   function pick(t: TaskRow) {
     setSelectedCode(t.task_code)
     setCheckCode(t.task_code)
@@ -85,7 +112,7 @@ export default function TaskOntology() {
     <div className="stack">
       <PageHead
         title="领域本体"
-        desc="以 ADRP 1-03 陆军任务清单（ART）为领域主干，挂接 L0 基础本体，支撑条令要素抽取与核对"
+        desc="L1 领域本体图谱结构（按类型、范围、领域多维查看）与 ADRP 1-03 ART 任务清单"
         actions={
           <ConfirmButton className="btn btn-sm" confirmText="重建会重算任务节点与映射，继续？" onConfirm={rebuild}>
             <RefreshCw size={13} /> 重建任务本体
@@ -93,6 +120,125 @@ export default function TaskOntology() {
         }
       />
 
+      <div className="tabs">
+        <button className={`tab ${tab === 'graph' ? 'active' : ''}`} onClick={() => setTab('graph')}>
+          <Orbit size={14} /> 领域本体图谱结构
+        </button>
+        <button className={`tab ${tab === 'tasks' ? 'active' : ''}`} onClick={() => setTab('tasks')}>
+          <ListTree size={14} /> ART 任务清单与核对
+        </button>
+      </div>
+
+      {tab === 'graph' ? (
+        <>
+          <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(130px,1fr))' }}>
+            <KpiCard label="L1 领域本体节点" value={Number(facets.data?.totalL1 || 0)} hint="挂载 L0 基础本体" />
+            <KpiCard label="当前命中" value={Number(graph.data?.stats?.matchedNodes || 0)} hint="按组合条件筛选" />
+            <KpiCard label="画布节点" value={Number(graph.data?.stats?.visibleNodes || 0)} hint={graph.data?.truncated ? `上限 ${gLimit}` : '完整呈现'} />
+            <KpiCard label="画布关系边" value={Number(graph.data?.stats?.visibleEdges || 0)} hint="真实本体语义边" />
+            <KpiCard label="内部标准 / DoD" value={`${facets.data?.domains?.find((d: any) => d.value === 'internal_standard')?.count ?? 0} / ${facets.data?.domains?.find((d: any) => d.value === 'dod_official')?.count ?? 0}`} hint="权威来源构成" />
+          </div>
+          <div className="card">
+            <div className="card-title"><Orbit size={14} style={{ verticalAlign: 'middle' }} /> 多维筛选（类型 × 范围 × 领域）</div>
+            <div className="form-row">
+              <div className="field" style={{ minWidth: 140, margin: 0 }}>
+                <label className="field-label">本体要素类型</label>
+                <select className="select" value={gType} onChange={e => setGType(e.target.value)}>
+                  <option value="">全部类型</option>
+                  {(facets.data?.elementTypes || []).map((o: any) => (
+                    <option key={o.value} value={o.value}>{o.label}（{o.count}）</option>
+                  ))}
+                </select>
+              </div>
+              <div className="field" style={{ minWidth: 160, margin: 0 }}>
+                <label className="field-label">DM2 数据组范围</label>
+                <select className="select" value={gGroup} onChange={e => setGGroup(e.target.value)}>
+                  <option value="">全部 12 组</option>
+                  {(facets.data?.dataGroups || []).map((o: any) => (
+                    <option key={o.value} value={o.value}>{o.label}（{o.count}）</option>
+                  ))}
+                </select>
+              </div>
+              <div className="field" style={{ minWidth: 170, margin: 0 }}>
+                <label className="field-label">领域来源</label>
+                <select className="select" value={gDomain} onChange={e => setGDomain(e.target.value)}>
+                  <option value="">全部领域</option>
+                  {(facets.data?.domains || []).map((o: any) => (
+                    <option key={o.value} value={o.value}>{o.label}（{o.count}）</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="form-row mt-4">
+              <div className="field" style={{ minWidth: 130, margin: 0 }}>
+                <label className="field-label">层级</label>
+                <select className="select" value={gLayer} onChange={e => setGLayer(e.target.value)}>
+                  <option value="">L0 + L1</option>
+                  <option value="L1">仅 L1 领域本体</option>
+                  <option value="L0">仅 L0 基础本体</option>
+                </select>
+              </div>
+              <div className="field" style={{ minWidth: 160, margin: 0 }}>
+                <label className="field-label">DM2 关系码</label>
+                <select className="select" value={gRel} onChange={e => setGRel(e.target.value)}>
+                  <option value="">全部关系</option>
+                  {(facets.data?.relationCodes || []).map((o: any) => (
+                    <option key={o.value} value={o.value}>{o.label}（{o.count}）</option>
+                  ))}
+                </select>
+              </div>
+              <div className="field" style={{ flex: 1, minWidth: 160, margin: 0 }}>
+                <label className="field-label">名称 / 编码检索</label>
+                <input className="input" value={gSearch} onChange={e => setGSearch(e.target.value)} placeholder="如：火力 / fire / R08" />
+              </div>
+              <div className="field" style={{ minWidth: 110, margin: 0 }}>
+                <label className="field-label">画布上限</label>
+                <select className="select" value={gLimit} onChange={e => setGLimit(Number(e.target.value))}>
+                  {[80, 180, 360, 800].map(n => <option key={n} value={n}>{n} 节点</option>)}
+                </select>
+              </div>
+            </div>
+          </div>
+          <div className="card">
+            <div className="card-title spread">
+              <span><Orbit size={14} style={{ verticalAlign: 'middle' }} /> 领域本体图谱结构</span>
+              <button className="btn btn-sm" onClick={graph.reload}><RefreshCw size={13} /> 刷新</button>
+            </div>
+            {graph.loading ? <Loading /> : graph.error ? <ErrorBox message={graph.error} onRetry={graph.reload} /> : graph.data ? (
+              <OntologyGraph mode="domain" nodes={graph.data.nodes} edges={graph.data.edges} relationFilter={gRel || null} />
+            ) : <Empty />}
+          </div>
+          <div className="grid" style={{ gridTemplateColumns: gSelOnto != null ? '1.4fr 1fr' : '1fr' }}>
+            <div className="card">
+              <div className="card-title">当前画布本体节点（{graph.data?.nodes?.length ?? 0}）</div>
+              <div style={{ maxHeight: 380, overflow: 'auto' }}>
+                <table className="data-table">
+                  <thead><tr><th>名称</th><th>类型</th><th>DM2 组</th><th>领域来源</th><th>关系码</th><th>来源</th></tr></thead>
+                  <tbody>{(graph.data?.nodes || []).slice(0, 80).map((n: any) => (
+                    <tr key={n.id} className={gSelOnto === n.id ? 'selected' : ''}
+                      onClick={() => setGSelOnto(gSelOnto === n.id ? null : n.id)} style={{ cursor: 'pointer' }}>
+                      <td><b>{n.labelZh}</b> <span className="text-xs text-muted">{n.labelEn || ''}</span></td>
+                      <td><span className="badge badge-info">{n.elementTypeZh}</span></td>
+                      <td>{n.groupZh}</td>
+                      <td>{n.domainZh}</td>
+                      <td className="mono text-xs">{n.dm2RelationCode || '—'}</td>
+                      <td>{n.sourceRef ? <span className="badge badge-ok">有依据</span> : '—'}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            </div>
+            {gSelOnto != null && (
+              <div className="card">
+                <div className="card-title spread"><span><Database size={14} style={{ verticalAlign: 'middle' }} /> 领域本体节点来源 · #{gSelOnto}</span>
+                  <button className="btn btn-sm" onClick={() => setGSelOnto(null)}>关闭</button></div>
+                <SourcePanel kind="ontology" id={gSelOnto} />
+              </div>
+            )}
+          </div>
+        </>
+      ) : (
+        <>
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))' }}>
         <KpiCard label="ART 任务" value={Number(s.tasks || 0)} hint="领域本体节点" />
         <KpiCard label="任务层级边" value={Number(edges.TASK_SUBTASK || 0)} hint="上下级任务分解" />
@@ -234,6 +380,8 @@ export default function TaskOntology() {
           </div>
         )}
       </div>
+        </>
+      )}
     </div>
   )
 }

@@ -12,18 +12,24 @@ from app.core.errors import ok
 from app.db.session import get_db
 from app.domain.services import extraction_service
 from app.infrastructure.repositories import extraction_repo
+from app.schemas.capabilities import ToInstancesBody
 from app.schemas.extraction import ExtractionJobData, ExtractionJobRequest, ResultItem, ResultPage
 
 router = APIRouter(prefix="/extraction", tags=["extraction"])
 
 
 def _job_dto(row: dict) -> dict:
+    params = json.loads(row.get("params_json") or "{}")
     return ExtractionJobData(
         id=row["id"], documentId=row["document_id"], versionId=row["version_id"],
         status=row["status"], channelUsed=row.get("channel_used"),
         degradedFrom=json.loads(row.get("degraded_from_json") or "[]"),
         progress=json.loads(row.get("progress_json") or "{}"),
         error=json.loads(row["error_json"]) if row.get("error_json") else None,
+        ontologyScope=({**(params.get("ontologyScope") or {}),
+                        "basis": params.get("basis", "domain_ontology"),
+                        "anchorCount": params.get("anchorCount", 0)}
+                       if params.get("basis") == "domain_ontology" else params.get("ontologyScope")),
     ).model_dump(by_alias=True)
 
 
@@ -37,8 +43,23 @@ def create_job(
     job = extraction_service.create_job(
         db, document_id=body.document_id, version_id=body.version_id,
         idempotency_key=idempotency_key, user_id=user.id, user_name=user.username,
+        ontology_scope=body.ontology_scope,
     )
     return ok(_job_dto(job))
+
+
+@router.post("/jobs/{job_id}/to-instances")
+def results_to_instances(
+    job_id: int,
+    body: ToInstancesBody,
+    db: Session = Depends(get_db),
+    user: CurrentUser = Depends(require_role_at_least("engineer")),
+):
+    """把依据领域本体抽取的合规候选提升为知识实例（带证据、归属与生命周期）。"""
+    return ok(extraction_service.save_extraction_results_to_instances(
+        db, job_id=job_id, result_ids=body.result_ids, all_results=body.all,
+        user_id=user.id, user_name=user.username, max_clearance=user.max_clearance,
+    ))
 
 
 @router.get("/jobs/{job_id}")

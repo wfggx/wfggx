@@ -99,15 +99,20 @@ export const alignmentApi = {
 
 /** 要素抽取 */
 export const extractionApi = {
-  createJob: (documentId: number, versionId: number) =>
+  createJob: (documentId: number, versionId: number, ontologyScope?: Record<string, unknown>) =>
     request<ExtractionJob>('/extraction/jobs', {
       method: 'POST',
-      body: { documentId, versionId },
+      body: { documentId, versionId, ...(ontologyScope ? { ontologyScope } : {}) },
       headers: { 'Idempotency-Key': idem() },
     }),
   getJob: (id: number) => api.get<ExtractionJob>(`/extraction/jobs/${id}`),
   results: (id: number, params?: Record<string, string | number>) =>
     api.get<Paged<ExtractionResult>>(`/extraction/jobs/${id}/results`, params),
+  /** 依据领域本体抽取的合规候选 → 正式知识实例 */
+  toInstances: (jobId: number, body: { resultIds?: number[]; all?: boolean }) =>
+    request<Record<string, unknown>>(`/extraction/jobs/${jobId}/to-instances`, {
+      method: 'POST', body,
+    }),
   /** 抽取结果批量进入术语 */
   toTerms: (jobId: number, body: { resultIds?: number[]; all?: boolean }) =>
     request<Record<string, unknown>>(`/extraction/jobs/${jobId}/to-terms`, {
@@ -258,6 +263,16 @@ export interface ViewEdits {
   nodes: { nodeId: string; label?: string; labelEn?: string; definition?: string; kind?: string; group?: string; x: number; y: number; deleted?: boolean; size?: number; color?: string }[]
   edges: { source: string; target: string; relation?: string; deleted?: boolean }[]
   dataSync?: DataSyncReport
+}
+
+/** 本体图谱结构（L0 基础本体 / L1 领域本体多维筛选） */
+export const ontologyGraphApi = {
+  foundation: (params?: Record<string, string | number>) =>
+    api.get<Record<string, any>>('/ontology-graph/foundation', params),
+  foundationVerify: () => api.get<Record<string, any>>('/ontology-graph/foundation/verify'),
+  facets: () => api.get<Record<string, any>>('/ontology-graph/facets'),
+  domain: (params?: Record<string, string | number>) =>
+    api.get<Record<string, any>>('/ontology-graph/domain', params),
 }
 
 /** 任务领域本体（ADRP 1-03 / ART 任务清单） */
