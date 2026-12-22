@@ -1,268 +1,268 @@
 """文档端点：导入、列表、详情、画像、解析（灌数段 1-3）。"""
-from __future__ import annotations
+from __future__ import annotations  # 引入 __future__：提供本模块所需的基础能力
 
-import json
+import json  # 引入 json：提供本模块所需的基础能力
 
-from pathlib import Path
+from pathlib import Path  # 引入 pathlib：提供本模块所需的基础能力
 
-from fastapi import APIRouter, Depends, Form, Header, Request, UploadFile
-from pydantic import BaseModel
-from sqlalchemy import text
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, Depends, Form, Header, Request, UploadFile  # 引入 fastapi：API 路由、依赖注入
+from pydantic import BaseModel  # 引入 pydantic：请求/响应模型
+from sqlalchemy import text  # 引入 sqlalchemy：提供本模块所需的基础能力
+from sqlalchemy.orm import Session  # 引入 sqlalchemy.orm：提供本模块所需的基础能力
 
-from app.api.deps import CurrentUser, get_current_user, require_role_at_least
-from app.core.errors import NotFoundError, ok
-from app.db.session import get_db
-from app.domain.clearance import CLEARANCE_LABELS
-from app.domain.services import audit_service, document_service, document_relation_service
-from app.infrastructure.repositories import document_repo
-from app.schemas.document import DocumentData, ImportResult, ParseResult, ProfileUpsert
+from app.api.deps import CurrentUser, get_current_user, require_role_at_least  # 引入 app.api.deps：提供本模块所需的基础能力
+from app.core.errors import NotFoundError, ok  # 引入 app.core.errors：提供本模块所需的基础能力
+from app.db.session import get_db  # 引入 app.db.session：提供本模块所需的基础能力
+from app.domain.clearance import CLEARANCE_LABELS  # 引入 app.domain.clearance：提供本模块所需的基础能力
+from app.domain.services import audit_service, document_service, document_relation_service  # 引入 app.domain.services：审计服务
+from app.infrastructure.repositories import document_repo  # 引入 app.infrastructure.repositories：文档仓储
+from app.schemas.document import DocumentData, ImportResult, ParseResult, ProfileUpsert  # 引入 app.schemas.document：提供本模块所需的基础能力
 
-router = APIRouter(prefix="/documents", tags=["document"])
-
-
-class RelationBody(BaseModel):
-    targetId: int
-    relationType: str
-    note: str | None = None
+router = APIRouter(prefix="/documents", tags=["document"])  # 设定 路由：API 路由、浏览器文档对象
 
 
-def _source_fmt(row: dict) -> str:
+class RelationBody(BaseModel):  # 定义类 RelationBody：请求/响应模型
+    targetId: int # 字段 targetId，定义数据结构契约
+    relationType: str # 字段 relationType，定义数据结构契约
+    note: str | None = None # 接口入参 note，由调用方按契约传入
+
+
+def _source_fmt(row: dict) -> str: # 调用 _source_fmt：执行对应业务步骤
     """从原始文件路径推断真实格式（docx/xlsx 抽取后以 txt 形态落库）。"""
-    sp = row.get("source_path")
-    if sp:
-        ext = Path(sp).suffix.lower().lstrip(".")
-        if ext in {"docx", "xlsx", "pdf", "txt"}:
-            return ext
-    return row["fmt"]
+    sp = row.get("source_path") # 装配数据行字段，映射数据库列到接口契约
+    if sp:  # 条件判定：sp:，命中后进入对应处理分支
+        ext = Path(sp).suffix.lower().lstrip(".") # 调用 lstrip：执行对应业务步骤
+        if ext in {"docx", "xlsx", "pdf", "txt"}:  # 条件判定：ext in {"docx", "xlsx", "pdf", "txt"}:，命中后进入对应处理分支
+            return ext # 返回当前计算或渲染结果
+    return row["fmt"] # 返回当前计算或渲染结果
 
 
-def _doc_dto(row: dict) -> dict:
-    return DocumentData(
-        id=row["id"], title=row["title"], docNo=row.get("doc_no"),
-        classification=row["classification"],
-        classificationLabel=CLEARANCE_LABELS.get(row["classification"], ""),
-        fmt=_source_fmt(row), pageCount=row.get("page_count"),
-        versionId=row.get("version_id"), translationCount=row.get("translation_count", 0),
-        createdAt=row["created_at"],
-    ).model_dump(by_alias=True)
+def _doc_dto(row: dict) -> dict: # 调用 _doc_dto：执行对应业务步骤
+    return DocumentData( # 调用 DocumentData：执行对应业务步骤
+        id=row["id"], title=row["title"], docNo=row.get("doc_no"),  # 设定 id：标题
+        classification=row["classification"],  # 接收密级入参，供本步骤按该维度处理
+        classificationLabel=CLEARANCE_LABELS.get(row["classification"], ""), # 传入或设定 对应字段：密级
+        fmt=_source_fmt(row), pageCount=row.get("page_count"), # 装配数据行字段，映射数据库列到接口契约
+        versionId=row.get("version_id"), translationCount=row.get("translation_count", 0),  # 设定 版本标识：版本归属
+        createdAt=row["created_at"],  # 设定 createdAt：创建时间
+    ).model_dump(by_alias=True) # 调用 model_dump：执行对应业务步骤
 
 
-def _profile_dto(row: dict) -> dict:
-    return {
-        "versionId": row["version_id"],
-        "docNo": row.get("doc_no"), "revisionNo": row.get("revision_no"),
-        "issuingOrg": row.get("issuing_org"), "effectiveFrom": row.get("effective_from"),
-        "effectiveTo": row.get("effective_to"),
-        "domainTags": json.loads(row.get("domain_tags_json") or "[]"),
-        "businessTypes": json.loads(row.get("business_types_json") or "[]"),
-        "levelTags": json.loads(row.get("level_tags_json") or "[]"),
-        "classification": row["classification"],
-        "profileStatus": row["profile_status"],
-        "meta": json.loads(row.get("meta_json") or "{}"),
+def _profile_dto(row: dict) -> dict: # 调用 _profile_dto：执行对应业务步骤
+    return { # 返回当前计算或渲染结果
+        "versionId": row["version_id"],  # 处理版本归属、版本标识
+        "docNo": row.get("doc_no"), "revisionNo": row.get("revision_no"),  # 处理版本号
+        "issuingOrg": row.get("issuing_org"), "effectiveFrom": row.get("effective_from"), # 映射 issuingOrg → row.get("issuing_org"), "effectiveFrom": row.get("effective_from")，用于筛选与中文展示
+        "effectiveTo": row.get("effective_to"), # 映射 effectiveTo → row.get("effective_to")，用于筛选与中文展示
+        "domainTags": json.loads(row.get("domain_tags_json") or "[]"), # 映射 domainTags → json.loads(row.get("domain_tags_json") or "[]")，用于筛选与中文展示
+        "businessTypes": json.loads(row.get("business_types_json") or "[]"), # 映射 businessTypes → json.loads(row.get("business_types_json") or "[]")，用于筛选与中文展示
+        "levelTags": json.loads(row.get("level_tags_json") or "[]"), # 映射 levelTags → json.loads(row.get("level_tags_json") or "[]")，用于筛选与中文展示
+        "classification": row["classification"],  # 处理密级
+        "profileStatus": row["profile_status"], # 映射 profileStatus → row["profile_status"]，用于筛选与中文展示
+        "meta": json.loads(row.get("meta_json") or "{}"), # 映射 meta → json.loads(row.get("meta_json") or "{}")，用于筛选与中文展示
     }
 
 
-@router.post("")
-async def import_document(
-    request: Request,
-    file: UploadFile,
-    classification: int = Form(...),
-    title: str | None = Form(default=None),
-    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
-    db: Session = Depends(get_db),
-    user: CurrentUser = Depends(require_role_at_least("engineer")),
+@router.post("")  # 声明装饰器 @router.post：路由
+async def import_document( # 调用 import_document：执行对应业务步骤
+    request: Request,  # 处理HTTP 请求封装
+    file: UploadFile, # 字段 file，定义数据结构契约
+    classification: int = Form(...),  # 设定 密级：密级
+    title: str | None = Form(default=None),  # 设定 标题：标题
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),  # 设定 幂等键：别名
+    db: Session = Depends(get_db),  # 设定 db: Session：依赖注入
+    user: CurrentUser = Depends(require_role_at_least("engineer")), # 接口入参 user，由调用方按契约传入
 ):
-    content = await file.read()
-    ip = request.client.host if request.client else None
-    result = document_service.import_document(
-        db, filename=file.filename or "upload.txt", content=content, title=title,
-        classification=classification, idempotency_key=idempotency_key,
-        user_id=user.id, user_name=user.username, ip=ip,
+    content = await file.read() # 调用 read：执行对应业务步骤
+    ip = request.client.host if request.client else None  # 设定 ip：HTTP 请求封装、客户端
+    result = document_service.import_document(  # 设定 结果：结果
+        db, filename=file.filename or "upload.txt", content=content, title=title,  # 设定 db, filename：标题
+        classification=classification, idempotency_key=idempotency_key,  # 设定 密级：幂等键、密级
+        user_id=user.id, user_name=user.username, ip=ip,  # 设定 操作人标识：操作人名称
     )
-    return ok(ImportResult(**result).model_dump(by_alias=True))
+    return ok(ImportResult(**result).model_dump(by_alias=True))  # 返回结果，作为本步骤输出
 
 
-@router.get("")
-def list_documents(
-    page: int = 1, limit: int = 20, q: str | None = None,
-    db: Session = Depends(get_db),
-    user: CurrentUser = Depends(get_current_user),
+@router.get("")  # 声明装饰器 @router.get：路由
+def list_documents( # 调用 list_documents：执行对应业务步骤
+    page: int = 1, limit: int = 20, q: str | None = None,  # 设定 页码：分页上限
+    db: Session = Depends(get_db),  # 设定 db: Session：依赖注入
+    user: CurrentUser = Depends(get_current_user), # 接口入参 user，由调用方按契约传入
 ):
-    limit = min(max(limit, 1), 100)
-    rows, total = document_repo.list_documents(
-        db, user.max_clearance, limit, (page - 1) * limit, q=(q or "").strip() or None
+    limit = min(max(limit, 1), 100)  # 接收分页上限入参，供本步骤按该维度处理
+    rows, total = document_repo.list_documents(  # 设定 总条数：文档仓储
+        db, user.max_clearance, limit, (page - 1) * limit, q=(q or "").strip() or None  # 设定 最高密级权限、分页上限：最高密级权限、分页上限
     )
-    return ok({"items": [_doc_dto(r) for r in rows], "total": total, "page": page, "limit": limit})
+    return ok({"items": [_doc_dto(r) for r in rows], "total": total, "page": page, "limit": limit})  # 返回数据条目、总条数、分页上限，作为本步骤输出
 
 
-@router.get("/{document_id}")
-def get_document(
-    document_id: int,
-    db: Session = Depends(get_db),
-    user: CurrentUser = Depends(get_current_user),
+@router.get("/{document_id}")  # 声明装饰器 @router.get：文档归属、路由
+def get_document( # 调用 get_document：执行对应业务步骤
+    document_id: int,  # 处理文档归属
+    db: Session = Depends(get_db),  # 设定 db: Session：依赖注入
+    user: CurrentUser = Depends(get_current_user), # 接口入参 user，由调用方按契约传入
 ):
-    row = document_repo.get_document(db, document_id, user.max_clearance)
-    if not row:
-        raise NotFoundError("文档不存在")
-    return ok(_doc_dto(row))
+    row = document_repo.get_document(db, document_id, user.max_clearance)  # 设定 row：最高密级权限、文档仓储、文档归属
+    if not row:  # 条件判定：not row:，命中后进入对应处理分支
+        raise NotFoundError("文档不存在")  # 抛出异常：NotFoundError("文档不存在")，中止当前流程并向上层传播
+    return ok(_doc_dto(row)) # 调用 _doc_dto：执行对应业务步骤
 
 
-@router.get("/{document_id}/relations")
-def list_document_relations(
-    document_id: int,
-    db: Session = Depends(get_db),
-    user: CurrentUser = Depends(require_role_at_least("analyst")),
+@router.get("/{document_id}/relations")  # 声明装饰器 @router.get：文档归属、路由
+def list_document_relations( # 调用 list_document_relations：执行对应业务步骤
+    document_id: int,  # 处理文档归属
+    db: Session = Depends(get_db),  # 设定 db: Session：依赖注入
+    user: CurrentUser = Depends(require_role_at_least("analyst")), # 接口入参 user，由调用方按契约传入
 ):
-    return ok(document_relation_service.list_relations(
-        db, document_id=document_id, max_clearance=user.max_clearance))
+    return ok(document_relation_service.list_relations( # 调用 list_relations：执行对应业务步骤
+        db, document_id=document_id, max_clearance=user.max_clearance))  # 设定 文档归属：最高密级权限、文档归属
 
 
-@router.post("/{document_id}/relations")
-def add_document_relation(
-    document_id: int, body: RelationBody,
-    db: Session = Depends(get_db),
-    user: CurrentUser = Depends(require_role_at_least("engineer")),
+@router.post("/{document_id}/relations")  # 声明装饰器 @router.post：文档归属、路由
+def add_document_relation( # 调用 add_document_relation：执行对应业务步骤
+    document_id: int, body: RelationBody,  # 处理文档归属、请求体
+    db: Session = Depends(get_db),  # 设定 db: Session：依赖注入
+    user: CurrentUser = Depends(require_role_at_least("engineer")), # 接口入参 user，由调用方按契约传入
 ):
-    return ok(document_relation_service.add_relation(
-        db, source_id=document_id, target_id=body.targetId, relation_type=body.relationType,
-        note=body.note, user_id=user.id, user_name=user.username,
-        max_clearance=user.max_clearance))
+    return ok(document_relation_service.add_relation( # 调用 add_relation：执行对应业务步骤
+        db, source_id=document_id, target_id=body.targetId, relation_type=body.relationType,  # 设定 关系起点：文档归属、关系终点、请求体
+        note=body.note, user_id=user.id, user_name=user.username,  # 设定 note：操作人名称、操作人标识、请求体
+        max_clearance=user.max_clearance))  # 接收最高密级权限入参，供本步骤按该维度处理
 
 
-@router.delete("/{document_id}/relations/{relation_id}")
-def delete_document_relation(
-    document_id: int, relation_id: int,
-    db: Session = Depends(get_db),
-    user: CurrentUser = Depends(require_role_at_least("engineer")),
+@router.delete("/{document_id}/relations/{relation_id}")  # 声明装饰器 @router.delete：文档归属、路由
+def delete_document_relation( # 调用 delete_document_relation：执行对应业务步骤
+    document_id: int, relation_id: int,  # 处理文档归属
+    db: Session = Depends(get_db),  # 设定 db: Session：依赖注入
+    user: CurrentUser = Depends(require_role_at_least("engineer")), # 接口入参 user，由调用方按契约传入
 ):
-    document_relation_service.delete_relation(
-        db, relation_id=relation_id, user_id=user.id, user_name=user.username,
-        max_clearance=user.max_clearance)
-    return ok({"deleted": True})
+    document_relation_service.delete_relation( # 调用 delete_relation：执行对应业务步骤
+        db, relation_id=relation_id, user_id=user.id, user_name=user.username,  # 设定 db, relation_id：操作人名称、操作人标识
+        max_clearance=user.max_clearance)  # 接收最高密级权限入参，供本步骤按该维度处理
+    return ok({"deleted": True}) # 调用 ok：执行对应业务步骤
 
 
-@router.post("/{document_id}/delete-impact")
-def delete_impact(
-    document_id: int,
-    db: Session = Depends(get_db),
-    user: CurrentUser = Depends(require_role_at_least("engineer")),
+@router.post("/{document_id}/delete-impact")  # 声明装饰器 @router.post：文档归属、路由、影响分析
+def delete_impact( # 调用 delete_impact：执行对应业务步骤
+    document_id: int,  # 处理文档归属
+    db: Session = Depends(get_db),  # 设定 db: Session：依赖注入
+    user: CurrentUser = Depends(require_role_at_least("engineer")), # 接口入参 user，由调用方按契约传入
 ):
     """删除前影响评估：文档不存在时返回 404。"""
-    doc = document_repo.get_document(db, document_id, user.max_clearance)
-    if not doc:
-        raise NotFoundError("文档不存在")
-    return ok({"title": doc["title"], **document_repo.count_impact(db, document_id)})
+    doc = document_repo.get_document(db, document_id, user.max_clearance)  # 设定 doc：最高密级权限、文档仓储、文档归属
+    if not doc:  # 条件判定：not doc:，命中后进入对应处理分支
+        raise NotFoundError("文档不存在")  # 抛出异常：NotFoundError("文档不存在")，中止当前流程并向上层传播
+    return ok({"title": doc["title"], **document_repo.count_impact(db, document_id)})  # 返回文档仓储、文档归属、标题，作为本步骤输出
 
 
-@router.delete("/{document_id}")
-def delete_document(
-    document_id: int,
-    db: Session = Depends(get_db),
-    user: CurrentUser = Depends(require_role_at_least("engineer")),
+@router.delete("/{document_id}")  # 声明装饰器 @router.delete：文档归属、路由
+def delete_document( # 调用 delete_document：执行对应业务步骤
+    document_id: int,  # 处理文档归属
+    db: Session = Depends(get_db),  # 设定 db: Session：依赖注入
+    user: CurrentUser = Depends(require_role_at_least("engineer")), # 接口入参 user，由调用方按契约传入
 ):
     """软删文档：保留版本/段落/已沉淀实例，仅从列表隐藏并写审计。"""
-    doc = document_repo.get_document(db, document_id, user.max_clearance)
-    if not doc:
-        raise NotFoundError("文档不存在")
-    impact = document_repo.count_impact(db, document_id)
-    if not document_repo.soft_delete(db, document_id):
-        raise NotFoundError("文档不存在或已删除")
-    audit_service.record(
-        db, user.id, user.username, "document_delete", "document",
-        resource_id=str(document_id), before={"title": doc["title"]},
-        after={"deleted": True, "impact": impact}, clearance=doc["classification"],
+    doc = document_repo.get_document(db, document_id, user.max_clearance)  # 设定 doc：最高密级权限、文档仓储、文档归属
+    if not doc:  # 条件判定：not doc:，命中后进入对应处理分支
+        raise NotFoundError("文档不存在")  # 抛出异常：NotFoundError("文档不存在")，中止当前流程并向上层传播
+    impact = document_repo.count_impact(db, document_id)  # 设定 影响分析：文档仓储、文档归属
+    if not document_repo.soft_delete(db, document_id):  # 条件判定：文档仓储、文档归属，命中后进入对应处理分支
+        raise NotFoundError("文档不存在或已删除")  # 抛出异常：NotFoundError("文档不存在或已删除")，中止当前流程并向上层传播
+    audit_service.record(  # 记录审计：审计服务
+        db, user.id, user.username, "document_delete", "document",  # 处理浏览器文档对象
+        resource_id=str(document_id), before={"title": doc["title"]},  # 设定 resource_id：文档归属、标题
+        after={"deleted": True, "impact": impact}, clearance=doc["classification"],  # 设定 after：密级、密级权限、影响分析
     )
-    db.commit()
-    return ok({"id": document_id, "deleted": True, "impact": impact})
+    db.commit()  # 提交事务，使本次变更与审计记录原子落库
+    return ok({"id": document_id, "deleted": True, "impact": impact})  # 返回文档归属、影响分析，作为本步骤输出
 
 
-@router.get("/{document_id}/profile")
-def get_profile(
-    document_id: int,
-    db: Session = Depends(get_db),
-    user: CurrentUser = Depends(get_current_user),
+@router.get("/{document_id}/profile")  # 声明装饰器 @router.get：文档归属、路由
+def get_profile( # 调用 get_profile：执行对应业务步骤
+    document_id: int,  # 处理文档归属
+    db: Session = Depends(get_db),  # 设定 db: Session：依赖注入
+    user: CurrentUser = Depends(get_current_user), # 接口入参 user，由调用方按契约传入
 ):
-    doc = document_repo.get_document(db, document_id, user.max_clearance)
-    if not doc:
-        raise NotFoundError("文档不存在")
-    ver = db.execute(
-        text("SELECT id FROM document_version WHERE document_id=:d ORDER BY version_no DESC LIMIT 1"),
-        {"d": document_id},
-    ).first()
-    if not ver:
-        raise NotFoundError("版本不存在")
-    row = document_repo.get_profile(db, ver[0])
-    if not row:
-        return ok(None)
-    return ok(_profile_dto(row))
+    doc = document_repo.get_document(db, document_id, user.max_clearance)  # 设定 doc：最高密级权限、文档仓储、文档归属
+    if not doc:  # 条件判定：not doc:，命中后进入对应处理分支
+        raise NotFoundError("文档不存在")  # 抛出异常：NotFoundError("文档不存在")，中止当前流程并向上层传播
+    ver = db.execute( # 调用 execute：执行数据库语句
+        text("SELECT id FROM document_version WHERE document_id=:d ORDER BY version_no DESC LIMIT 1"),  # 设定 文档版本表、文档归属：文档版本表、文档归属
+        {"d": document_id},  # 处理文档归属
+    ).first() # 调用 first：执行对应业务步骤
+    if not ver:  # 条件判定：not ver:，命中后进入对应处理分支
+        raise NotFoundError("版本不存在")  # 抛出异常：NotFoundError("版本不存在")，中止当前流程并向上层传播
+    row = document_repo.get_profile(db, ver[0])  # 设定 row：文档仓储
+    if not row:  # 条件判定：not row:，命中后进入对应处理分支
+        return ok(None) # 调用 ok：执行对应业务步骤
+    return ok(_profile_dto(row)) # 调用 _profile_dto：执行对应业务步骤
 
 
-@router.put("/{document_id}/profile")
-def upsert_profile(
-    document_id: int,
-    payload: ProfileUpsert,
-    db: Session = Depends(get_db),
-    user: CurrentUser = Depends(require_role_at_least("engineer")),
+@router.put("/{document_id}/profile")  # 声明装饰器 @router.put：文档归属、路由
+def upsert_profile( # 调用 upsert_profile：执行对应业务步骤
+    document_id: int,  # 处理文档归属
+    payload: ProfileUpsert,  # 处理结构化载荷
+    db: Session = Depends(get_db),  # 设定 db: Session：依赖注入
+    user: CurrentUser = Depends(require_role_at_least("engineer")), # 接口入参 user，由调用方按契约传入
 ):
-    doc = document_repo.get_document(db, document_id, user.max_clearance)
-    if not doc:
-        raise NotFoundError("文档不存在")
-    ver = db.execute(
-        text("SELECT id FROM document_version WHERE document_id=:d ORDER BY version_no DESC LIMIT 1"),
-        {"d": document_id},
-    ).first()
-    if not ver:
-        raise NotFoundError("版本不存在")
-    data = {
-        "doc_no": payload.doc_no, "revision_no": payload.revision_no,
-        "issuing_org": payload.issuing_org, "effective_from": payload.effective_from,
-        "effective_to": payload.effective_to, "domain_tags": payload.domain_tags,
-        "business_types": payload.business_types, "level_tags": payload.level_tags,
-        "classification": payload.classification,
+    doc = document_repo.get_document(db, document_id, user.max_clearance)  # 设定 doc：最高密级权限、文档仓储、文档归属
+    if not doc:  # 条件判定：not doc:，命中后进入对应处理分支
+        raise NotFoundError("文档不存在")  # 抛出异常：NotFoundError("文档不存在")，中止当前流程并向上层传播
+    ver = db.execute( # 调用 execute：执行数据库语句
+        text("SELECT id FROM document_version WHERE document_id=:d ORDER BY version_no DESC LIMIT 1"),  # 设定 文档版本表、文档归属：文档版本表、文档归属
+        {"d": document_id},  # 处理文档归属
+    ).first() # 调用 first：执行对应业务步骤
+    if not ver:  # 条件判定：not ver:，命中后进入对应处理分支
+        raise NotFoundError("版本不存在")  # 抛出异常：NotFoundError("版本不存在")，中止当前流程并向上层传播
+    data = { # 设定 data：保存当前步骤处理结果
+        "doc_no": payload.doc_no, "revision_no": payload.revision_no,  # 处理版本号、结构化载荷
+        "issuing_org": payload.issuing_org, "effective_from": payload.effective_from,  # 处理结构化载荷
+        "effective_to": payload.effective_to, "domain_tags": payload.domain_tags,  # 处理结构化载荷
+        "business_types": payload.business_types, "level_tags": payload.level_tags,  # 处理结构化载荷
+        "classification": payload.classification,  # 处理密级、结构化载荷
     }
-    row = document_service.upsert_profile(
-        db, version_id=ver[0], data=data, confirm=payload.confirm,
-        user_id=user.id, user_name=user.username,
+    row = document_service.upsert_profile( # 调用 upsert_profile：执行对应业务步骤
+        db, version_id=ver[0], data=data, confirm=payload.confirm,  # 设定 版本归属：结构化载荷
+        user_id=user.id, user_name=user.username,  # 设定 操作人标识：操作人名称
     )
-    return ok(_profile_dto(row))
+    return ok(_profile_dto(row)) # 调用 _profile_dto：执行对应业务步骤
 
 
-@router.post("/{document_id}/structure/parse")
-def parse_structure(
-    document_id: int,
-    version_id: int = Form(...),
-    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
-    db: Session = Depends(get_db),
-    user: CurrentUser = Depends(require_role_at_least("engineer")),
+@router.post("/{document_id}/structure/parse")  # 声明装饰器 @router.post：文档归属、路由
+def parse_structure( # 调用 parse_structure：执行对应业务步骤
+    document_id: int,  # 处理文档归属
+    version_id: int = Form(...),  # 设定 版本归属：版本归属
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),  # 设定 幂等键：别名
+    db: Session = Depends(get_db),  # 设定 db: Session：依赖注入
+    user: CurrentUser = Depends(require_role_at_least("engineer")), # 接口入参 user，由调用方按契约传入
 ):
-    result = document_service.parse_structure(
-        db, document_id=document_id, version_id=version_id,
-        idempotency_key=idempotency_key, user_id=user.id, user_name=user.username,
+    result = document_service.parse_structure(  # 设定 结果：结果
+        db, document_id=document_id, version_id=version_id,  # 设定 文档归属：文档归属、版本归属
+        idempotency_key=idempotency_key, user_id=user.id, user_name=user.username,  # 设定 幂等键：幂等键、操作人名称、操作人标识
     )
-    return ok(ParseResult(**result).model_dump(by_alias=True))
+    return ok(ParseResult(**result).model_dump(by_alias=True))  # 返回结果，作为本步骤输出
 
 
-@router.get("/{document_id}/paragraphs")
-def list_paragraphs(
-    document_id: int,
-    page: int = 1, limit: int = 50, page_no: int | None = None,
-    db: Session = Depends(get_db),
-    user: CurrentUser = Depends(get_current_user),
+@router.get("/{document_id}/paragraphs")  # 声明装饰器 @router.get：文档归属、路由
+def list_paragraphs( # 调用 list_paragraphs：执行对应业务步骤
+    document_id: int,  # 处理文档归属
+    page: int = 1, limit: int = 50, page_no: int | None = None,  # 设定 页码：分页上限
+    db: Session = Depends(get_db),  # 设定 db: Session：依赖注入
+    user: CurrentUser = Depends(get_current_user), # 接口入参 user，由调用方按契约传入
 ):
-    doc = document_repo.get_document(db, document_id, user.max_clearance)
-    if not doc:
-        raise NotFoundError("文档不存在")
-    ver = db.execute(
-        text("SELECT id FROM document_version WHERE document_id=:d ORDER BY version_no DESC LIMIT 1"),
-        {"d": document_id},
-    ).first()
-    rows, total = document_repo.list_paragraphs(
-        db, ver[0], page_no, limit, (page - 1) * limit
+    doc = document_repo.get_document(db, document_id, user.max_clearance)  # 设定 doc：最高密级权限、文档仓储、文档归属
+    if not doc:  # 条件判定：not doc:，命中后进入对应处理分支
+        raise NotFoundError("文档不存在")  # 抛出异常：NotFoundError("文档不存在")，中止当前流程并向上层传播
+    ver = db.execute( # 调用 execute：执行数据库语句
+        text("SELECT id FROM document_version WHERE document_id=:d ORDER BY version_no DESC LIMIT 1"),  # 设定 文档版本表、文档归属：文档版本表、文档归属
+        {"d": document_id},  # 处理文档归属
+    ).first() # 调用 first：执行对应业务步骤
+    rows, total = document_repo.list_paragraphs(  # 设定 总条数：文档仓储
+        db, ver[0], page_no, limit, (page - 1) * limit  # 处理分页上限、页码
     )
-    items = [
-        {"paraId": r["id"], "paraIndex": r["para_index"], "pageNo": r["page_no"],
-         "text": r["text"], "charStart": r["char_start"], "charEnd": r["char_end"]}
-        for r in rows
+    items = [  # 设定 数据条目：数据条目
+        {"paraId": r["id"], "paraIndex": r["para_index"], "pageNo": r["page_no"], # 按业务契约完成当前步骤处理
+         "text": r["text"], "charStart": r["char_start"], "charEnd": r["char_end"]}  # 处理字符起始偏移、字符结束偏移
+        for r in rows  # 遍历处理：r in rows，逐项执行下方逻辑
     ]
-    return ok({"items": items, "total": total, "page": page, "limit": limit})
+    return ok({"items": items, "total": total, "page": page, "limit": limit})  # 返回数据条目、总条数、分页上限，作为本步骤输出

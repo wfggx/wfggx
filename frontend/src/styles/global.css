@@ -1,1073 +1,1889 @@
+/* 样式属性 @import './design-tokens.css';：定义组件外观与布局表现 */
 @import './design-tokens.css';
 
 /* ===== 浅色主题（独立语义映射，非反色）===== */
 [data-theme='light'] {
+  /* 样式属性 --color-bg：定义组件外观与布局表现 */
   --color-bg: #F7F9FC;
+  /* 样式属性 --color-surface：定义组件外观与布局表现 */
   --color-surface: #FFFFFF;
+  /* 样式属性 --color-surface-muted：定义组件外观与布局表现 */
   --color-surface-muted: #F1F5F9;
+  /* 样式属性 --color-surface-raised：定义组件外观与布局表现 */
   --color-surface-raised: #FFFFFF;
+  /* 样式属性 --color-surface-overlay：定义组件外观与布局表现 */
   --color-surface-overlay: #FFFFFF;
+  /* 样式属性 --color-fg：定义组件外观与布局表现 */
   --color-fg: #0F172A;
+  /* 样式属性 --color-fg-2：定义组件外观与布局表现 */
   --color-fg-2: #334155;
+  /* 样式属性 --color-muted：定义组件外观与布局表现 */
   --color-muted: #64748B;
+  /* 样式属性 --color-meta：定义组件外观与布局表现 */
   --color-meta: #475569;
+  /* 样式属性 --color-border：定义组件外观与布局表现 */
   --color-border: #CBD5E1;
+  /* 样式属性 --color-border-strong：定义组件外观与布局表现 */
   --color-border-strong: #94A3B8;
+  /* 样式属性 --color-border-soft：定义组件外观与布局表现 */
   --color-border-soft: #E2E8F0;
+  /* 样式属性 --color-accent：定义组件外观与布局表现 */
   --color-accent: #0369A1;
+  /* 样式属性 --color-accent-hover：定义组件外观与布局表现 */
   --color-accent-hover: #0284C7;
+  /* 样式属性 --color-accent-soft：定义组件外观与布局表现 */
   --color-accent-soft: #E0F2FE;
+  /* 样式属性 --color-accent-on：定义组件外观与布局表现 */
   --color-accent-on: #FFFFFF;
+  /* 样式属性 --color-signal：定义组件外观与布局表现 */
   --color-signal: #92610B;
+  /* 样式属性 --color-signal-soft：定义组件外观与布局表现 */
   --color-signal-soft: #FEF3C7;
+  /* 样式属性 --color-data-primary：定义组件外观与布局表现 */
   --color-data-primary: #0F172A;
+  /* 样式属性 --color-data-secondary：定义组件外观与布局表现 */
   --color-data-secondary: #334155;
 }
 
+/* 样式属性 * { box-sizing：定义组件外观与布局表现 */
 * { box-sizing: border-box; }
 
+/* 样式属性 html, body, #root { height：请求体 */
 html, body, #root { height: 100%; margin: 0; }
 
+/* 样式属性 body {：请求体 */
 body {
+  /* 样式属性 color：定义组件外观与布局表现 */
   color: var(--color-fg);
+  /* 样式属性 font-family：请求体 */
   font-family: var(--font-body);
+  /* 样式属性 font-size：定义组件外观与布局表现 */
   font-size: var(--text-base);
+  /* 样式属性 line-height：请求体 */
   line-height: var(--leading-body);
+  /* 样式属性 -webkit-font-smoothing：定义组件外观与布局表现 */
   -webkit-font-smoothing: antialiased;
   /* 全系统统一科技背景：径向光晕 + 细网格，与知识大脑同一视觉语言 */
   background-color: var(--color-bg);
+  /* 样式属性 background-image：定义组件外观与布局表现 */
   background-image:
+    /* 样式属性 radial-gradient(ellipse 70% 50% at 50% -10%, var(--app-glow-a), transparent 62%),：定义组件外观与布局表现 */
     radial-gradient(ellipse 70% 50% at 50% -10%, var(--app-glow-a), transparent 62%),
+    /* 样式属性 radial-gradient(ellipse 55% 45% at 100% 100%, var(--app-glow-b), transparent 60%),：定义组件外观与布局表现 */
     radial-gradient(ellipse 55% 45% at 100% 100%, var(--app-glow-b), transparent 60%),
+    /* 样式属性 linear-gradient(var(--app-grid-line) 1px, transparent 1px),：定义组件外观与布局表现 */
     linear-gradient(var(--app-grid-line) 1px, transparent 1px),
+    /* 样式属性 linear-gradient(90deg, var(--app-grid-line) 1px, transparent 1px);：定义组件外观与布局表现 */
     linear-gradient(90deg, var(--app-grid-line) 1px, transparent 1px);
+  /* 样式属性 background-size：定义组件外观与布局表现 */
   background-size: auto, auto, 44px 44px, 44px 44px;
+  /* 样式属性 background-attachment：定义组件外观与布局表现 */
   background-attachment: fixed;
 }
 
+/* 样式属性 a { color：定义组件外观与布局表现 */
 a { color: var(--color-accent); text-decoration: none; }
 
 /* 数字可读性：所有数字等宽、表格数字、高对比 */
 .mono, .stat-value, td.num, .code {
+  /* 样式属性 font-family：定义组件外观与布局表现 */
   font-family: var(--font-mono);
+  /* 样式属性 font-variant-numeric：定义组件外观与布局表现 */
   font-variant-numeric: tabular-nums;
+  /* 样式属性 color：定义组件外观与布局表现 */
   color: var(--color-data-primary);
 }
 
 /* ===== 布局 ===== */
 .app-shell { display: flex; min-height: 100vh; }
 
+/* 样式属性 .sidebar {：定义组件外观与布局表现 */
 .sidebar {
+  /* 样式属性 width：定义组件外观与布局表现 */
   width: 248px;
+  /* 样式属性 flex-shrink：定义组件外观与布局表现 */
   flex-shrink: 0;
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: var(--color-surface);
+  /* 样式属性 border-right：定义组件外观与布局表现 */
   border-right: 1px solid var(--color-border);
+  /* 样式属性 display：定义组件外观与布局表现 */
   display: flex;
+  /* 样式属性 flex-direction：定义组件外观与布局表现 */
   flex-direction: column;
+  /* 样式属性 position：定义组件外观与布局表现 */
   position: sticky;
+  /* 样式属性 top：定义组件外观与布局表现 */
   top: 0;
+  /* 样式属性 height：定义组件外观与布局表现 */
   height: 100vh;
 }
+/* 样式属性 .brand {：定义组件外观与布局表现 */
 .brand {
+  /* 样式属性 padding：定义组件外观与布局表现 */
   padding: var(--space-5) var(--space-5);
+  /* 样式属性 border-bottom：定义组件外观与布局表现 */
   border-bottom: 1px solid var(--color-border);
 }
+/* 样式属性 .brand-title {：标题 */
 .brand-title {
+  /* 样式属性 font-family：定义组件外观与布局表现 */
   font-family: var(--font-display);
+  /* 样式属性 font-size：定义组件外观与布局表现 */
   font-size: var(--text-lg);
+  /* 样式属性 font-weight：定义组件外观与布局表现 */
   font-weight: var(--weight-semibold);
+  /* 样式属性 letter-spacing：定义组件外观与布局表现 */
   letter-spacing: var(--tracking-display);
 }
+/* 样式属性 .brand-sub {：定义组件外观与布局表现 */
 .brand-sub {
+  /* 样式属性 font-size：定义组件外观与布局表现 */
   font-size: var(--text-xs);
+  /* 样式属性 color：定义组件外观与布局表现 */
   color: var(--color-meta);
+  /* 样式属性 letter-spacing：定义组件外观与布局表现 */
   letter-spacing: var(--tracking-caps);
+  /* 样式属性 text-transform：定义组件外观与布局表现 */
   text-transform: uppercase;
+  /* 样式属性 margin-top：定义组件外观与布局表现 */
   margin-top: 2px;
 }
+/* 样式属性 .nav { padding：定义组件外观与布局表现 */
 .nav { padding: var(--space-3); overflow-y: auto; flex: 1; }
+/* 样式属性 .nav-group-label {：中文字段标签映射 */
 .nav-group-label {
+  /* 样式属性 font-size：定义组件外观与布局表现 */
   font-size: var(--text-xs);
+  /* 样式属性 color：定义组件外观与布局表现 */
   color: var(--color-meta);
+  /* 样式属性 letter-spacing：定义组件外观与布局表现 */
   letter-spacing: var(--tracking-caps);
+  /* 样式属性 text-transform：定义组件外观与布局表现 */
   text-transform: uppercase;
+  /* 样式属性 padding：定义组件外观与布局表现 */
   padding: var(--space-4) var(--space-3) var(--space-2);
 }
+/* 样式属性 .nav-item {：定义组件外观与布局表现 */
 .nav-item {
+  /* 样式属性 display：定义组件外观与布局表现 */
   display: flex;
+  /* 样式属性 align-items：数据条目 */
   align-items: center;
+  /* 样式属性 gap：定义组件外观与布局表现 */
   gap: var(--space-3);
+  /* 样式属性 padding：定义组件外观与布局表现 */
   padding: var(--space-2) var(--space-3);
+  /* 样式属性 border-radius：定义组件外观与布局表现 */
   border-radius: var(--radius-md);
+  /* 样式属性 color：定义组件外观与布局表现 */
   color: var(--color-fg-2);
+  /* 样式属性 font-weight：定义组件外观与布局表现 */
   font-weight: var(--weight-medium);
+  /* 样式属性 cursor：定义组件外观与布局表现 */
   cursor: pointer;
+  /* 样式属性 transition：定义组件外观与布局表现 */
   transition: background .12s, color .12s;
 }
+/* 样式属性 .nav-item：定义组件外观与布局表现 */
 .nav-item:hover { background: var(--color-surface-muted); color: var(--color-fg); }
+/* 样式属性 .nav-item.active { background：定义组件外观与布局表现 */
 .nav-item.active { background: var(--color-accent-soft); color: var(--color-accent); }
+/* 样式属性 .nav-item svg { width：定义组件外观与布局表现 */
 .nav-item svg { width: 18px; height: 18px; flex-shrink: 0; }
 
+/* 样式属性 .main { flex：定义组件外观与布局表现 */
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+/* 样式属性 .topbar {：定义组件外观与布局表现 */
 .topbar {
+  /* 样式属性 height：定义组件外观与布局表现 */
   height: 60px;
+  /* 样式属性 flex-shrink：定义组件外观与布局表现 */
   flex-shrink: 0;
+  /* 样式属性 border-bottom：定义组件外观与布局表现 */
   border-bottom: 1px solid var(--color-border);
+  /* 样式属性 display：定义组件外观与布局表现 */
   display: flex;
+  /* 样式属性 align-items：数据条目 */
   align-items: center;
+  /* 样式属性 justify-content：定义组件外观与布局表现 */
   justify-content: space-between;
+  /* 样式属性 padding：定义组件外观与布局表现 */
   padding: 0 var(--space-6);
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: var(--color-surface);
 }
+/* 样式属性 .topbar-title { font-family：标题 */
 .topbar-title { font-family: var(--font-display); font-size: var(--text-lg); font-weight: var(--weight-semibold); }
+/* 样式属性 .topbar-actions { display：数据条目 */
 .topbar-actions { display: flex; align-items: center; gap: var(--space-3); }
+/* 样式属性 .user-chip {：定义组件外观与布局表现 */
 .user-chip {
+  /* 样式属性 display：数据条目 */
   display: flex; align-items: center; gap: var(--space-2);
+  /* 样式属性 padding：定义组件外观与布局表现 */
   padding: var(--space-1) var(--space-3);
+  /* 样式属性 border：定义组件外观与布局表现 */
   border: 1px solid var(--color-border);
+  /* 样式属性 border-radius：定义组件外观与布局表现 */
   border-radius: var(--radius-pill);
+  /* 样式属性 font-size：定义组件外观与布局表现 */
   font-size: var(--text-sm);
 }
+/* 样式属性 .clearance-badge {：密级权限 */
 .clearance-badge {
+  /* 样式属性 font-family：定义组件外观与布局表现 */
   font-family: var(--font-mono);
+  /* 样式属性 font-size：定义组件外观与布局表现 */
   font-size: var(--text-xs);
+  /* 样式属性 padding：定义组件外观与布局表现 */
   padding: 1px 8px;
+  /* 样式属性 border-radius：定义组件外观与布局表现 */
   border-radius: var(--radius-pill);
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: var(--color-signal-soft);
+  /* 样式属性 color：定义组件外观与布局表现 */
   color: var(--color-signal);
 }
+/* 样式属性 .content { padding：定义组件外观与布局表现 */
 .content { padding: var(--space-6); flex: 1; overflow-x: hidden; }
 
 /* ===== 通用组件 ===== */
 .card {
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: var(--color-surface);
+  /* 样式属性 border：定义组件外观与布局表现 */
   border: 1px solid var(--color-border);
+  /* 样式属性 border-radius：定义组件外观与布局表现 */
   border-radius: var(--radius-lg);
+  /* 样式属性 padding：定义组件外观与布局表现 */
   padding: var(--space-5);
 }
+/* 样式属性 .card-title {：标题 */
 .card-title {
+  /* 样式属性 font-family：定义组件外观与布局表现 */
   font-family: var(--font-display);
+  /* 样式属性 font-size：定义组件外观与布局表现 */
   font-size: var(--text-base);
+  /* 样式属性 font-weight：定义组件外观与布局表现 */
   font-weight: var(--weight-semibold);
+  /* 样式属性 color：定义组件外观与布局表现 */
   color: var(--color-fg-2);
+  /* 样式属性 letter-spacing：定义组件外观与布局表现 */
   letter-spacing: var(--tracking-caps);
+  /* 样式属性 text-transform：定义组件外观与布局表现 */
   text-transform: uppercase;
+  /* 样式属性 margin：定义组件外观与布局表现 */
   margin: 0 0 var(--space-4);
 }
+/* 样式属性 .grid { display：定义组件外观与布局表现 */
 .grid { display: grid; gap: var(--space-4); }
+/* 样式属性 .grid-kpi { grid-template-columns：模板 */
 .grid-kpi { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+/* 样式属性 .grid-2 { grid-template-columns：模板 */
 .grid-2 { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
 
+/* 样式属性 .stat-card { position：定义组件外观与布局表现 */
 .stat-card { position: relative; }
+/* 样式属性 .stat-label { font-size：中文字段标签映射 */
 .stat-label { font-size: var(--text-sm); color: var(--color-muted); }
+/* 样式属性 .stat-value {：定义组件外观与布局表现 */
 .stat-value {
+  /* 样式属性 font-size：定义组件外观与布局表现 */
   font-size: var(--text-4xl);
+  /* 样式属性 font-weight：定义组件外观与布局表现 */
   font-weight: var(--weight-semibold);
+  /* 样式属性 letter-spacing：定义组件外观与布局表现 */
   letter-spacing: -0.02em;
+  /* 样式属性 line-height：定义组件外观与布局表现 */
   line-height: 1.1;
+  /* 样式属性 margin：定义组件外观与布局表现 */
   margin: var(--space-2) 0 0;
 }
+/* 样式属性 .stat-hint { font-size：定义组件外观与布局表现 */
 .stat-hint { font-size: var(--text-xs); color: var(--color-meta); margin-top: var(--space-2); }
 
+/* 样式属性 .page-head { margin-bottom：页码 */
 .page-head { margin-bottom: var(--space-6); }
+/* 样式属性 .page-title {：标题、页码 */
 .page-title {
+  /* 样式属性 font-family：定义组件外观与布局表现 */
   font-family: var(--font-display);
+  /* 样式属性 font-size：定义组件外观与布局表现 */
   font-size: var(--text-2xl);
+  /* 样式属性 font-weight：定义组件外观与布局表现 */
   font-weight: var(--weight-semibold);
+  /* 样式属性 letter-spacing：定义组件外观与布局表现 */
   letter-spacing: var(--tracking-display);
+  /* 样式属性 margin：定义组件外观与布局表现 */
   margin: 0;
 }
+/* 样式属性 .page-desc { color：页码 */
 .page-desc { color: var(--color-muted); font-size: var(--text-sm); margin-top: var(--space-1); }
 
+/* 样式属性 .btn {：定义组件外观与布局表现 */
 .btn {
+  /* 样式属性 display：数据条目 */
   display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  /* 样式属性 font-family：请求体 */
   font-family: var(--font-body);
+  /* 样式属性 font-size：定义组件外观与布局表现 */
   font-size: var(--text-sm);
+  /* 样式属性 font-weight：定义组件外观与布局表现 */
   font-weight: var(--weight-medium);
+  /* 样式属性 padding：定义组件外观与布局表现 */
   padding: var(--space-2) var(--space-4);
+  /* 样式属性 border-radius：定义组件外观与布局表现 */
   border-radius: var(--radius-md);
+  /* 样式属性 border：定义组件外观与布局表现 */
   border: 1px solid var(--color-border-strong);
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: var(--color-surface-raised);
+  /* 样式属性 color：定义组件外观与布局表现 */
   color: var(--color-fg);
+  /* 样式属性 cursor：定义组件外观与布局表现 */
   cursor: pointer;
+  /* 样式属性 transition：定义组件外观与布局表现 */
   transition: background .12s, border-color .12s, opacity .12s;
 }
+/* 样式属性 .btn：定义组件外观与布局表现 */
 .btn:hover:not(:disabled) { border-color: var(--color-accent); }
+/* 样式属性 .btn：定义组件外观与布局表现 */
 .btn:disabled { opacity: .5; cursor: not-allowed; }
+/* 样式属性 .btn svg { width：定义组件外观与布局表现 */
 .btn svg { width: 16px; height: 16px; }
+/* 样式属性 .btn-primary { background：定义组件外观与布局表现 */
 .btn-primary { background: var(--color-accent); color: var(--color-accent-on); border-color: var(--color-accent); }
+/* 样式属性 .btn-primary：定义组件外观与布局表现 */
 .btn-primary:hover:not(:disabled) { background: var(--color-accent-hover); border-color: var(--color-accent-hover); }
+/* 样式属性 .btn-danger { color：定义组件外观与布局表现 */
 .btn-danger { color: var(--color-danger); border-color: var(--color-danger); }
+/* 样式属性 .btn-sm { padding：定义组件外观与布局表现 */
 .btn-sm { padding: var(--space-1) var(--space-3); font-size: var(--text-xs); }
 
+/* 样式属性 .input, .select, .textarea {：定义组件外观与布局表现 */
 .input, .select, .textarea {
+  /* 样式属性 width：定义组件外观与布局表现 */
   width: 100%;
+  /* 样式属性 font-family：请求体 */
   font-family: var(--font-body);
+  /* 样式属性 font-size：定义组件外观与布局表现 */
   font-size: var(--text-sm);
+  /* 样式属性 color：定义组件外观与布局表现 */
   color: var(--color-fg);
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: var(--color-surface-muted);
+  /* 样式属性 border：定义组件外观与布局表现 */
   border: 1px solid var(--color-border);
+  /* 样式属性 border-radius：定义组件外观与布局表现 */
   border-radius: var(--radius-md);
+  /* 样式属性 padding：定义组件外观与布局表现 */
   padding: var(--space-2) var(--space-3);
 }
+/* 样式属性 .input：定义组件外观与布局表现 */
 .input:focus, .select:focus, .textarea:focus { outline: none; border-color: var(--color-accent); }
+/* 样式属性 .textarea { resize：定义组件外观与布局表现 */
 .textarea { resize: vertical; min-height: 100px; }
+/* 样式属性 .field { margin-bottom：定义组件外观与布局表现 */
 .field { margin-bottom: var(--space-4); }
+/* 样式属性 .field-label { display：中文字段标签映射 */
 .field-label { display: block; font-size: var(--text-sm); color: var(--color-fg-2); margin-bottom: var(--space-2); font-weight: var(--weight-medium); }
+/* 样式属性 .form-row { display：数据条目 */
 .form-row { display: flex; gap: var(--space-4); align-items: flex-end; flex-wrap: wrap; }
 
+/* 样式属性 table.data-table { width：定义组件外观与布局表现 */
 table.data-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+/* 样式属性 .data-table th {：定义组件外观与布局表现 */
 .data-table th {
+  /* 样式属性 text-align：定义组件外观与布局表现 */
   text-align: left; font-size: var(--text-xs); text-transform: uppercase;
+  /* 样式属性 letter-spacing：定义组件外观与布局表现 */
   letter-spacing: var(--tracking-caps); color: var(--color-meta);
+  /* 样式属性 padding：定义组件外观与布局表现 */
   padding: var(--space-3); border-bottom: 1px solid var(--color-border);
+  /* 样式属性 font-weight：定义组件外观与布局表现 */
   font-weight: var(--weight-medium);
 }
+/* 样式属性 .data-table td { padding：定义组件外观与布局表现 */
 .data-table td { padding: var(--space-3); border-bottom: 1px solid var(--color-border-soft); }
+/* 样式属性 .data-table tr：定义组件外观与布局表现 */
 .data-table tr:hover td { background: var(--color-surface-muted); }
 
+/* 样式属性 .badge {：定义组件外观与布局表现 */
 .badge {
+  /* 样式属性 display：定义组件外观与布局表现 */
   display: inline-block; font-size: var(--text-xs); font-family: var(--font-mono);
+  /* 样式属性 padding：定义组件外观与布局表现 */
   padding: 2px 8px; border-radius: var(--radius-sm);
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: var(--color-surface-raised); color: var(--color-fg-2);
+  /* 样式属性 border：定义组件外观与布局表现 */
   border: 1px solid var(--color-border);
 }
+/* 样式属性 .badge-ok { background：定义组件外观与布局表现 */
 .badge-ok { background: rgba(52,211,153,.12); color: var(--color-success); border-color: rgba(52,211,153,.3); }
+/* 样式属性 .badge-warn { background：定义组件外观与布局表现 */
 .badge-warn { background: var(--color-signal-soft); color: var(--color-signal); border-color: rgba(245,182,66,.3); }
+/* 样式属性 .badge-danger { background：定义组件外观与布局表现 */
 .badge-danger { background: rgba(248,113,113,.12); color: var(--color-danger); border-color: rgba(248,113,113,.3); }
+/* 样式属性 .badge-info { background：定义组件外观与布局表现 */
 .badge-info { background: var(--color-accent-soft); color: var(--color-accent); border-color: rgba(56,189,248,.3); }
 
 /* 状态 */
 .state-box { padding: var(--space-10); text-align: center; color: var(--color-muted); }
+/* 样式属性 .spinner {：定义组件外观与布局表现 */
 .spinner {
+  /* 样式属性 width：定义组件外观与布局表现 */
   width: 24px; height: 24px; border-radius: 50%;
+  /* 样式属性 border：定义组件外观与布局表现 */
   border: 2px solid var(--color-border-strong);
+  /* 样式属性 border-top-color：定义组件外观与布局表现 */
   border-top-color: var(--color-accent);
+  /* 样式属性 animation：定义组件外观与布局表现 */
   animation: spin .7s linear infinite;
+  /* 样式属性 margin：定义组件外观与布局表现 */
   margin: 0 auto var(--space-3);
 }
+/* 样式属性 @keyframes spin { to { transform：定义组件外观与布局表现 */
 @keyframes spin { to { transform: rotate(360deg); } }
+/* 样式属性 .error-box { color：定义组件外观与布局表现 */
 .error-box { color: var(--color-danger); background: rgba(248,113,113,.08); border: 1px solid rgba(248,113,113,.3); border-radius: var(--radius-md); padding: var(--space-3) var(--space-4); font-size: var(--text-sm); margin-bottom: var(--space-4); }
+/* 样式属性 .toast {：轻提示 */
 .toast {
+  /* 样式属性 position：定义组件外观与布局表现 */
   position: fixed; bottom: var(--space-6); right: var(--space-6); z-index: 100;
+  /* 样式属性 padding：定义组件外观与布局表现 */
   padding: var(--space-3) var(--space-5); border-radius: var(--radius-md);
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: var(--color-surface-raised); border: 1px solid var(--color-border-strong);
+  /* 样式属性 box-shadow：定义组件外观与布局表现 */
   box-shadow: 0 8px 30px rgba(0,0,0,.3); font-size: var(--text-sm);
+  /* 样式属性 max-width：定义组件外观与布局表现 */
   max-width: 420px;
 }
+/* 样式属性 .toast.success { border-left：轻提示 */
 .toast.success { border-left: 3px solid var(--color-success); }
+/* 样式属性 .toast.error { border-left：轻提示 */
 .toast.error { border-left: 3px solid var(--color-danger); }
 
 /* 登录 —— 数字图书盒立体展示 */
 .login-page {
+  /* 样式属性 min-height：模板 */
   min-height: 100vh; display: grid; grid-template-columns: 1.1fr 0.9fr;
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: radial-gradient(ellipse at 22% 30%, #0d2033 0%, var(--color-bg) 62%);
+  /* 样式属性 overflow：定义组件外观与布局表现 */
   overflow: hidden; position: relative;
 }
+/* 样式属性 .login-page：页码 */
 .login-page::before {
+  /* 样式属性 content：定义组件外观与布局表现 */
   content: ''; position: absolute; inset: 0; pointer-events: none;
+  /* 样式属性 background-image：定义组件外观与布局表现 */
   background-image: linear-gradient(rgba(56,189,248,.045) 1px, transparent 1px),
+    /* 样式属性 linear-gradient(90deg, rgba(56,189,248,.045) 1px, transparent 1px);：定义组件外观与布局表现 */
     linear-gradient(90deg, rgba(56,189,248,.045) 1px, transparent 1px);
+  /* 样式属性 background-size：定义组件外观与布局表现 */
   background-size: 44px 44px;
+  /* 样式属性 mask-image：定义组件外观与布局表现 */
   mask-image: linear-gradient(to bottom, #000, transparent 88%);
 }
+/* 样式属性 .login-page：页码 */
 .login-page::after {
+  /* 样式属性 content：定义组件外观与布局表现 */
   content: ''; position: absolute; inset: 0; pointer-events: none;
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: repeating-linear-gradient(0deg, rgba(0,0,0,.06) 0px, rgba(0,0,0,.06) 1px, transparent 1px, transparent 3px);
+  /* 样式属性 opacity：定义组件外观与布局表现 */
   opacity: .35;
 }
 
 /* 立体书架 */
 .bookshelf { position: relative; display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 100vh; padding: 40px; }
+/* 样式属性 .bookshelf-glow {：定义组件外观与布局表现 */
 .bookshelf-glow {
+  /* 样式属性 position：翻译 */
   position: absolute; left: 50%; top: 46%; width: 620px; height: 420px; transform: translate(-50%,-50%);
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: radial-gradient(ellipse, rgba(56,189,248,.18), transparent 68%); filter: blur(12px);
 }
 /* 立体书：整本略微倾斜，封面自动翻开 */
 .openbook-scene { position: relative; perspective: 1400px; z-index: 2; }
+/* 样式属性 .openbook {：定义组件外观与布局表现 */
 .openbook {
+  /* 样式属性 position：定义组件外观与布局表现 */
   position: relative; width: 600px; height: 400px; transform-style: preserve-3d;
+  /* 样式属性 transform：定义组件外观与布局表现 */
   transform: rotateX(14deg) rotateY(-8deg);
 }
+/* 样式属性 .ob-spine {：定义组件外观与布局表现 */
 .ob-spine {
+  /* 样式属性 position：定义组件外观与布局表现 */
   position: absolute; left: 50%; top: 6px; bottom: 6px; width: 26px; transform: translateX(-50%);
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: linear-gradient(90deg, #06283d, var(--color-accent), #06283d);
+  /* 样式属性 border-radius：定义组件外观与布局表现 */
   border-radius: 4px; box-shadow: 0 10px 30px rgba(0,0,0,.55);
 }
+/* 样式属性 .ob-page {：页码 */
 .ob-page {
+  /* 样式属性 position：定义组件外观与布局表现 */
   position: absolute; top: 0; width: 300px; height: 400px; overflow: hidden;
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: linear-gradient(180deg, #fdfcf7, #f2efe4);
+  /* 样式属性 box-shadow：定义组件外观与布局表现 */
   box-shadow: inset 0 0 40px rgba(120,100,60,.10);
+  /* 样式属性 color：定义组件外观与布局表现 */
   color: #1a2733;
 }
+/* 样式属性 .ob-page-left { left：页码 */
 .ob-page-left { left: 0; border-radius: 6px 0 0 6px; transform-origin: right center; transform: rotateY(2deg); }
+/* 样式属性 .ob-page-right { right：页码 */
 .ob-page-right { right: 0; border-radius: 0 6px 6px 0; transform-origin: left center; transform: rotateY(-2deg); }
+/* 样式属性 .ob-page-inner { position：页码 */
 .ob-page-inner { position: absolute; inset: 0; padding: 30px 30px 26px; display: flex; flex-direction: column; }
+/* 样式属性 .ob-page-left .ob-page-inner { padding-left：页码 */
 .ob-page-left .ob-page-inner { padding-left: 40px; }
+/* 样式属性 .ob-page：页码 */
 .ob-page::after {
+  /* 样式属性 content：定义组件外观与布局表现 */
   content: ''; position: absolute; top: 0; bottom: 0; width: 18px; pointer-events: none;
 }
+/* 样式属性 .ob-page-left：页码 */
 .ob-page-left::after { left: 0; background: linear-gradient(90deg, rgba(80,60,30,.18), transparent); }
+/* 样式属性 .ob-page-right：页码 */
 .ob-page-right::after { right: 0; background: linear-gradient(270deg, rgba(80,60,30,.18), transparent); }
+/* 样式属性 .ob-eyebrow { font-size：定义组件外观与布局表现 */
 .ob-eyebrow { font-size: 8px; letter-spacing: 1.4px; color: var(--color-accent); opacity: .85; }
+/* 样式属性 .ob-logo { font-family：定义组件外观与布局表现 */
 .ob-logo { font-family: var(--font-display); font-size: 27px; font-weight: 700; letter-spacing: 3px; margin-top: 40px; line-height: 1.35; }
+/* 样式属性 .ob-rule { width：规则通道 */
 .ob-rule { width: 52px; height: 2px; background: var(--color-accent); margin: 18px 0; }
+/* 样式属性 .ob-vol { font-size：定义组件外观与布局表现 */
 .ob-vol { font-size: 11px; letter-spacing: 1px; color: #4a5a68; }
+/* 样式属性 .ob-quote { font-size：定义组件外观与布局表现 */
 .ob-quote { font-size: 12px; line-height: 2; color: #6a7682; margin-top: 26px; padding-left: 10px; border-left: 2px solid rgba(3,105,161,.25); }
+/* 样式属性 .ob-left-foot { margin-top：定义组件外观与布局表现 */
 .ob-left-foot { margin-top: auto; font-size: 8px; letter-spacing: 1.2px; color: #9aa4ad; }
+/* 样式属性 .ob-toc-title { font-size：标题 */
 .ob-toc-title { font-size: 12px; letter-spacing: 3px; color: var(--color-accent); padding-bottom: 12px; border-bottom: 1px solid rgba(3,105,161,.25); }
+/* 样式属性 .ob-toc { display：定义组件外观与布局表现 */
 .ob-toc { display: flex; flex-direction: column; margin-top: 12px; gap: 2px; }
+/* 样式属性 .ob-toc-row {：定义组件外观与布局表现 */
 .ob-toc-row {
+  /* 样式属性 display：数据条目 */
   display: flex; align-items: center; gap: 8px; padding: 9px 6px; border-radius: 4px;
+  /* 样式属性 opacity：定义组件外观与布局表现 */
   opacity: .42; animation: tocHighlight 5.4s ease-in-out infinite; animation-delay: var(--row-delay);
 }
+/* 样式属性 .ob-toc-code { font-size：编码 */
 .ob-toc-code { font-size: 11px; font-weight: 700; color: var(--row-color); }
+/* 样式属性 .ob-toc-name { font-size：名称 */
 .ob-toc-name { font-size: 14px; font-weight: 600; white-space: nowrap; }
+/* 样式属性 .ob-toc-dots { flex：定义组件外观与布局表现 */
 .ob-toc-dots { flex: 1; height: 1px; border-bottom: 1px dotted rgba(60,70,80,.4); }
+/* 样式属性 .ob-toc-sub { font-size：定义组件外观与布局表现 */
 .ob-toc-sub { font-size: 7px; letter-spacing: .8px; color: #8090a0; white-space: nowrap; }
+/* 样式属性 .ob-right-foot { margin-top：定义组件外观与布局表现 */
 .ob-right-foot { margin-top: auto; font-size: 8px; letter-spacing: 1.2px; color: #9aa4ad; text-align: right; }
+/* 样式属性 @keyframes tocHighlight { 0%, 100% { opacity：定义组件外观与布局表现 */
 @keyframes tocHighlight { 0%, 100% { opacity: .42; background: transparent; } 12%, 22% { opacity: 1; background: rgba(3,105,161,.07); } 30% { opacity: .42; background: transparent; } }
 
 /* 封面：从右侧翻开，露出内页；翻开后移出视野 */
 .ob-cover {
+  /* 样式属性 position：定义组件外观与布局表现 */
   position: absolute; top: 0; right: 0; width: 300px; height: 400px; transform-style: preserve-3d;
+  /* 样式属性 transform-origin：定义组件外观与布局表现 */
   transform-origin: left center; z-index: 5;
+  /* 样式属性 animation：定义组件外观与布局表现 */
   animation: coverOpen 8s cubic-bezier(.6,.05,.3,1) infinite;
 }
+/* 样式属性 .ob-cover-front, .ob-cover-back {：定义组件外观与布局表现 */
 .ob-cover-front, .ob-cover-back {
+  /* 样式属性 position：定义组件外观与布局表现 */
   position: absolute; inset: 0; border-radius: 0 6px 6px 0; backface-visibility: hidden;
 }
+/* 样式属性 .ob-cover-front {：定义组件外观与布局表现 */
 .ob-cover-front {
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: linear-gradient(150deg, #0b3b5c, #06283d 55%, #041e30);
+  /* 样式属性 box-shadow：定义组件外观与布局表现 */
   box-shadow: inset 0 0 0 1px rgba(120,190,240,.22), inset -14px 0 26px rgba(0,0,0,.4), 0 16px 40px rgba(0,0,0,.5);
+  /* 样式属性 display：数据条目 */
   display: flex; flex-direction: column; align-items: center; justify-content: center; color: #dff1ff;
 }
+/* 样式属性 .ob-cover-front：定义组件外观与布局表现 */
 .ob-cover-front::before {
+  /* 样式属性 content：定义组件外观与布局表现 */
   content: ''; position: absolute; left: 18px; top: 0; bottom: 0; width: 2px;
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: rgba(120,190,240,.3); box-shadow: 3px 0 6px rgba(0,0,0,.35);
 }
+/* 样式属性 .ob-cover-emblem { font-size：定义组件外观与布局表现 */
 .ob-cover-emblem { font-size: 46px; color: #7dd3fc; margin-bottom: 22px; }
+/* 样式属性 .ob-cover-title { font-family：标题 */
 .ob-cover-title { font-family: var(--font-display); font-size: 30px; font-weight: 700; letter-spacing: 4px; }
+/* 样式属性 .ob-cover-sub { font-size：定义组件外观与布局表现 */
 .ob-cover-sub { font-size: 10px; letter-spacing: 3px; color: #7dd3fc; margin-top: 10px; }
+/* 样式属性 .ob-cover-line { width：定义组件外观与布局表现 */
 .ob-cover-line { width: 70px; height: 1px; background: rgba(125,211,252,.5); margin: 26px 0; }
+/* 样式属性 .ob-cover-foot { font-size：定义组件外观与布局表现 */
 .ob-cover-foot { font-size: 9px; letter-spacing: 1.5px; color: #93c5fd; opacity: .8; }
+/* 样式属性 .ob-cover-back { background：定义组件外观与布局表现 */
 .ob-cover-back { background: #d9d3c2; transform: rotateY(180deg); }
+/* 样式属性 @keyframes coverOpen {：定义组件外观与布局表现 */
 @keyframes coverOpen {
+  /* 样式属性 0%, 8% { transform：定义组件外观与布局表现 */
   0%, 8% { transform: rotateY(0deg); }
+  /* 样式属性 22%, 78% { transform：定义组件外观与布局表现 */
   22%, 78% { transform: rotateY(-168deg); }
+  /* 样式属性 92%, 100% { transform：定义组件外观与布局表现 */
   92%, 100% { transform: rotateY(0deg); }
 }
+/* 样式属性 .openbook-shadow {：定义组件外观与布局表现 */
 .openbook-shadow {
+  /* 样式属性 position：定义组件外观与布局表现 */
   position: absolute; left: 50%; bottom: -26px; width: 560px; height: 30px; transform: translateX(-50%);
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: radial-gradient(ellipse, rgba(0,0,0,.55), transparent 70%); filter: blur(6px);
 }
+/* 样式属性 .bookshelf-caption {：定义组件外观与布局表现 */
 .bookshelf-caption {
+  /* 样式属性 position：数据条目 */
   position: relative; z-index: 2; margin-top: 74px; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  /* 样式属性 color：定义组件外观与布局表现 */
   color: var(--color-muted); font-size: var(--text-xs); letter-spacing: 2px;
 }
+/* 样式属性 .bookshelf-caption .mono { color：定义组件外观与布局表现 */
 .bookshelf-caption .mono { color: var(--color-accent); opacity: .8; }
 
 /* 登录表单区 */
 .login-panel { display: flex; align-items: center; justify-content: center; padding: 40px; position: relative; z-index: 3; }
+/* 样式属性 .login-panel-inner { width：定义组件外观与布局表现 */
 .login-panel-inner { width: 100%; max-width: 380px; }
+/* 样式属性 .login-eyebrow { display：数据条目 */
 .login-eyebrow { display: flex; align-items: center; gap: 8px; color: var(--color-accent); font-size: 10px; letter-spacing: 1.5px; margin-bottom: 14px; }
+/* 样式属性 .login-dot { width：定义组件外观与布局表现 */
 .login-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--color-success); box-shadow: 0 0 8px var(--color-success); }
+/* 样式属性 .login-logo { font-family：定义组件外观与布局表现 */
 .login-logo { font-family: var(--font-display); font-size: var(--text-3xl); font-weight: var(--weight-semibold); letter-spacing: var(--tracking-display); }
+/* 样式属性 .login-tagline { color：定义组件外观与布局表现 */
 .login-tagline { color: var(--color-muted); font-size: var(--text-sm); margin: var(--space-2) 0 var(--space-8); }
+/* 样式属性 .login-form { display：定义组件外观与布局表现 */
 .login-form { display: block; }
+/* 样式属性 .login-form .field { margin-bottom：定义组件外观与布局表现 */
 .login-form .field { margin-bottom: var(--space-4); }
+/* 样式属性 .login-submit { width：数据条目 */
 .login-submit { width: 100%; margin-top: var(--space-3); display: flex; align-items: center; justify-content: center; gap: 8px; }
+/* 样式属性 .login-footer { margin-top：定义组件外观与布局表现 */
 .login-footer { margin-top: var(--space-8); color: var(--color-meta); font-size: 9px; letter-spacing: 1.5px; opacity: .6; }
 
+/* 样式属性 @media (max-width：定义组件外观与布局表现 */
 @media (max-width: 900px) {
+  /* 样式属性 .login-page { grid-template-columns：模板、页码 */
   .login-page { grid-template-columns: 1fr; }
+  /* 样式属性 .bookshelf { display：定义组件外观与布局表现 */
   .bookshelf { display: none; }
 }
 
 /* 演示账号快捷填入 */
 .demo-account {
+  /* 样式属性 display：数据条目 */
   display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  /* 样式属性 width：定义组件外观与布局表现 */
   width: 100%; text-align: left; cursor: pointer;
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: var(--color-surface-muted); border: 1px dashed var(--color-border);
+  /* 样式属性 border-radius：定义组件外观与布局表现 */
   border-radius: var(--radius-md); padding: var(--space-3) var(--space-4);
+  /* 样式属性 margin-bottom：定义组件外观与布局表现 */
   margin-bottom: var(--space-5); transition: border-color .15s, background .15s;
 }
+/* 样式属性 .demo-account：定义组件外观与布局表现 */
 .demo-account:hover { border-color: var(--color-accent); background: var(--color-surface); }
+/* 样式属性 .demo-account-label { color：中文字段标签映射 */
 .demo-account-label { color: var(--color-muted); font-size: var(--text-xs); }
+/* 样式属性 .demo-account-value { color：定义组件外观与布局表现 */
 .demo-account-value { color: var(--color-accent); font-family: var(--font-mono); font-size: var(--text-sm); }
 
 /* 进度条 */
 .progress-track { height: 6px; background: var(--color-surface-muted); border-radius: var(--radius-pill); overflow: hidden; }
+/* 样式属性 .progress-fill { height：定义组件外观与布局表现 */
 .progress-fill { height: 100%; background: var(--color-accent); border-radius: var(--radius-pill); transition: width .3s; }
+/* 样式属性 .progress-fill.ok { background：定义组件外观与布局表现 */
 .progress-fill.ok { background: var(--color-success); }
 
 /* 标签页 */
 .tabs { display: flex; gap: var(--space-1); border-bottom: 1px solid var(--color-border); margin-bottom: var(--space-4); flex-wrap: wrap; }
+/* 样式属性 .tab { padding：定义组件外观与布局表现 */
 .tab { padding: var(--space-2) var(--space-4); cursor: pointer; font-size: var(--text-sm); color: var(--color-muted); border-bottom: 2px solid transparent; }
+/* 样式属性 .tab.active { color：定义组件外观与布局表现 */
 .tab.active { color: var(--color-accent); border-bottom-color: var(--color-accent); font-weight: var(--weight-medium); }
 
+/* 样式属性 .empty-hint { color：定义组件外观与布局表现 */
 .empty-hint { color: var(--color-meta); font-size: var(--text-sm); }
+/* 样式属性 .stack { display：定义组件外观与布局表现 */
 .stack { display: flex; flex-direction: column; gap: var(--space-4); }
+/* 样式属性 .row { display：数据条目 */
 .row { display: flex; gap: var(--space-4); flex-wrap: wrap; align-items: center; }
+/* 样式属性 .spread { display：数据条目 */
 .spread { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); }
+/* 样式属性 .mt-4 { margin-top：定义组件外观与布局表现 */
 .mt-4 { margin-top: var(--space-4); }
+/* 样式属性 .text-sm { font-size：定义组件外观与布局表现 */
 .text-sm { font-size: var(--text-sm); }
+/* 样式属性 .text-muted { color：定义组件外观与布局表现 */
 .text-muted { color: var(--color-muted); }
 
 /* ===== 结构化数据渲染（替代裸 JSON） ===== */
 .data-view { font-size: var(--text-sm); }
+/* 样式属性 .dv-object { display：定义组件外观与布局表现 */
 .dv-object { display: flex; flex-direction: column; gap: 6px; }
+/* 样式属性 .dv-row { display：数据条目 */
 .dv-row { display: flex; gap: 12px; align-items: flex-start; padding: 5px 0; border-bottom: 1px solid var(--color-border-soft); }
+/* 样式属性 .dv-row：定义组件外观与布局表现 */
 .dv-row:last-child { border-bottom: none; }
+/* 样式属性 .dv-key { flex：定义组件外观与布局表现 */
 .dv-key { flex: 0 0 120px; color: var(--color-muted); }
+/* 样式属性 .dv-val { flex：定义组件外观与布局表现 */
 .dv-val { flex: 1; word-break: break-word; }
+/* 样式属性 .dv-list { display：定义组件外观与布局表现 */
 .dv-list { display: flex; flex-direction: column; gap: 6px; }
+/* 样式属性 .dv-list-item { display：数据条目 */
 .dv-list-item { display: flex; gap: 10px; align-items: flex-start; padding: 6px 8px; background: var(--color-surface-muted); border-radius: var(--radius-sm); }
+/* 样式属性 .dv-idx { color：定义组件外观与布局表现 */
 .dv-idx { color: var(--color-meta); flex: 0 0 20px; }
+/* 样式属性 .dv-object .dv-object { padding-left：定义组件外观与布局表现 */
 .dv-object .dv-object { padding-left: 8px; border-left: 2px solid var(--color-border); }
+/* 样式属性 .text-xs { font-size：定义组件外观与布局表现 */
 .text-xs { font-size: var(--text-xs); }
 
 /* ===== 复核卡片列表 ===== */
 .review-list { display: flex; flex-direction: column; gap: 12px; }
+/* 样式属性 .review-card { border：复核 */
 .review-card { border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-4); background: var(--color-surface-muted); }
+/* 样式属性 .review-card-head { padding-bottom：复核 */
 .review-card-head { padding-bottom: 8px; border-bottom: 1px solid var(--color-border-soft); }
+/* 样式属性 .review-body { display：复核、请求体 */
 .review-body { display: flex; flex-direction: column; gap: 10px; padding: 10px 0; }
+/* 样式属性 .review-field { display：复核 */
 .review-field { display: flex; flex-direction: column; gap: 4px; }
+/* 样式属性 .review-label { font-size：复核、中文字段标签映射 */
 .review-label { font-size: var(--text-xs); color: var(--color-muted); }
+/* 样式属性 .review-value { font-size：复核 */
 .review-value { font-size: var(--text-base); }
+/* 样式属性 .review-quote { font-size：复核 */
 .review-quote { font-size: var(--text-sm); color: var(--color-fg-2); padding: 8px 10px; background: var(--color-surface); border-left: 3px solid var(--color-accent); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+/* 样式属性 .review-meta { font-size：复核 */
 .review-meta { font-size: var(--text-xs); color: var(--color-muted); }
+/* 样式属性 .review-actions { display：复核 */
 .review-actions { display: flex; gap: 8px; padding-top: 8px; border-top: 1px solid var(--color-border-soft); }
+/* 样式属性 .pager { display：数据条目 */
 .pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 10px; flex-wrap: wrap; }
+/* 样式属性 .evidence-item { padding：证据锚点 */
 .evidence-item { padding: 8px 10px; background: var(--color-surface-muted); border-left: 3px solid var(--color-accent); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+/* 样式属性 .action-card { border-color：动作要素 */
 .action-card { border-color: var(--color-accent); }
+/* 样式属性 .action-list { display：动作要素 */
 .action-list { display: flex; flex-direction: column; gap: 8px; }
+/* 样式属性 .action-item { display：动作要素、数据条目 */
 .action-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; background: var(--color-surface-muted); border: 1px solid var(--color-border); border-radius: var(--radius-md); cursor: pointer; transition: border-color .15s; }
+/* 样式属性 .action-item：动作要素 */
 .action-item:hover { border-color: var(--color-accent); }
+/* 样式属性 .graph-wrap { position：图谱 */
 .graph-wrap { position: relative; }
+/* 样式属性 .graph-toolbar { display：数据条目、图谱 */
 .graph-toolbar { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+/* 样式属性 .graph-node { transition：图谱、节点 */
 .graph-node { transition: opacity .12s ease; }
+/* 样式属性 .graph-node：图谱、节点 */
 .graph-node:hover circle { filter: brightness(1.15); }
+/* 样式属性 .node-edit-panel .form-row { flex-wrap：节点 */
 .node-edit-panel .form-row { flex-wrap: wrap; gap: 8px; }
+/* 样式属性 .node-edit-panel input[type=range] { padding：节点 */
 .node-edit-panel input[type=range] { padding: 4px 6px; accent-color: var(--color-accent); }
+/* 样式属性 .node-edit-panel input[type=color] { padding：节点 */
 .node-edit-panel input[type=color] { padding: 2px 4px; height: 34px; cursor: pointer; }
+/* 样式属性 .node-edit-links { display：数据条目、节点 */
 .node-edit-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+/* 样式属性 .node-edit-links .chat-icon-btn { line-height：节点 */
 .node-edit-links .chat-icon-btn { line-height: 1; padding: 0 3px; }
 
 /* ===== 立体图谱 · 球体/HUD/流光 ===== */
 .kg-canvas {
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: radial-gradient(ellipse at 50% 46%, var(--color-surface-raised), var(--color-surface-muted) 72%);
 }
 /* 节点球体：hover 提亮主体而非装饰层 */
 .graph-node:hover > circle:first-of-type { filter: brightness(1.22); }
+/* 样式属性 .graph-node { transition：图谱、节点 */
 .graph-node { transition: opacity .18s ease; }
 /* 选中/活跃节点的旋转轨道环 */
 .kg-orbit {
+  /* 样式属性 transform-box：定义组件外观与布局表现 */
   transform-box: fill-box;
+  /* 样式属性 transform-origin：定义组件外观与布局表现 */
   transform-origin: center;
+  /* 样式属性 animation：定义组件外观与布局表现 */
   animation: kg-orbit-spin 8s linear infinite;
 }
+/* 样式属性 @keyframes kg-orbit-spin {：定义组件外观与布局表现 */
 @keyframes kg-orbit-spin {
+  /* 样式属性 from { transform：定义组件外观与布局表现 */
   from { transform: rotate(0deg); }
+  /* 样式属性 to { transform：定义组件外观与布局表现 */
   to { transform: rotate(360deg); }
 }
 /* 雷达扫描带自上而下扫过 */
 .kg-scanline {
+  /* 样式属性 animation：定义组件外观与布局表现 */
   animation: kg-scan 7s linear infinite;
 }
+/* 样式属性 @keyframes kg-scan {：定义组件外观与布局表现 */
 @keyframes kg-scan {
+  /* 样式属性 0% { transform：定义组件外观与布局表现 */
   0% { transform: translateY(0); opacity: 0; }
+  /* 样式属性 8% { opacity：定义组件外观与布局表现 */
   8% { opacity: .85; }
+  /* 样式属性 88% { opacity：定义组件外观与布局表现 */
   88% { opacity: .85; }
+  /* 样式属性 100% { transform：定义组件外观与布局表现 */
   100% { transform: translateY(var(--scan-dist, 620px)); opacity: 0; }
 }
 /* 骨架边数据流：沿路径流动的虚线 */
 .kg-edge-flow {
+  /* 样式属性 stroke-dasharray：定义组件外观与布局表现 */
   stroke-dasharray: 7 11;
+  /* 样式属性 animation：定义组件外观与布局表现 */
   animation: kg-flow 1.1s linear infinite;
 }
+/* 样式属性 @keyframes kg-flow {：定义组件外观与布局表现 */
 @keyframes kg-flow {
+  /* 样式属性 to { stroke-dashoffset：定义组件外观与布局表现 */
   to { stroke-dashoffset: -18; }
 }
 /* 骨架边/选中边柔光 */
 .kg-edge-glow {
+  /* 样式属性 filter：定义组件外观与布局表现 */
   filter: drop-shadow(0 0 2px rgba(56, 189, 248, .45));
 }
 /* 尊重减少动态效果的系统偏好 */
 @media (prefers-reduced-motion: reduce) {
+  /* 样式属性 .kg-orbit, .kg-scanline, .kg-edge-flow { animation：边 */
   .kg-orbit, .kg-scanline, .kg-edge-flow { animation: none; }
 }
 
 /* ===== 战术数据台 · HUD 增强（仅用现有 tokens，兼容明暗主题） ===== */
 .sidebar { box-shadow: inset -1px 0 0 var(--color-border-soft); }
+/* 样式属性 .brand { position：定义组件外观与布局表现 */
 .brand { position: relative; overflow: hidden; }
+/* 样式属性 .brand：定义组件外观与布局表现 */
 .brand::before {
+  /* 样式属性 content：定义组件外观与布局表现 */
   content: ''; position: absolute; inset: 0;
+  /* 样式属性 background-image：定义组件外观与布局表现 */
   background-image: linear-gradient(var(--color-border-soft) 1px, transparent 1px),
+                    /* 样式属性 linear-gradient(90deg, var(--color-border-soft) 1px, transparent 1px);：定义组件外观与布局表现 */
                     linear-gradient(90deg, var(--color-border-soft) 1px, transparent 1px);
+  /* 样式属性 background-size：定义组件外观与布局表现 */
   background-size: 18px 18px; opacity: .35; pointer-events: none;
 }
+/* 样式属性 .brand-title, .brand-sub { position：标题 */
 .brand-title, .brand-sub { position: relative; }
+/* 样式属性 .brand：定义组件外观与布局表现 */
 .brand::after {
+  /* 样式属性 content：定义组件外观与布局表现 */
   content: ''; position: absolute; left: var(--space-5); top: 50%;
+  /* 样式属性 width：定义组件外观与布局表现 */
   width: 6px; height: 6px; margin-top: -3px; border-radius: 50%;
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: var(--color-accent); box-shadow: 0 0 0 3px var(--color-accent-soft);
+  /* 样式属性 animation：定义组件外观与布局表现 */
   animation: hud-pulse 2.4s ease-in-out infinite;
 }
+/* 样式属性 .brand-title { padding-left：标题 */
 .brand-title { padding-left: 16px; }
+/* 样式属性 @keyframes hud-pulse { 0%, 100% { opacity：定义组件外观与布局表现 */
 @keyframes hud-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
 
+/* 样式属性 .nav-item { position：定义组件外观与布局表现 */
 .nav-item { position: relative; }
+/* 样式属性 .nav-item.active：定义组件外观与布局表现 */
 .nav-item.active::before {
+  /* 样式属性 content：定义组件外观与布局表现 */
   content: ''; position: absolute; left: 0; top: 20%; bottom: 20%;
+  /* 样式属性 width：定义组件外观与布局表现 */
   width: 2px; border-radius: 2px; background: var(--color-accent);
 }
+/* 样式属性 .nav-item.active svg { filter：定义组件外观与布局表现 */
 .nav-item.active svg { filter: drop-shadow(0 0 3px var(--color-accent)); }
 
+/* 样式属性 .topbar { position：定义组件外观与布局表现 */
 .topbar { position: relative; }
+/* 样式属性 .topbar：定义组件外观与布局表现 */
 .topbar::after {
+  /* 样式属性 content：定义组件外观与布局表现 */
   content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px;
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: linear-gradient(90deg, var(--color-accent), transparent 35%);
+  /* 样式属性 opacity：定义组件外观与布局表现 */
   opacity: .6;
 }
 
+/* 样式属性 .card { position：定义组件外观与布局表现 */
 .card { position: relative; }
+/* 样式属性 .card：定义组件外观与布局表现 */
 .card::before {
+  /* 样式属性 content：定义组件外观与布局表现 */
   content: ''; position: absolute; top: -1px; left: -1px;
+  /* 样式属性 width：定义组件外观与布局表现 */
   width: 14px; height: 14px;
+  /* 样式属性 border-top：定义组件外观与布局表现 */
   border-top: 2px solid var(--color-accent); border-left: 2px solid var(--color-accent);
+  /* 样式属性 border-top-left-radius：定义组件外观与布局表现 */
   border-top-left-radius: var(--radius-lg); opacity: .5; pointer-events: none;
 }
 
+/* 样式属性 .stat-card { overflow：定义组件外观与布局表现 */
 .stat-card { overflow: hidden; }
+/* 样式属性 .stat-card：定义组件外观与布局表现 */
 .stat-card::after {
+  /* 样式属性 content：定义组件外观与布局表现 */
   content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: 3px;
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: var(--color-accent); opacity: .55;
 }
 
+/* 样式属性 .btn：定义组件外观与布局表现 */
 .btn:focus-visible, .input:focus-visible, .select:focus-visible,
+/* 样式属性 .nav-item：定义组件外观与布局表现 */
 .nav-item:focus-visible, .tab:focus-visible {
+  /* 样式属性 outline：定义组件外观与布局表现 */
   outline: none; box-shadow: var(--shadow-focus);
 }
 
+/* 样式属性 .badge-info, .badge-ok { letter-spacing：定义组件外观与布局表现 */
 .badge-info, .badge-ok { letter-spacing: var(--tracking-caps); }
+/* 样式属性 .data-table thead th { position：定义组件外观与布局表现 */
 .data-table thead th { position: relative; }
 
+/* 样式属性 @media (prefers-reduced-motion：定义组件外观与布局表现 */
 @media (prefers-reduced-motion: reduce) {
+  /* 样式属性 .brand：定义组件外观与布局表现 */
   .brand::after { animation: none; }
 }
 
 /* ===== 对话助手（M19）===== */
 .chat-fab {
+  /* 样式属性 position：定义组件外观与布局表现 */
   position: fixed; right: 24px; bottom: 24px; z-index: 60;
+  /* 样式属性 width：定义组件外观与布局表现 */
   width: 50px; height: 50px; border-radius: 50%;
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: var(--color-accent); color: var(--color-accent-on);
+  /* 样式属性 border：数据条目 */
   border: none; cursor: pointer; display: grid; place-items: center;
+  /* 样式属性 box-shadow：定义组件外观与布局表现 */
   box-shadow: 0 6px 20px rgba(0,0,0,.45);
+  /* 样式属性 transition：定义组件外观与布局表现 */
   transition: transform .18s ease, background .18s ease;
 }
+/* 样式属性 .chat-fab：定义组件外观与布局表现 */
 .chat-fab:hover { transform: translateY(-2px); background: var(--color-accent-hover); }
+/* 样式属性 .chat-fab.open { background：定义组件外观与布局表现 */
 .chat-fab.open { background: var(--color-surface-overlay); color: var(--color-fg); border: 1px solid var(--color-border-strong); }
+/* 样式属性 .chat-fab svg { width：定义组件外观与布局表现 */
 .chat-fab svg { width: 22px; height: 22px; }
 
+/* 样式属性 .chat-panel {：定义组件外观与布局表现 */
 .chat-panel {
+  /* 样式属性 position：定义组件外观与布局表现 */
   position: fixed; right: 24px; bottom: 86px; z-index: 59;
+  /* 样式属性 width：定义组件外观与布局表现 */
   width: 400px; max-width: calc(100vw - 32px); height: 600px;
+  /* 样式属性 max-height：定义组件外观与布局表现 */
   max-height: calc(100vh - 120px);
+  /* 样式属性 display：定义组件外观与布局表现 */
   display: flex; flex-direction: column;
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: var(--color-surface); color: var(--color-fg);
+  /* 样式属性 border：定义组件外观与布局表现 */
   border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg);
+  /* 样式属性 box-shadow：定义组件外观与布局表现 */
   box-shadow: 0 20px 60px rgba(0,0,0,.55);
+  /* 样式属性 overflow：定义组件外观与布局表现 */
   overflow: hidden;
 }
+/* 样式属性 .chat-head {：定义组件外观与布局表现 */
 .chat-head {
+  /* 样式属性 display：数据条目 */
   display: flex; align-items: center; justify-content: space-between;
+  /* 样式属性 padding：定义组件外观与布局表现 */
   padding: 12px 14px; border-bottom: 1px solid var(--color-border);
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: var(--color-surface-raised);
 }
+/* 样式属性 .chat-head-title { display：标题、数据条目 */
 .chat-head-title { display: flex; align-items: center; gap: 8px; font-size: var(--text-base); font-weight: 500; }
+/* 样式属性 .chat-head-title svg { color：标题 */
 .chat-head-title svg { color: var(--color-accent); }
+/* 样式属性 .chat-model-tag {：模型 */
 .chat-model-tag {
+  /* 样式属性 font-size：定义组件外观与布局表现 */
   font-size: var(--text-xs); color: var(--color-accent); padding: 1px 7px;
+  /* 样式属性 border：定义组件外观与布局表现 */
   border: 1px solid var(--color-border-strong); border-radius: var(--radius-pill);
+  /* 样式属性 letter-spacing：定义组件外观与布局表现 */
   letter-spacing: .04em;
 }
+/* 样式属性 .chat-head-actions { display：定义组件外观与布局表现 */
 .chat-head-actions { display: flex; gap: 4px; }
+/* 样式属性 .chat-icon-btn {：定义组件外观与布局表现 */
 .chat-icon-btn {
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: transparent; border: none; color: var(--color-muted);
+  /* 样式属性 cursor：数据条目 */
   cursor: pointer; padding: 5px; border-radius: var(--radius-sm); display: grid; place-items: center;
 }
+/* 样式属性 .chat-icon-btn：定义组件外观与布局表现 */
 .chat-icon-btn:hover { color: var(--color-fg); background: var(--color-surface-overlay); }
+/* 样式属性 .chat-context {：定义组件外观与布局表现 */
 .chat-context {
+  /* 样式属性 display：数据条目 */
   display: flex; align-items: center; gap: 8px; padding: 6px 14px;
+  /* 样式属性 border-bottom：定义组件外观与布局表现 */
   border-bottom: 1px solid var(--color-border-soft); background: var(--color-surface-muted);
+  /* 样式属性 font-size：定义组件外观与布局表现 */
   font-size: var(--text-xs);
 }
+/* 样式属性 .chat-context-tag { color：定义组件外观与布局表现 */
 .chat-context-tag { color: var(--color-muted); letter-spacing: .04em; }
+/* 样式属性 .chat-context-path { color：定义组件外观与布局表现 */
 .chat-context-path { color: var(--color-accent); font-family: var(--font-mono, monospace); }
 
+/* 样式属性 .chat-history {：定义组件外观与布局表现 */
 .chat-history {
+  /* 样式属性 border-bottom：定义组件外观与布局表现 */
   border-bottom: 1px solid var(--color-border); padding: 8px 12px;
+  /* 样式属性 max-height：定义组件外观与布局表现 */
   max-height: 180px; overflow-y: auto; background: var(--color-surface-muted);
 }
+/* 样式属性 .chat-history-title { font-size：标题 */
 .chat-history-title { font-size: var(--text-xs); color: var(--color-muted); margin-bottom: 6px; letter-spacing: .04em; }
+/* 样式属性 .chat-history-empty { font-size：定义组件外观与布局表现 */
 .chat-history-empty { font-size: var(--text-xs); color: var(--color-meta); padding: 6px 0; }
+/* 样式属性 .chat-history-row { display：数据条目 */
 .chat-history-row { display: flex; align-items: center; gap: 4px; }
+/* 样式属性 .chat-history-item {：定义组件外观与布局表现 */
 .chat-history-item {
+  /* 样式属性 flex：定义组件外观与布局表现 */
   flex: 1; text-align: left; background: transparent; border: none; color: var(--color-fg-2);
+  /* 样式属性 cursor：定义组件外观与布局表现 */
   cursor: pointer; padding: 6px 4px; font-size: var(--text-sm); border-radius: var(--radius-sm);
+  /* 样式属性 overflow：定义组件外观与布局表现 */
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+/* 样式属性 .chat-history-item：定义组件外观与布局表现 */
 .chat-history-item:hover { color: var(--color-accent); background: var(--color-surface-overlay); }
 
+/* 样式属性 .chat-messages { flex：定义组件外观与布局表现 */
 .chat-messages { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+/* 样式属性 .chat-welcome { margin：定义组件外观与布局表现 */
 .chat-welcome { margin: auto 0; text-align: center; padding: 10px 6px; }
+/* 样式属性 .chat-welcome-icon {：定义组件外观与布局表现 */
 .chat-welcome-icon {
+  /* 样式属性 width：数据条目 */
   width: 46px; height: 46px; margin: 0 auto 12px; display: grid; place-items: center;
+  /* 样式属性 border：定义组件外观与布局表现 */
   border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg);
+  /* 样式属性 color：定义组件外观与布局表现 */
   color: var(--color-accent); background: var(--color-accent-soft);
 }
+/* 样式属性 .chat-welcome-title { font-size：标题 */
 .chat-welcome-title { font-size: var(--text-md); font-weight: 500; margin-bottom: 8px; }
+/* 样式属性 .chat-welcome-desc { font-size：定义组件外观与布局表现 */
 .chat-welcome-desc { font-size: var(--text-sm); color: var(--color-muted); line-height: 1.6; margin-bottom: 16px; }
+/* 样式属性 .chat-suggestions { display：定义组件外观与布局表现 */
 .chat-suggestions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+/* 样式属性 .chat-suggestion {：定义组件外观与布局表现 */
 .chat-suggestion {
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: var(--color-surface-raised); border: 1px solid var(--color-border);
+  /* 样式属性 color：定义组件外观与布局表现 */
   color: var(--color-fg-2); border-radius: var(--radius-pill); padding: 6px 11px;
+  /* 样式属性 font-size：定义组件外观与布局表现 */
   font-size: var(--text-xs); cursor: pointer; transition: border-color .15s ease;
 }
+/* 样式属性 .chat-suggestion：定义组件外观与布局表现 */
 .chat-suggestion:hover { border-color: var(--color-accent); color: var(--color-accent); }
 
+/* 样式属性 .chat-msg { display：定义组件外观与布局表现 */
 .chat-msg { display: flex; }
+/* 样式属性 .chat-msg.user { justify-content：定义组件外观与布局表现 */
 .chat-msg.user { justify-content: flex-end; }
+/* 样式属性 .chat-msg-bubble {：定义组件外观与布局表现 */
 .chat-msg-bubble {
+  /* 样式属性 max-width：定义组件外观与布局表现 */
   max-width: 88%; padding: 9px 12px; border-radius: var(--radius-md);
+  /* 样式属性 font-size：定义组件外观与布局表现 */
   font-size: var(--text-sm); line-height: 1.6;
+  /* 样式属性 border：定义组件外观与布局表现 */
   border: 1px solid var(--color-border); background: var(--color-surface-raised);
+  /* 样式属性 white-space：定义组件外观与布局表现 */
   white-space: pre-wrap; word-break: break-word;
 }
+/* 样式属性 .chat-msg.user .chat-msg-bubble {：定义组件外观与布局表现 */
 .chat-msg.user .chat-msg-bubble {
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: var(--color-accent-soft); border-color: var(--color-border-strong);
+  /* 样式属性 color：定义组件外观与布局表现 */
   color: var(--color-fg);
 }
+/* 样式属性 .chat-msg-meta {：定义组件外观与布局表现 */
 .chat-msg-meta {
+  /* 样式属性 font-size：定义组件外观与布局表现 */
   font-size: var(--text-xs); color: var(--color-accent); margin-bottom: 5px;
+  /* 样式属性 letter-spacing：定义组件外观与布局表现 */
   letter-spacing: .03em; padding-bottom: 4px; border-bottom: 1px solid var(--color-border-soft);
 }
+/* 样式属性 .chat-msg-content { color：定义组件外观与布局表现 */
 .chat-msg-content { color: var(--color-fg); }
+/* 样式属性 .chat-fidelity {：定义组件外观与布局表现 */
 .chat-fidelity {
+  /* 样式属性 float：定义组件外观与布局表现 */
   float: right; font-size: var(--text-xs); padding: 1px 6px; border-radius: 999px;
+  /* 样式属性 border：定义组件外观与布局表现 */
   border: 1px solid var(--color-border-strong); color: var(--color-meta); letter-spacing: 0;
 }
+/* 样式属性 .chat-fidelity.high { color：定义组件外观与布局表现 */
 .chat-fidelity.high { color: var(--color-success, #34D399); border-color: var(--color-success, #34D399); }
+/* 样式属性 .chat-fidelity.mid { color：定义组件外观与布局表现 */
 .chat-fidelity.mid { color: var(--color-warning, #FBBF24); border-color: var(--color-warning, #FBBF24); }
+/* 样式属性 .chat-fidelity.low { color：定义组件外观与布局表现 */
 .chat-fidelity.low { color: var(--color-danger, #F87171); border-color: var(--color-danger, #F87171); }
+/* 样式属性 .chat-evidence {：证据锚点 */
 .chat-evidence {
+  /* 样式属性 margin-top：定义组件外观与布局表现 */
   margin-top: 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: var(--color-surface-muted); overflow: hidden;
 }
+/* 样式属性 .chat-evidence-toggle {：证据锚点 */
 .chat-evidence-toggle {
+  /* 样式属性 display：数据条目 */
   display: flex; align-items: center; gap: 6px; width: 100%;
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: transparent; border: none; color: var(--color-meta);
+  /* 样式属性 font-size：定义组件外观与布局表现 */
   font-size: var(--text-xs); padding: 7px 10px; cursor: pointer; text-align: left;
 }
+/* 样式属性 .chat-evidence-toggle：证据锚点 */
 .chat-evidence-toggle:hover { color: var(--color-fg); background: var(--color-surface-overlay, transparent); }
+/* 样式属性 .chat-evidence-dot { width：证据锚点 */
 .chat-evidence-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--color-accent); }
+/* 样式属性 .chat-evidence-caret { margin-left：证据锚点 */
 .chat-evidence-caret { margin-left: auto; }
+/* 样式属性 .chat-evidence-list { padding：证据锚点 */
 .chat-evidence-list { padding: 0 10px 8px; }
+/* 样式属性 .chat-evidence-row {：证据锚点 */
 .chat-evidence-row {
+  /* 样式属性 padding：定义组件外观与布局表现 */
   padding: 8px 0; border-top: 1px solid var(--color-border-soft);
 }
+/* 样式属性 .chat-evidence-row：证据锚点 */
 .chat-evidence-row:first-child { border-top: none; }
+/* 样式属性 .chat-evidence-claim {：证据锚点 */
 .chat-evidence-claim {
+  /* 样式属性 display：数据条目 */
   display: flex; gap: 7px; align-items: flex-start;
+  /* 样式属性 font-size：定义组件外观与布局表现 */
   font-size: var(--text-xs); color: var(--color-fg); line-height: 1.55;
 }
+/* 样式属性 .chat-evidence-badge {：证据锚点 */
 .chat-evidence-badge {
+  /* 样式属性 flex：定义组件外观与布局表现 */
   flex: none; font-size: 10px; padding: 1px 5px; border-radius: 3px; white-space: nowrap;
+  /* 样式属性 border：定义组件外观与布局表现 */
   border: 1px solid var(--color-border-strong); color: var(--color-meta);
 }
+/* 样式属性 .chat-evidence-row.grounded .chat-evidence-badge { color：证据锚点 */
 .chat-evidence-row.grounded .chat-evidence-badge { color: var(--color-success, #34D399); border-color: var(--color-success, #34D399); }
+/* 样式属性 .chat-evidence-row.partial .chat-evidence-badge { color：证据锚点 */
 .chat-evidence-row.partial .chat-evidence-badge { color: var(--color-warning, #FBBF24); border-color: var(--color-warning, #FBBF24); }
+/* 样式属性 .chat-evidence-row.ungrounded .chat-evidence-badge { color：证据锚点 */
 .chat-evidence-row.ungrounded .chat-evidence-badge { color: var(--color-danger, #F87171); border-color: var(--color-danger, #F87171); }
+/* 样式属性 .chat-evidence-quote {：证据锚点 */
 .chat-evidence-quote {
+  /* 样式属性 margin：定义组件外观与布局表现 */
   margin: 6px 0 0; padding: 6px 9px; border-left: 2px solid var(--color-accent);
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: var(--color-surface-raised); color: var(--color-fg-muted, var(--color-meta));
+  /* 样式属性 font-size：定义组件外观与布局表现 */
   font-size: var(--text-xs); line-height: 1.6; white-space: pre-wrap; word-break: break-word;
 }
+/* 样式属性 .chat-evidence-quote cite {：证据锚点 */
 .chat-evidence-quote cite {
+  /* 样式属性 display：定义组件外观与布局表现 */
   display: block; margin-top: 4px; font-style: normal; color: var(--color-accent);
+  /* 样式属性 font-size：定义组件外观与布局表现 */
   font-size: 10px;
 }
+/* 样式属性 .chat-evidence-reason { margin-top：证据锚点 */
 .chat-evidence-reason { margin-top: 5px; font-size: 10px; color: var(--color-warning, #FBBF24); }
+/* 样式属性 .chat-cites { display：定义组件外观与布局表现 */
 .chat-cites { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
+/* 样式属性 .chat-cite {：定义组件外观与布局表现 */
 .chat-cite {
+  /* 样式属性 display：数据条目 */
   display: inline-flex; align-items: center; gap: 3px;
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: transparent; border: 1px solid var(--color-border-strong);
+  /* 样式属性 color：定义组件外观与布局表现 */
   color: var(--color-accent); border-radius: var(--radius-sm);
+  /* 样式属性 padding：定义组件外观与布局表现 */
   padding: 2px 7px; font-size: var(--text-xs); cursor: pointer;
 }
+/* 样式属性 .chat-cite：定义组件外观与布局表现 */
 .chat-cite:hover { background: var(--color-accent-soft); }
+/* 样式属性 .chat-typing { display：定义组件外观与布局表现 */
 .chat-typing { display: flex; gap: 4px; padding: 3px 0; }
+/* 样式属性 .chat-typing i {：定义组件外观与布局表现 */
 .chat-typing i {
+  /* 样式属性 width：定义组件外观与布局表现 */
   width: 6px; height: 6px; border-radius: 50%; background: var(--color-accent);
+  /* 样式属性 animation：定义组件外观与布局表现 */
   animation: chat-blink 1.2s infinite ease-in-out;
 }
+/* 样式属性 .chat-typing i：定义组件外观与布局表现 */
 .chat-typing i:nth-child(2) { animation-delay: .2s; }
+/* 样式属性 .chat-typing i：定义组件外观与布局表现 */
 .chat-typing i:nth-child(3) { animation-delay: .4s; }
+/* 样式属性 @keyframes chat-blink { 0%,60%,100% { opacity：定义组件外观与布局表现 */
 @keyframes chat-blink { 0%,60%,100% { opacity: .25; } 30% { opacity: 1; } }
 
+/* 样式属性 .chat-input-row {：定义组件外观与布局表现 */
 .chat-input-row {
+  /* 样式属性 display：定义组件外观与布局表现 */
   display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--color-border);
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: var(--color-surface-raised);
 }
+/* 样式属性 .chat-input-row input {：定义组件外观与布局表现 */
 .chat-input-row input {
+  /* 样式属性 flex：定义组件外观与布局表现 */
   flex: 1; background: var(--color-surface-muted); border: 1px solid var(--color-border);
+  /* 样式属性 color：定义组件外观与布局表现 */
   color: var(--color-fg); border-radius: var(--radius-md); padding: 9px 11px;
+  /* 样式属性 font-size：定义组件外观与布局表现 */
   font-size: var(--text-sm); font-family: inherit; outline: none;
 }
+/* 样式属性 .chat-input-row input：定义组件外观与布局表现 */
 .chat-input-row input:focus { border-color: var(--color-accent); box-shadow: var(--shadow-focus); }
+/* 样式属性 .chat-input-row input：定义组件外观与布局表现 */
 .chat-input-row input::placeholder { color: var(--color-meta); }
+/* 样式属性 .chat-send {：定义组件外观与布局表现 */
 .chat-send {
+  /* 样式属性 width：定义组件外观与布局表现 */
   width: 38px; background: var(--color-accent); color: var(--color-accent-on);
+  /* 样式属性 border：数据条目 */
   border: none; border-radius: var(--radius-md); cursor: pointer; display: grid; place-items: center;
 }
+/* 样式属性 .chat-send：定义组件外观与布局表现 */
 .chat-send:hover:not(:disabled) { background: var(--color-accent-hover); }
+/* 样式属性 .chat-send：定义组件外观与布局表现 */
 .chat-send:disabled { opacity: .4; cursor: not-allowed; }
 
+/* 样式属性 @media (prefers-reduced-motion：定义组件外观与布局表现 */
 @media (prefers-reduced-motion: reduce) {
+  /* 样式属性 .chat-typing i { animation：定义组件外观与布局表现 */
   .chat-typing i { animation: none; opacity: .6; }
 }
 
 /* 矩阵视图：可编辑表头/单元格（双击改名，悬停高亮提示） */
 .matrix-header-editable:hover {
+  /* 样式属性 color：定义组件外观与布局表现 */
   color: var(--color-accent) !important;
+  /* 样式属性 text-decoration：定义组件外观与布局表现 */
   text-decoration: underline dotted;
+  /* 样式属性 text-underline-offset：偏移量 */
   text-underline-offset: 3px;
 }
+/* 样式属性 .matrix-cell-editable：矩阵 */
 .matrix-cell-editable:hover { filter: brightness(1.18); box-shadow: inset 0 0 0 1px var(--color-accent); }
 
 /* 通用确认弹窗 */
 .modal-backdrop {
+  /* 样式属性 position：定义组件外观与布局表现 */
   position: fixed; inset: 0; z-index: 80;
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: rgba(3, 7, 18, .62);
+  /* 样式属性 display：数据条目 */
   display: grid; place-items: center; padding: 20px;
 }
+/* 样式属性 .modal {：定义组件外观与布局表现 */
 .modal {
+  /* 样式属性 width：定义组件外观与布局表现 */
   width: min(480px, 100%); max-height: 86vh; overflow: auto;
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: var(--color-surface); border: 1px solid var(--color-border);
+  /* 样式属性 border-radius：定义组件外观与布局表现 */
   border-radius: var(--radius-lg); padding: var(--space-5);
+  /* 样式属性 box-shadow：定义组件外观与布局表现 */
   box-shadow: 0 18px 60px rgba(0, 0, 0, .45);
 }
 
 /* 矩阵选中表头高亮 */
 .matrix-header-selected {
+  /* 样式属性 outline：定义组件外观与布局表现 */
   outline: 2px solid var(--color-accent);
+  /* 样式属性 outline-offset：偏移量 */
   outline-offset: -2px;
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: var(--color-accent-soft) !important;
 }
 
 /* 图谱节点类型筛选开关 */
 .kind-filter { padding: 3px 8px; gap: 5px; }
+/* 样式属性 .kind-filter-off { opacity：定义组件外观与布局表现 */
 .kind-filter-off { opacity: .38; text-decoration: line-through; }
 
 /* M27 图谱降噪与科技感增强 */
 .kg-status-ring { stroke: var(--color-warn); opacity: .75; }
+/* 样式属性 .kg-status-conflicted { stroke：状态 */
 .kg-status-conflicted { stroke: var(--color-danger); animation: kg-pulse 1.8s ease-in-out infinite; }
+/* 样式属性 .kg-status-approved { stroke：状态 */
 .kg-status-approved { stroke: var(--color-data-primary); }
+/* 样式属性 .kg-status-warning { stroke：状态 */
 .kg-status-warning { stroke: var(--color-warn); }
+/* 样式属性 @keyframes kg-pulse { 0%,100% { opacity：定义组件外观与布局表现 */
 @keyframes kg-pulse { 0%,100% { opacity: .35; stroke-width: 1; } 50% { opacity: .95; stroke-width: 2.2; } }
+/* 样式属性 .kg-edge-focus { stroke-dasharray：边 */
 .kg-edge-focus { stroke-dasharray: 6 4; animation: kg-dash 1.2s linear infinite; }
+/* 样式属性 @keyframes kg-dash { to { stroke-dashoffset：定义组件外观与布局表现 */
 @keyframes kg-dash { to { stroke-dashoffset: -20; } }
+/* 样式属性 .kg-minimap {：定义组件外观与布局表现 */
 .kg-minimap {
+  /* 样式属性 position：定义组件外观与布局表现 */
   position: absolute; right: 10px; bottom: 10px; width: 148px; height: 102px;
+  /* 样式属性 border：定义组件外观与布局表现 */
   border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: rgba(5, 12, 28, .72); backdrop-filter: blur(4px); pointer-events: none;
 }
+/* 样式属性 .kg-minimap svg { width：定义组件外观与布局表现 */
 .kg-minimap svg { width: 100%; height: 100%; display: block; }
+/* 样式属性 .kg-minimap-view { fill：视图 */
 .kg-minimap-view { fill: rgba(90, 200, 255, .08); stroke: var(--color-accent); stroke-width: 1.2; }
+/* 样式属性 .kg-present-exit { position：定义组件外观与布局表现 */
 .kg-present-exit { position: absolute; right: 12px; top: 12px; z-index: 3; }
+/* 样式属性 .graph-wrap.kg-present .graph-toolbar { display：图谱 */
 .graph-wrap.kg-present .graph-toolbar { display: none; }
+/* 样式属性 .graph-wrap.kg-present .kg-minimap { opacity：图谱 */
 .graph-wrap.kg-present .kg-minimap { opacity: .35; }
 
 /* ===== 知识态势大屏（深蓝 HUD，固定深色，不随主题切换） ===== */
 .situation {
+  /* 样式属性 --sit-bg：定义组件外观与布局表现 */
   --sit-bg: #050C16; --sit-panel: rgba(8, 22, 38, .78); --sit-line: #123246;
+  /* 样式属性 --sit-fg：定义组件外观与布局表现 */
   --sit-fg: #DCEEFB; --sit-muted: #6E93AC; --sit-accent: #38BDF8;
+  /* 样式属性 min-height：定义组件外观与布局表现 */
   min-height: 100%; color: var(--sit-fg); font-family: var(--font-mono);
   /* 背景继承 body 的统一科技底纹，仅保留轻微聚焦光晕，避免两套背景割裂 */
   padding-bottom: 8px;
 }
+/* 样式属性 .situation-full { position：定义组件外观与布局表现 */
 .situation-full { position: fixed; inset: 0; z-index: 60; overflow: auto; padding: 16px 22px; }
+/* 样式属性 .situation .page-head h1 { color：页码 */
 .situation .page-head h1 { color: var(--sit-fg); }
+/* 样式属性 .situation .page-head p { color：页码 */
 .situation .page-head p { color: var(--sit-muted); }
+/* 样式属性 .situation .btn { background：定义组件外观与布局表现 */
 .situation .btn { background: rgba(20, 50, 72, .7); border-color: var(--sit-line); color: var(--sit-accent); }
+/* 样式属性 .situation .btn：定义组件外观与布局表现 */
 .situation .btn:hover { border-color: var(--sit-accent); }
+/* 样式属性 .situation .btn-primary { background：定义组件外观与布局表现 */
 .situation .btn-primary { background: #0E5A80; color: #EAFBFF; border-color: #38BDF8; }
 
 /* 顶部 HUD 数据条 */
 .sit-hud {
+  /* 样式属性 display：模板、数据条目 */
   display: grid; grid-template-columns: 1.15fr 2fr 1fr; align-items: center; gap: 18px;
+  /* 样式属性 min-height：定义组件外观与布局表现 */
   min-height: 74px; padding: 10px 20px; margin-bottom: 12px;
+  /* 样式属性 border：定义组件外观与布局表现 */
   border: 1px solid #1C4B66; border-radius: 4px;
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: linear-gradient(90deg, rgba(10, 40, 62, .9), rgba(7, 22, 38, .6));
+  /* 样式属性 clip-path：定义组件外观与布局表现 */
   clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  /* 样式属性 box-shadow：定义组件外观与布局表现 */
   box-shadow: inset 0 0 30px rgba(56, 189, 248, .05);
 }
+/* 样式属性 .sit-hud-brand { display：数据条目 */
 .sit-hud-brand { display: flex; align-items: center; gap: 12px; color: var(--sit-accent); }
+/* 样式属性 .sit-hud-brand svg { filter：定义组件外观与布局表现 */
 .sit-hud-brand svg { filter: drop-shadow(0 0 8px #38BDF8); }
+/* 样式属性 .sit-pulse { animation：定义组件外观与布局表现 */
 .sit-pulse { animation: sit-pulse 2.4s ease-in-out infinite; }
+/* 样式属性 @keyframes sit-pulse { 0%,100% { opacity：定义组件外观与布局表现 */
 @keyframes sit-pulse { 0%,100% { opacity: .7; } 50% { opacity: 1; } }
+/* 样式属性 .sit-hud-title { font-family：标题 */
 .sit-hud-title { font-family: var(--font-display); font-size: 19px; font-weight: 700; letter-spacing: 2px; color: #E6F4FF; }
+/* 样式属性 .sit-hud-title span { font-size：标题 */
 .sit-hud-title span { font-size: 10px; letter-spacing: 3px; color: var(--sit-muted); margin-left: 6px; }
+/* 样式属性 .sit-hud-sub { font-size：定义组件外观与布局表现 */
 .sit-hud-sub { font-size: 9px; letter-spacing: 2px; color: #3E7492; margin-top: 2px; }
+/* 样式属性 .sit-hud-stats { display：模板 */
 .sit-hud-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+/* 样式属性 .sit-hud-stats > div { text-align：定义组件外观与布局表现 */
 .sit-hud-stats > div { text-align: center; border-left: 1px solid var(--sit-line); }
+/* 样式属性 .sit-hud-stats span { display：定义组件外观与布局表现 */
 .sit-hud-stats span { display: block; font-size: 10px; color: var(--sit-muted); letter-spacing: 1px; }
+/* 样式属性 .sit-hud-stats b { display：定义组件外观与布局表现 */
 .sit-hud-stats b { display: block; font-size: 20px; color: #7DD3FC; margin-top: 2px; letter-spacing: 2px; }
+/* 样式属性 .sit-hud-counter { text-align：定义组件外观与布局表现 */
 .sit-hud-counter { text-align: right; }
+/* 样式属性 .sit-hud-counter-label { font-size：中文字段标签映射 */
 .sit-hud-counter-label { font-size: 10px; color: var(--sit-muted); letter-spacing: 2px; margin-bottom: 2px; }
+/* 样式属性 .sit-counter { display：定义组件外观与布局表现 */
 .sit-counter { display: inline-flex; gap: 0; }
+/* 样式属性 .sit-counter b {：定义组件外观与布局表现 */
 .sit-counter b {
+  /* 样式属性 display：数据条目 */
   display: inline-grid; place-items: center; min-width: 19px; height: 28px; padding: 0 1px;
+  /* 样式属性 font-size：定义组件外观与布局表现 */
   font-size: 20px; color: #F5B642; border: 1px solid #6B4E14; border-radius: 2px;
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: linear-gradient(180deg, #2A2109, #141005);
+  /* 样式属性 text-shadow：定义组件外观与布局表现 */
   text-shadow: 0 0 10px rgba(245, 182, 66, .5);
 }
 
 /* 三栏主体 */
 .sit-body { display: grid; grid-template-columns: 232px minmax(0, 1fr) 286px; gap: 12px; align-items: stretch; }
+/* 样式属性 .sit-panel {：定义组件外观与布局表现 */
 .sit-panel {
+  /* 样式属性 border：定义组件外观与布局表现 */
   border: 1px solid var(--sit-line); border-radius: 4px; padding: 12px;
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: var(--sit-panel); backdrop-filter: blur(6px);
+  /* 样式属性 clip-path：定义组件外观与布局表现 */
   clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+  /* 样式属性 min-height：定义组件外观与布局表现 */
   min-height: 620px;
 }
+/* 样式属性 .sit-panel-title {：标题 */
 .sit-panel-title {
+  /* 样式属性 display：数据条目 */
   display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600;
+  /* 样式属性 color：定义组件外观与布局表现 */
   color: var(--sit-accent); letter-spacing: 1px; padding-bottom: 10px; margin-bottom: 10px;
+  /* 样式属性 border-bottom：定义组件外观与布局表现 */
   border-bottom: 1px solid var(--sit-line);
 }
+/* 样式属性 .sit-panel-title span { font-size：标题 */
 .sit-panel-title span { font-size: 8px; color: #3E7492; letter-spacing: 2px; margin-left: auto; }
+/* 样式属性 .sit-section-label { font-size：中文字段标签映射 */
 .sit-section-label { font-size: 10px; color: var(--sit-muted); letter-spacing: 1px; margin: 14px 0 8px; }
+/* 样式属性 .sit-section-label small { color：中文字段标签映射 */
 .sit-section-label small { color: var(--sit-accent); }
 
 /* 左侧标签 */
 .sit-tags { display: flex; flex-direction: column; gap: 6px; }
+/* 样式属性 .sit-tag {：定义组件外观与布局表现 */
 .sit-tag {
+  /* 样式属性 display：数据条目 */
   display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 10px; cursor: pointer;
+  /* 样式属性 font-size：定义组件外观与布局表现 */
   font-size: 11px; color: var(--sit-muted); text-align: left;
+  /* 样式属性 border：定义组件外观与布局表现 */
   border: 1px solid var(--sit-line); border-radius: 3px; background: rgba(10, 30, 48, .6);
+  /* 样式属性 transition：定义组件外观与布局表现 */
   transition: .15s;
 }
+/* 样式属性 .sit-tag i { width：定义组件外观与布局表现 */
 .sit-tag i { width: 8px; height: 8px; border-radius: 50%; background: var(--tag); box-shadow: 0 0 6px var(--tag); }
+/* 样式属性 .sit-tag small { margin-left：定义组件外观与布局表现 */
 .sit-tag small { margin-left: auto; color: #4E7690; }
+/* 样式属性 .sit-tag.on { color：定义组件外观与布局表现 */
 .sit-tag.on { color: #E6F4FF; border-color: var(--tag); background: rgba(56, 189, 248, .08); }
+/* 样式属性 .sit-tag：定义组件外观与布局表现 */
 .sit-tag:not(.on) { opacity: .45; }
+/* 样式属性 .sit-domain {：领域来源 */
 .sit-domain {
+  /* 样式属性 display：定义组件外观与布局表现 */
   display: inline-block; margin: 0 4px 5px 0; padding: 4px 8px; cursor: pointer; font-size: 10px;
+  /* 样式属性 color：定义组件外观与布局表现 */
   color: var(--sit-muted); border: 1px solid var(--sit-line); border-radius: 2px; background: rgba(10, 30, 48, .5);
 }
+/* 样式属性 .sit-domain.on { color：领域来源 */
 .sit-domain.on { color: #04121C; background: var(--sit-accent); border-color: var(--sit-accent); font-weight: 600; }
+/* 样式属性 .sit-cloud { display：数据条目 */
 .sit-cloud { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 5px 8px; align-items: baseline; line-height: 1.5; max-height: 190px; overflow: auto; }
+/* 样式属性 .sit-cloud-item { cursor：定义组件外观与布局表现 */
 .sit-cloud-item { cursor: pointer; border: none; background: none; padding: 0; opacity: .85; transition: .15s; }
+/* 样式属性 .sit-cloud-item：定义组件外观与布局表现 */
 .sit-cloud-item:hover { opacity: 1; text-shadow: 0 0 8px currentColor; }
+/* 样式属性 .sit-legend { display：定义组件外观与布局表现 */
 .sit-legend { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 18px; padding-top: 10px; border-top: 1px solid var(--sit-line); }
+/* 样式属性 .sit-legend span { display：数据条目 */
 .sit-legend span { display: inline-flex; align-items: center; gap: 4px; font-size: 9px; color: var(--sit-muted); }
+/* 样式属性 .sit-legend i { width：定义组件外观与布局表现 */
 .sit-legend i { width: 6px; height: 6px; border-radius: 50%; }
 
 /* 中间舞台 */
 .sit-stage {
+  /* 样式属性 position：定义组件外观与布局表现 */
   position: relative; border: 1px solid var(--sit-line); border-radius: 4px; overflow: hidden;
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: radial-gradient(ellipse at 50% 62%, rgba(12, 48, 72, .5), #040B14 72%);
+  /* 样式属性 min-height：定义组件外观与布局表现 */
   min-height: 620px;
 }
+/* 样式属性 .sit-svg { width：定义组件外观与布局表现 */
 .sit-svg { width: 100%; height: 100%; display: block; }
+/* 样式属性 .sit-grid line { animation：定义组件外观与布局表现 */
 .sit-grid line { animation: sit-grid-breathe 6s ease-in-out infinite; }
+/* 样式属性 @keyframes sit-grid-breathe { 0%,100% { opacity：定义组件外观与布局表现 */
 @keyframes sit-grid-breathe { 0%,100% { opacity: .4; } 50% { opacity: .7; } }
+/* 样式属性 .sit-node { cursor：节点 */
 .sit-node { cursor: pointer; }
+/* 样式属性 .sit-node：节点 */
 .sit-node:hover circle { filter: url(#sit-glow); }
+/* 样式属性 .sit-node-label { font-family：中文字段标签映射、节点 */
 .sit-node-label { font-family: var(--font-mono); pointer-events: none; }
+/* 样式属性 .sit-edge-active { stroke-dasharray：边 */
 .sit-edge-active { stroke-dasharray: 5 3; animation: kg-dash 1.1s linear infinite; }
+/* 样式属性 .sit-sel-ring { animation：定义组件外观与布局表现 */
 .sit-sel-ring { animation: sit-ring 1.8s ease-in-out infinite; transform-origin: center; }
+/* 样式属性 @keyframes sit-ring { 0%,100% { opacity：定义组件外观与布局表现 */
 @keyframes sit-ring { 0%,100% { opacity: .3; } 50% { opacity: .85; } }
+/* 样式属性 .sit-search {：定义组件外观与布局表现 */
 .sit-search {
+  /* 样式属性 position：定义组件外观与布局表现 */
   position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 2;
+  /* 样式属性 display：数据条目 */
   display: flex; align-items: center; gap: 8px; width: min(420px, 70%); padding: 7px 12px;
+  /* 样式属性 border：定义组件外观与布局表现 */
   border: 1px solid #1C4B66; border-radius: 3px; background: rgba(6, 20, 34, .9); color: var(--sit-accent);
 }
+/* 样式属性 .sit-search input { flex：定义组件外观与布局表现 */
 .sit-search input { flex: 1; background: none; border: none; outline: none; color: var(--sit-fg); font-size: 11px; font-family: var(--font-mono); }
+/* 样式属性 .sit-search input：定义组件外观与布局表现 */
 .sit-search input::placeholder { color: #3E7492; }
+/* 样式属性 .sit-search button { cursor：定义组件外观与布局表现 */
 .sit-search button { cursor: pointer; font-size: 10px; color: #04121C; background: var(--sit-accent); border: none; border-radius: 2px; padding: 4px 10px; }
+/* 样式属性 .sit-stage-foot {：定义组件外观与布局表现 */
 .sit-stage-foot {
+  /* 样式属性 position：数据条目 */
   position: absolute; bottom: 10px; left: 14px; right: 14px; display: flex; gap: 16px; align-items: center;
+  /* 样式属性 font-size：定义组件外观与布局表现 */
   font-size: 10px; color: var(--sit-muted);
 }
+/* 样式属性 .sit-stage-foot b { color：定义组件外观与布局表现 */
 .sit-stage-foot b { color: var(--sit-accent); font-size: 13px; }
+/* 样式属性 .sit-stage-hint { margin-left：定义组件外观与布局表现 */
 .sit-stage-hint { margin-left: auto; color: #3E7492; }
 
 /* 右侧画像 */
 .sit-empty { display: grid; place-items: center; align-content: center; gap: 12px; min-height: 420px; color: #33607C; text-align: center; font-size: 11px; line-height: 1.8; }
+/* 样式属性 .sit-profile-head { padding-bottom：定义组件外观与布局表现 */
 .sit-profile-head { padding-bottom: 10px; border-bottom: 1px solid var(--sit-line); }
+/* 样式属性 .sit-kind-badge { display：定义组件外观与布局表现 */
 .sit-kind-badge { display: inline-block; font-size: 9px; color: #04121C; padding: 2px 7px; border-radius: 2px; font-weight: 600; }
+/* 样式属性 .sit-profile-head h3 { font-size：定义组件外观与布局表现 */
 .sit-profile-head h3 { font-size: 14px; margin: 8px 0 4px; color: #EAFBFF; line-height: 1.4; }
+/* 样式属性 .sit-en { font-size：定义组件外观与布局表现 */
 .sit-en { font-size: 9px; color: var(--sit-muted); margin: 0; line-height: 1.5; }
+/* 样式属性 .sit-meta { display：模板 */
 .sit-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0; }
+/* 样式属性 .sit-meta div { padding：定义组件外观与布局表现 */
 .sit-meta div { padding: 6px 8px; border: 1px solid var(--sit-line); border-radius: 2px; background: rgba(10, 30, 48, .5); }
+/* 样式属性 .sit-meta span { display：定义组件外观与布局表现 */
 .sit-meta span { display: block; font-size: 9px; color: var(--sit-muted); }
+/* 样式属性 .sit-meta b { display：定义组件外观与布局表现 */
 .sit-meta b { display: block; font-size: 11px; color: #A8D4EA; margin-top: 2px; }
+/* 样式属性 .sit-gauges { display：定义组件外观与布局表现 */
 .sit-gauges { display: flex; justify-content: space-around; gap: 4px; padding: 10px 0; border-top: 1px solid var(--sit-line); border-bottom: 1px solid var(--sit-line); }
+/* 样式属性 .sit-gauge { text-align：定义组件外观与布局表现 */
 .sit-gauge { text-align: center; }
+/* 样式属性 .sit-gauge svg { display：定义组件外观与布局表现 */
 .sit-gauge svg { display: block; }
+/* 样式属性 .sit-gauge-arc { transition：定义组件外观与布局表现 */
 .sit-gauge-arc { transition: stroke-dasharray .6s ease; }
+/* 样式属性 .sit-gauge-label { font-size：中文字段标签映射 */
 .sit-gauge-label { font-size: 9px; color: var(--sit-muted); }
+/* 样式属性 .sit-bars { display：定义组件外观与布局表现 */
 .sit-bars { display: flex; flex-direction: column; gap: 6px; }
+/* 样式属性 .sit-bar-row { display：模板、数据条目 */
 .sit-bar-row { display: grid; grid-template-columns: 66px 1fr 22px; align-items: center; gap: 6px; font-size: 9px; color: var(--sit-muted); }
+/* 样式属性 .sit-bar-track { height：定义组件外观与布局表现 */
 .sit-bar-track { height: 6px; background: #102B3E; border-radius: 2px; overflow: hidden; }
+/* 样式属性 .sit-bar-track i { display：定义组件外观与布局表现 */
 .sit-bar-track i { display: block; height: 100%; background: linear-gradient(90deg, #0EA5E9, #7DD3FC); }
+/* 样式属性 .sit-bar-row b { color：定义组件外观与布局表现 */
 .sit-bar-row b { color: var(--sit-accent); text-align: right; }
+/* 样式属性 .sit-neighbors { display：定义组件外观与布局表现 */
 .sit-neighbors { display: flex; flex-direction: column; gap: 4px; max-height: 190px; overflow: auto; }
+/* 样式属性 .sit-neighbor {：定义组件外观与布局表现 */
 .sit-neighbor {
+  /* 样式属性 display：数据条目 */
   display: flex; align-items: center; gap: 7px; padding: 6px 8px; cursor: pointer; text-align: left;
+  /* 样式属性 font-size：定义组件外观与布局表现 */
   font-size: 10px; color: #A8D4EA; border: 1px solid var(--sit-line); border-radius: 2px;
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: rgba(10, 30, 48, .45);
 }
+/* 样式属性 .sit-neighbor：定义组件外观与布局表现 */
 .sit-neighbor:hover { border-color: var(--sit-accent); background: rgba(56, 189, 248, .1); }
+/* 样式属性 .sit-neighbor i { width：定义组件外观与布局表现 */
 .sit-neighbor i { width: 6px; height: 6px; border-radius: 50%; flex: 0 0 auto; }
+/* 样式属性 .sit-neighbor span { flex：定义组件外观与布局表现 */
 .sit-neighbor span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 样式属性 .sit-neighbor small { color：定义组件外观与布局表现 */
 .sit-neighbor small { color: #4E7690; font-size: 8px; flex: 0 0 auto; }
+/* 样式属性 .sit-empty-hint { font-size：定义组件外观与布局表现 */
 .sit-empty-hint { font-size: 10px; color: #3E7492; padding: 8px 0; }
+/* 样式属性 .sit-detail-note { margin-top：定义组件外观与布局表现 */
 .sit-detail-note { margin-top: 12px; font-size: 9px; color: #3E7492; }
 
 /* 运行态势（合并原概览） */
 .sit-ops { margin-top: 4px; }
+/* 样式属性 .sit-ops-grid { display：模板、运行指标 */
 .sit-ops-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+/* 样式属性 .sit-ops-card {：运行指标 */
 .sit-ops-card {
+  /* 样式属性 border：定义组件外观与布局表现 */
   border: 1px solid var(--sit-line); border-radius: 4px; padding: 12px 14px;
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: var(--sit-panel); backdrop-filter: blur(6px);
+  /* 样式属性 clip-path：定义组件外观与布局表现 */
   clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
 }
+/* 样式属性 .sit-ops-card-title { font-size：标题、运行指标 */
 .sit-ops-card-title { font-size: 12px; color: var(--sit-accent); margin-bottom: 12px; font-weight: 600; letter-spacing: 1px; }
+/* 样式属性 .sit-ops-row { display：模板、数据条目、运行指标 */
 .sit-ops-row { display: grid; grid-template-columns: 110px 1fr 54px; align-items: center; gap: 8px; margin-bottom: 7px; font-size: 10px; color: var(--sit-muted); }
+/* 样式属性 .sit-ops-row .sit-bar-track { height：运行指标 */
 .sit-ops-row .sit-bar-track { height: 6px; }
+/* 样式属性 .sit-ops-row b { color：运行指标 */
 .sit-ops-row b { color: #A8D4EA; text-align: right; font-weight: 600; }
+/* 样式属性 .sit-action-link {：动作要素 */
 .sit-action-link {
+  /* 样式属性 display：数据条目 */
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  /* 样式属性 padding：定义组件外观与布局表现 */
   padding: 8px 10px; margin-bottom: 6px; font-size: 11px; color: #A8D4EA;
+  /* 样式属性 border：定义组件外观与布局表现 */
   border: 1px solid var(--sit-line); border-radius: 2px; background: rgba(10, 30, 48, .5); transition: .15s;
 }
+/* 样式属性 .sit-action-link：动作要素 */
 .sit-action-link:hover { color: #EAFBFF; border-color: var(--sit-accent); background: rgba(56, 189, 248, .1); }
+/* 样式属性 .sit-action-link svg { color：动作要素 */
 .sit-action-link svg { color: var(--sit-accent); }
+/* 样式属性 @media (max-width：模板、运行指标 */
 @media (max-width: 1200px) { .sit-ops-grid { grid-template-columns: 1fr; } }
 
 /* 知识大脑：多形式图谱画布 */
 .sit-stage-top { position: absolute; top: 0; left: 0; right: 0; z-index: 3; padding: 10px 12px 0; }
+/* 样式属性 .sit-stage-title { display：标题、数据条目 */
 .sit-stage-title { display: flex; align-items: baseline; gap: 8px; font-size: 11px; color: var(--sit-fg); margin-bottom: 8px; }
+/* 样式属性 .sit-stage-idx { font-size：定义组件外观与布局表现 */
 .sit-stage-idx { font-size: 9px; letter-spacing: 1px; color: var(--sit-accent); }
+/* 样式属性 .sit-stage-title b { font-size：标题 */
 .sit-stage-title b { font-size: 13px; }
+/* 样式属性 .sit-stage-desc { font-size：定义组件外观与布局表现 */
 .sit-stage-desc { font-size: 9px; color: #3E7492; }
+/* 样式属性 .sit-search { position：定义组件外观与布局表现 */
 .sit-search { position: relative; top: auto; left: auto; transform: none; width: 100%; }
+/* 样式属性 .sit-mode-bar { position：定义组件外观与布局表现 */
 .sit-mode-bar { position: absolute; top: 76px; left: 12px; right: 12px; z-index: 3; display: flex; gap: 5px; flex-wrap: wrap; }
+/* 样式属性 .sit-mode {：定义组件外观与布局表现 */
 .sit-mode {
+  /* 样式属性 cursor：定义组件外观与布局表现 */
   cursor: pointer; font-size: 10px; padding: 4px 9px; color: var(--sit-muted);
+  /* 样式属性 border：定义组件外观与布局表现 */
   border: 1px solid var(--sit-line); border-radius: 2px; background: rgba(8, 26, 42, .85);
 }
+/* 样式属性 .sit-mode：定义组件外观与布局表现 */
 .sit-mode:hover { color: #EAFBFF; border-color: var(--sit-accent); }
+/* 样式属性 .sit-mode.on { color：定义组件外观与布局表现 */
 .sit-mode.on { color: #04121C; background: var(--sit-accent); border-color: var(--sit-accent); font-weight: 600; }
+/* 样式属性 .sit-edit-hint { color：定义组件外观与布局表现 */
 .sit-edit-hint { color: #F5B642; font-size: 10px; }
+/* 样式属性 .sit-node { cursor：节点 */
 .sit-node { cursor: pointer; }
+/* 样式属性 .sit-edit-wrap { margin-top：定义组件外观与布局表现 */
 .sit-edit-wrap { margin-top: 12px; }
 
 /* ===== 多维数据来源面板 ===== */
 .src-panel { display: flex; flex-direction: column; gap: 12px; }
+/* 样式属性 .src-empty { color：定义组件外观与布局表现 */
 .src-empty { color: var(--color-muted); font-size: var(--text-sm); padding: 16px 8px; text-align: center; }
+/* 样式属性 .src-group { border：定义组件外观与布局表现 */
 .src-group { border: 1px solid var(--color-border-soft); border-radius: var(--radius-sm); overflow: hidden; }
+/* 样式属性 .src-group-title {：标题 */
 .src-group-title {
+  /* 样式属性 display：数据条目 */
   display: flex; align-items: center; gap: 6px; padding: 5px 9px;
+  /* 样式属性 font-size：定义组件外观与布局表现 */
   font-size: var(--text-xs); font-weight: var(--weight-semibold); color: var(--color-fg-2);
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: var(--color-surface-muted); letter-spacing: .02em;
 }
+/* 样式属性 .src-count { margin-left：定义组件外观与布局表现 */
 .src-count { margin-left: auto; font-family: var(--font-mono); color: var(--color-meta); }
+/* 样式属性 .src-items { display：数据条目 */
 .src-items { display: flex; flex-direction: column; }
+/* 样式属性 .src-row { padding：定义组件外观与布局表现 */
 .src-row { padding: 6px 9px; border-top: 1px solid var(--color-border-soft); }
+/* 样式属性 .src-row：定义组件外观与布局表现 */
 .src-row:first-child { border-top: none; }
+/* 样式属性 .src-row-head { display：数据条目 */
 .src-row-head { display: flex; align-items: center; gap: 6px; width: 100%; padding: 0; background: none; border: none; text-align: left; cursor: default; }
+/* 样式属性 .src-row-head：定义组件外观与布局表现 */
 .src-row-head:not(:disabled) { cursor: pointer; }
+/* 样式属性 .src-dim { font-size：定义组件外观与布局表现 */
 .src-dim { font-size: var(--text-xs); font-weight: var(--weight-medium); white-space: nowrap; }
+/* 样式属性 .src-ref { font-size：定义组件外观与布局表现 */
 .src-ref { font-size: var(--text-xs); color: var(--color-fg); background: var(--color-surface-raised); border: 1px solid var(--color-border-soft); border-radius: var(--radius-sm); padding: 0 5px; }
+/* 样式属性 .src-chev { margin-left：定义组件外观与布局表现 */
 .src-chev { margin-left: auto; color: var(--color-meta); transition: transform .15s; }
+/* 样式属性 .src-chev.open { transform：定义组件外观与布局表现 */
 .src-chev.open { transform: rotate(180deg); }
+/* 样式属性 .src-body { padding-left：请求体 */
 .src-body { padding-left: 19px; margin-top: 2px; }
+/* 样式属性 .src-label { font-size：中文字段标签映射 */
 .src-label { font-size: var(--text-sm); color: var(--color-fg); line-height: 1.4; word-break: break-all; }
+/* 样式属性 .src-detail { font-size：定义组件外观与布局表现 */
 .src-detail { font-size: var(--text-xs); color: var(--color-muted); line-height: 1.4; margin-top: 1px; word-break: break-all; }
+/* 样式属性 .src-extra { margin：定义组件外观与布局表现 */
 .src-extra { margin: 5px 0 0 19px; padding: 7px 9px; font-size: 10px; font-family: var(--font-mono); color: var(--color-fg-2); background: var(--color-surface-muted); border-radius: var(--radius-sm); overflow: auto; max-height: 160px; }
+/* 样式属性 .src-compact .src-detail { display：定义组件外观与布局表现 */
 .src-compact .src-detail { display: none; }
 
 /* 知识大脑（深色）内的来源面板适配 */
 .situation .sit-source-wrap { max-height: 230px; overflow: auto; }
+/* 样式属性 .situation .src-group { border-color：定义组件外观与布局表现 */
 .situation .src-group { border-color: #123246; }
+/* 样式属性 .situation .src-group-title { background：标题 */
 .situation .src-group-title { background: rgba(10,30,48,.7); color: #A8D4EA; }
+/* 样式属性 .situation .src-count { color：定义组件外观与布局表现 */
 .situation .src-count { color: #4E7690; }
+/* 样式属性 .situation .src-row { border-color：定义组件外观与布局表现 */
 .situation .src-row { border-color: rgba(18,50,70,.6); }
+/* 样式属性 .situation .src-ref { background：定义组件外观与布局表现 */
 .situation .src-ref { background: rgba(10,30,48,.8); border-color: #123246; color: #DCEEFB; }
+/* 样式属性 .situation .src-label { color：中文字段标签映射 */
 .situation .src-label { color: #DCEEFB; }
+/* 样式属性 .situation .src-detail { color：定义组件外观与布局表现 */
 .situation .src-detail { color: #6E93AC; }
+/* 样式属性 .situation .src-extra { background：定义组件外观与布局表现 */
 .situation .src-extra { background: rgba(10,30,48,.7); color: #A8D4EA; }
+/* 样式属性 .situation .src-empty { color：定义组件外观与布局表现 */
 .situation .src-empty { color: #4E7690; }
 
 /* ===== 译文逐段对照 ===== */
 .cmp-table { border: 1px solid var(--color-border-soft); border-radius: var(--radius-md); overflow: hidden; }
+/* 样式属性 .cmp-head { display：模板 */
 .cmp-head { display: grid; grid-template-columns: 1fr 1fr; background: var(--color-surface-muted); }
+/* 样式属性 .cmp-head > div { padding：定义组件外观与布局表现 */
 .cmp-head > div { padding: 8px 12px; font-weight: 600; font-size: var(--text-sm); color: var(--color-fg); }
+/* 样式属性 .cmp-head > div + div { border-left：定义组件外观与布局表现 */
 .cmp-head > div + div { border-left: 1px solid var(--color-border-soft); }
+/* 样式属性 .cmp-head small { margin-left：定义组件外观与布局表现 */
 .cmp-head small { margin-left: 6px; font-family: var(--font-mono); font-size: 10px; color: var(--color-meta); font-weight: 400; }
+/* 样式属性 .cmp-body { max-height：请求体 */
 .cmp-body { max-height: 560px; overflow: auto; }
+/* 样式属性 .cmp-row { display：模板 */
 .cmp-row { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--color-border-soft); }
+/* 样式属性 .cmp-row：定义组件外观与布局表现 */
 .cmp-row:first-child { border-top: none; }
+/* 样式属性 .cmp-src, .cmp-tgt { padding：定义组件外观与布局表现 */
 .cmp-src, .cmp-tgt { padding: 9px 12px; min-width: 0; }
+/* 样式属性 .cmp-tgt { border-left：定义组件外观与布局表现 */
 .cmp-tgt { border-left: 1px solid var(--color-border-soft); background: var(--color-surface-raised); }
+/* 样式属性 .cmp-meta { display：数据条目 */
 .cmp-meta { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; min-height: 18px; }
+/* 样式属性 .cmp-text { font-size：定义组件外观与布局表现 */
 .cmp-text { font-size: var(--text-sm); color: var(--color-fg); line-height: 1.6; word-break: break-word; white-space: pre-wrap; }
+/* 样式属性 .cmp-tgt .textarea { width：定义组件外观与布局表现 */
 .cmp-tgt .textarea { width: 100%; margin-bottom: 6px; font-size: var(--text-sm); line-height: 1.5; }
 
 /* 知识大脑：条令聚焦标签 */
 .sit-focus-doc { margin-left: 10px; padding: 2px 8px; border: 1px solid #1B6A8A; border-radius: 3px;
+  /* 样式属性 color：定义组件外观与布局表现 */
   color: #7DD3FC; background: rgba(56,189,248,.1); font-size: 11px; }
+/* 样式属性 .sit-domains .sit-domain small { font-family：领域来源集合、领域来源 */
 .sit-domains .sit-domain small { font-family: var(--font-mono); font-size: 9px; margin-left: 2px; }
+/* 样式属性 .sit-detail-note { font-size：定义组件外观与布局表现 */
 .sit-detail-note { font-size: var(--text-xs); color: var(--color-muted); line-height: 1.5; margin: 6px 0; }
 
 /* 知识大脑：图谱工具条（聚焦/标签/缩放） */
 .sit-tools { position: absolute; top: 108px; left: 12px; right: 12px; z-index: 3;
+  /* 样式属性 display：数据条目 */
   display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
+  /* 样式属性 padding：定义组件外观与布局表现 */
   padding: 5px 8px; border: 1px solid #123246; border-radius: 3px; background: rgba(6,20,34,.9); }
+/* 样式属性 .sit-tools-label { font-size：中文字段标签映射 */
 .sit-tools-label { font-size: 10px; color: #6E93AC; letter-spacing: 1px; }
+/* 样式属性 .sit-tool { min-width：定义组件外观与布局表现 */
 .sit-tool { min-width: 26px; padding: 2px 7px; border: 1px solid #1B4A63; border-radius: 3px;
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: rgba(10,30,48,.8); color: #A8D4EA; font-size: 11px; cursor: pointer; transition: all .15s; }
+/* 样式属性 .sit-tool：定义组件外观与布局表现 */
 .sit-tool:hover:not(:disabled) { border-color: #38BDF8; color: #E6F4FF; }
+/* 样式属性 .sit-tool.on { background：定义组件外观与布局表现 */
 .sit-tool.on { background: rgba(56,189,248,.22); border-color: #38BDF8; color: #E6F4FF; }
+/* 样式属性 .sit-tool：定义组件外观与布局表现 */
 .sit-tool:disabled { opacity: .35; cursor: not-allowed; }
+/* 样式属性 .sit-tools-sep { width：定义组件外观与布局表现 */
 .sit-tools-sep { width: 1px; height: 14px; background: #1B4A63; margin: 0 4px; }
+/* 样式属性 .sit-tool-zoom { font-family：定义组件外观与布局表现 */
 .sit-tool-zoom { font-family: var(--font-mono); font-size: 10px; color: #7DD3FC; min-width: 38px; text-align: center; }
+/* 样式属性 .sit-tools-hint { margin-left：定义组件外观与布局表现 */
 .sit-tools-hint { margin-left: auto; font-size: 10px; color: #4E7690; }
+/* 样式属性 .sit-svg { cursor：动作要素 */
 .sit-svg { cursor: grab; touch-action: none; }
+/* 样式属性 .sit-svg.panning { cursor：定义组件外观与布局表现 */
 .sit-svg.panning { cursor: grabbing; }
+/* 样式属性 .sit-hit { pointer-events：定义组件外观与布局表现 */
 .sit-hit { pointer-events: all; cursor: pointer; }
+/* 样式属性 .sit-node.is-sel { cursor：节点 */
 .sit-node.is-sel { cursor: pointer; }
 
 /* ===== 本体图谱结构（基础本体 L0 / 领域本体 L1） ===== */
 .ontograph { border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; background: var(--color-surface-muted); }
+/* 样式属性 .ontograph-bar { display：数据条目 */
 .ontograph-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 12px;
+  /* 样式属性 background：定义组件外观与布局表现 */
   background: var(--color-surface); border-bottom: 1px solid var(--color-border-soft); font-size: var(--text-xs); }
+/* 样式属性 .ontograph-stat { color：定义组件外观与布局表现 */
 .ontograph-stat { color: var(--color-muted); }
+/* 样式属性 .ontograph-stat b { color：定义组件外观与布局表现 */
 .ontograph-stat b { color: var(--color-accent); font-family: var(--font-mono); }
+/* 样式属性 .ontograph-check { display：数据条目 */
 .ontograph-check { display: inline-flex; align-items: center; gap: 5px; color: var(--color-muted); cursor: pointer; }
+/* 样式属性 .ontograph-legend { display：数据条目 */
 .ontograph-legend { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-left: auto; color: var(--color-meta); }
+/* 样式属性 .ontograph-legend span { display：数据条目 */
 .ontograph-legend span { display: inline-flex; align-items: center; gap: 4px; }
+/* 样式属性 .ontograph-legend i { width：定义组件外观与布局表现 */
 .ontograph-legend i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+/* 样式属性 .ontograph-tools { display：定义组件外观与布局表现 */
 .ontograph-tools { display: inline-flex; gap: 4px; }
+/* 样式属性 .ontograph-stage { width：定义组件外观与布局表现 */
 .ontograph-stage { width: 100%; height: 520px; overflow: hidden; }
+/* 样式属性 .ontograph-svg { width：定义组件外观与布局表现 */
 .ontograph-svg { width: 100%; height: 100%; display: block; }
+/* 样式属性 .ontograph-detail { padding：定义组件外观与布局表现 */
 .ontograph-detail { padding: 10px 14px; border-top: 1px solid var(--color-border-soft); background: var(--color-surface); font-size: var(--text-sm); }
+/* 样式属性 .ontograph-detail-grid { display：模板 */
 .ontograph-detail-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(210px,1fr)); gap: 6px 16px; margin-top: 8px; }
+/* 样式属性 .ontograph-detail-grid > div { display：定义组件外观与布局表现 */
 .ontograph-detail-grid > div { display: flex; gap: 8px; border-bottom: 1px solid var(--color-border-soft); padding-bottom: 3px; min-width: 0; }
+/* 样式属性 .ontograph-detail-grid > div span：定义组件外观与布局表现 */
 .ontograph-detail-grid > div span:first-child { color: var(--color-meta); min-width: 68px; }
+/* 样式属性 .ontograph-detail-grid > div span：定义组件外观与布局表现 */
 .ontograph-detail-grid > div span:last-child { color: var(--color-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

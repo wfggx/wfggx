@@ -11,4 +11,5 @@ ALTER TABLE translation ADD COLUMN degraded_from TEXT NOT NULL DEFAULT '[]';
 -- 生成所用模型名（rule=builtin-dict；ollama=qwen2.5；cloud=具体模型）
 ALTER TABLE translation ADD COLUMN model TEXT;
 
+-- CREATE INDEX：译文，执行数据库结构或数据变更
 CREATE INDEX IF NOT EXISTS idx_translation_channel ON translation(channel);

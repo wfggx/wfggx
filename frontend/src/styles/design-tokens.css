@@ -5,41 +5,69 @@
  * 组件内禁止裸 hex，一律引用本文件变量
  */
 
+/* 样式属性 ：定义组件外观与布局表现 */
 :root {
   /* ---------- Color: A1 identity ---------- */
   --color-bg: #070B12;
+  /* 样式属性 --color-surface：定义组件外观与布局表现 */
   --color-surface: #0C1320;
+  /* 样式属性 --color-fg：定义组件外观与布局表现 */
   --color-fg: #E8EFF7;
+  /* 样式属性 --color-muted：定义组件外观与布局表现 */
   --color-muted: #8898AC;
+  /* 样式属性 --color-border：定义组件外观与布局表现 */
   --color-border: #1E2C42;
+  /* 样式属性 --color-accent：定义组件外观与布局表现 */
   --color-accent: #38BDF8;
+  /* 样式属性 --color-signal：定义组件外观与布局表现 */
   --color-signal: #F5B642;
+  /* 样式属性 --font-display：定义组件外观与布局表现 */
   --font-display: 'Barlow', 'Noto Sans SC', sans-serif;
+  /* 样式属性 --font-body：请求体 */
   --font-body: 'Inter', 'Noto Sans SC', sans-serif;
 
   /* ---------- 全局科技背景：深蓝径向光晕 + 细网格 ---------- */
   --app-glow-a: rgba(20, 70, 105, .30);
+  /* 样式属性 --app-glow-b：定义组件外观与布局表现 */
   --app-glow-b: rgba(12, 48, 72, .18);
+  /* 样式属性 --app-grid-line：定义组件外观与布局表现 */
   --app-grid-line: rgba(56, 189, 248, .045);
 
   /* ---------- Color: A2 / B-slot ---------- */
   --color-surface-muted: #0A101C;
+  /* 样式属性 --color-surface-raised：定义组件外观与布局表现 */
   --color-surface-raised: #131C2E;
+  /* 样式属性 --color-surface-overlay：定义组件外观与布局表现 */
   --color-surface-overlay: #1A2438;
+  /* 样式属性 --color-fg-2：定义组件外观与布局表现 */
   --color-fg-2: #B6C4D4;
+  /* 样式属性 --color-meta：定义组件外观与布局表现 */
   --color-meta: #778AA3;
+  /* 样式属性 --color-border-strong：定义组件外观与布局表现 */
   --color-border-strong: #2E4059;
+  /* 样式属性 --color-border-soft：定义组件外观与布局表现 */
   --color-border-soft: #162134;
+  /* 样式属性 --color-accent-hover：定义组件外观与布局表现 */
   --color-accent-hover: #7DD3FC;
+  /* 样式属性 --color-accent-active：定义组件外观与布局表现 */
   --color-accent-active: #0EA5E9;
+  /* 样式属性 --color-accent-on：定义组件外观与布局表现 */
   --color-accent-on: #04121C;
+  /* 样式属性 --color-accent-soft：定义组件外观与布局表现 */
   --color-accent-soft: #0E2A3D;
+  /* 样式属性 --color-signal-soft：定义组件外观与布局表现 */
   --color-signal-soft: #33280F;
+  /* 样式属性 --color-success：定义组件外观与布局表现 */
   --color-success: #34D399;
+  /* 样式属性 --color-warn：定义组件外观与布局表现 */
   --color-warn: #F5B642;
+  /* 样式属性 --color-danger：定义组件外观与布局表现 */
   --color-danger: #F87171;
+  /* 样式属性 --color-info：定义组件外观与布局表现 */
   --color-info: #38BDF8;
+  /* 样式属性 --color-data-primary：定义组件外观与布局表现 */
   --color-data-primary: #E8EFF7;
+  /* 样式属性 --color-data-secondary：定义组件外观与布局表现 */
   --color-data-secondary: #B6C4D4;
 
   /* ---------- Font ---------- */
@@ -53,180 +81,306 @@
   --text-2xl: 1.5rem;       /* 24px */
   --text-3xl: 2rem;         /* 32px */
   --text-4xl: 2.5rem;       /* 40px */
+  /* 样式属性 --weight-regular：定义组件外观与布局表现 */
   --weight-regular: 400;
+  /* 样式属性 --weight-medium：定义组件外观与布局表现 */
   --weight-medium: 510;
+  /* 样式属性 --weight-semibold：定义组件外观与布局表现 */
   --weight-semibold: 590;
+  /* 样式属性 --leading-body：请求体 */
   --leading-body: 1.6;
+  /* 样式属性 --leading-tight：定义组件外观与布局表现 */
   --leading-tight: 1.25;
+  /* 样式属性 --tracking-body：请求体 */
   --tracking-body: 0.01em;
+  /* 样式属性 --tracking-caps：定义组件外观与布局表现 */
   --tracking-caps: 0.08em;
+  /* 样式属性 --tracking-display：定义组件外观与布局表现 */
   --tracking-display: -0.015em;
 
   /* ---------- Space: 4px grid ---------- */
   --space-1: 4px;
+  /* 样式属性 --space-2：定义组件外观与布局表现 */
   --space-2: 8px;
+  /* 样式属性 --space-3：定义组件外观与布局表现 */
   --space-3: 12px;
+  /* 样式属性 --space-4：定义组件外观与布局表现 */
   --space-4: 16px;
+  /* 样式属性 --space-5：定义组件外观与布局表现 */
   --space-5: 20px;
+  /* 样式属性 --space-6：定义组件外观与布局表现 */
   --space-6: 24px;
+  /* 样式属性 --space-8：定义组件外观与布局表现 */
   --space-8: 32px;
+  /* 样式属性 --space-10：定义组件外观与布局表现 */
   --space-10: 40px;
+  /* 样式属性 --space-12：定义组件外观与布局表现 */
   --space-12: 48px;
+  /* 样式属性 --space-16：定义组件外观与布局表现 */
   --space-16: 64px;
 
   /* ---------- Radius ---------- */
   --radius-none: 0;
+  /* 样式属性 --radius-sm：定义组件外观与布局表现 */
   --radius-sm: 4px;
+  /* 样式属性 --radius-md：定义组件外观与布局表现 */
   --radius-md: 8px;
+  /* 样式属性 --radius-lg：定义组件外观与布局表现 */
   --radius-lg: 12px;
+  /* 样式属性 --radius-pill：定义组件外观与布局表现 */
   --radius-pill: 9999px;
 
   /* ---------- Shadow / Elevation ---------- */
   --shadow-flat: none;
+  /* 样式属性 --shadow-ring：定义组件外观与布局表现 */
   --shadow-ring: 0 0 0 1px #1E2C42;
+  /* 样式属性 --shadow-raised：定义组件外观与布局表现 */
   --shadow-raised: 0 8px 24px rgba(2, 6, 16, 0.55);
+  /* 样式属性 --shadow-focus：定义组件外观与布局表现 */
   --shadow-focus: 0 0 0 2px #070B12, 0 0 0 4px rgba(56, 189, 248, 0.55);
 
   /* ---------- Motion ---------- */
   --motion-instant: 80ms;
+  /* 样式属性 --motion-fast：定义组件外观与布局表现 */
   --motion-fast: 150ms;
+  /* 样式属性 --motion-base：定义组件外观与布局表现 */
   --motion-base: 220ms;
+  /* 样式属性 --motion-slow：定义组件外观与布局表现 */
   --motion-slow: 320ms;
+  /* 样式属性 --ease-standard：标准 */
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  /* 样式属性 --ease-out：定义组件外观与布局表现 */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
   /* ---------- z-index ---------- */
   --z-base: 0;
+  /* 样式属性 --z-sticky：定义组件外观与布局表现 */
   --z-sticky: 100;
+  /* 样式属性 --z-dropdown：定义组件外观与布局表现 */
   --z-dropdown: 1000;
+  /* 样式属性 --z-modal：定义组件外观与布局表现 */
   --z-modal: 1200;
+  /* 样式属性 --z-toast：轻提示 */
   --z-toast: 1300;
 
   /* ---------- Graph: node semantics ---------- */
   --graph-node-base-group: #38BDF8;
+  /* 样式属性 --graph-node-base-relation：关系、图谱、节点 */
   --graph-node-base-relation: #7DD3FC;
+  /* 样式属性 --graph-node-domain-template：模板、领域来源、图谱、节点 */
   --graph-node-domain-template: #F5B642;
+  /* 样式属性 --graph-node-instance：知识实例、图谱、节点 */
   --graph-node-instance: #5EEAD4;
+  /* 样式属性 --graph-node-evidence：证据锚点、图谱、节点 */
   --graph-node-evidence: #A5B4C8;
+  /* 样式属性 --graph-node-generic：图谱、节点 */
   --graph-node-generic: #6E8199;
 
   /* ---------- Graph: edge semantics ---------- */
   --graph-edge-inherit: #F5B642;
+  /* 样式属性 --graph-edge-extend：图谱、边 */
   --graph-edge-extend: #FCD34D;
+  /* 样式属性 --graph-edge-membership：图谱、边 */
   --graph-edge-membership: #4A6FA5;
+  /* 样式属性 --graph-edge-semantic：图谱、边 */
   --graph-edge-semantic: #4A6FA5;
+  /* 样式属性 --graph-edge-instance：知识实例、图谱、边 */
   --graph-edge-instance: #5478A3;
+  /* 样式属性 --graph-edge-trace：图谱、边 */
   --graph-edge-trace: #778AA3;
+  /* 样式属性 --graph-edge-inferred：图谱、边 */
   --graph-edge-inferred: #6E8199;
+  /* 样式属性 --graph-edge-focus：图谱、边 */
   --graph-edge-focus: #E8EFF7;
 
   /* ---------- Graph: geometry & focus ---------- */
   --graph-width-thin: 1px;
+  /* 样式属性 --graph-width-normal：图谱 */
   --graph-width-normal: 1.5px;
+  /* 样式属性 --graph-width-strong：图谱 */
   --graph-width-strong: 2.5px;
+  /* 样式属性 --graph-width-flow：图谱 */
   --graph-width-flow: 4px;
+  /* 样式属性 --graph-opacity-focused：图谱 */
   --graph-opacity-focused: 1;
+  /* 样式属性 --graph-opacity-related：图谱 */
   --graph-opacity-related: 0.85;
+  /* 样式属性 --graph-opacity-dimmed：图谱 */
   --graph-opacity-dimmed: 0.14;
+  /* 样式属性 --graph-grid：图谱 */
   --graph-grid: #101A2B;
+  /* 样式属性 --graph-halo：图谱 */
   --graph-halo: rgba(56, 189, 248, 0.18);
 
   /* ---------- Base element defaults ---------- */
   color-scheme: dark;
+  /* 样式属性 font-family：请求体 */
   font-family: var(--font-body);
+  /* 样式属性 font-size：定义组件外观与布局表现 */
   font-size: var(--text-base);
+  /* 样式属性 line-height：请求体 */
   line-height: var(--leading-body);
+  /* 样式属性 letter-spacing：请求体 */
   letter-spacing: var(--tracking-body);
+  /* 样式属性 background-color：定义组件外观与布局表现 */
   background-color: var(--color-bg);
+  /* 样式属性 color：定义组件外观与布局表现 */
   color: var(--color-fg);
 }
 
 /* ---------- 数字可读性：所有数字/代号/计数共用 ---------- */
 .numeric,
+/* 样式属性 [data-numeric] {：定义组件外观与布局表现 */
 [data-numeric] {
+  /* 样式属性 font-family：定义组件外观与布局表现 */
   font-family: var(--font-mono);
+  /* 样式属性 font-variant-numeric：定义组件外观与布局表现 */
   font-variant-numeric: tabular-nums;
+  /* 样式属性 color：定义组件外观与布局表现 */
   color: var(--color-data-primary);
 }
 
 /* ---------- 焦点环：禁止移除 ---------- */
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  /* 样式属性 outline：定义组件外观与布局表现 */
   outline: none;
+  /* 样式属性 box-shadow：定义组件外观与布局表现 */
   box-shadow: var(--shadow-focus);
 }
 
 /* ---------- 浅色主题：独立语义映射，非反色 ---------- */
 :root[data-theme='light'] {
+  /* 样式属性 color-scheme：定义组件外观与布局表现 */
   color-scheme: light;
 
+  /* 样式属性 --color-bg：定义组件外观与布局表现 */
   --color-bg: #F7F9FC;
+  /* 样式属性 --color-surface：定义组件外观与布局表现 */
   --color-surface: #FFFFFF;
+  /* 样式属性 --color-surface-muted：定义组件外观与布局表现 */
   --color-surface-muted: #F1F5F9;
+  /* 样式属性 --color-surface-raised：定义组件外观与布局表现 */
   --color-surface-raised: #FFFFFF;
+  /* 样式属性 --color-surface-overlay：定义组件外观与布局表现 */
   --color-surface-overlay: #FFFFFF;
+  /* 样式属性 --color-fg：定义组件外观与布局表现 */
   --color-fg: #16202E;
+  /* 样式属性 --color-fg-2：定义组件外观与布局表现 */
   --color-fg-2: #3B4A5E;
+  /* 样式属性 --color-muted：定义组件外观与布局表现 */
   --color-muted: #5C6B7F;
+  /* 样式属性 --color-meta：定义组件外观与布局表现 */
   --color-meta: #718096;
+  /* 样式属性 --color-border：定义组件外观与布局表现 */
   --color-border: #DCE3EC;
+  /* 样式属性 --color-border-strong：定义组件外观与布局表现 */
   --color-border-strong: #B9C5D3;
+  /* 样式属性 --color-border-soft：定义组件外观与布局表现 */
   --color-border-soft: #EEF2F6;
+  /* 样式属性 --color-accent：定义组件外观与布局表现 */
   --color-accent: #0369A1;
+  /* 样式属性 --color-accent-hover：定义组件外观与布局表现 */
   --color-accent-hover: #075985;
+  /* 样式属性 --color-accent-active：定义组件外观与布局表现 */
   --color-accent-active: #0C4A6E;
+  /* 样式属性 --color-accent-on：定义组件外观与布局表现 */
   --color-accent-on: #FFFFFF;
+  /* 样式属性 --color-accent-soft：定义组件外观与布局表现 */
   --color-accent-soft: #E0F2FE;
+  /* 样式属性 --color-signal：定义组件外观与布局表现 */
   --color-signal: #92610B;
+  /* 样式属性 --color-signal-soft：定义组件外观与布局表现 */
   --color-signal-soft: #FEF3C7;
+  /* 样式属性 --color-success：定义组件外观与布局表现 */
   --color-success: #047857;
+  /* 样式属性 --color-warn：定义组件外观与布局表现 */
   --color-warn: #B45309;
+  /* 样式属性 --color-danger：定义组件外观与布局表现 */
   --color-danger: #B91C1C;
+  /* 样式属性 --color-info：定义组件外观与布局表现 */
   --color-info: #0369A1;
+  /* 样式属性 --color-data-primary：定义组件外观与布局表现 */
   --color-data-primary: #111C2B;
+  /* 样式属性 --color-data-secondary：定义组件外观与布局表现 */
   --color-data-secondary: #334155;
 
+  /* 样式属性 --shadow-ring：定义组件外观与布局表现 */
   --shadow-ring: 0 0 0 1px #DCE3EC;
+  /* 样式属性 --shadow-raised：定义组件外观与布局表现 */
   --shadow-raised: 0 8px 24px rgba(15, 23, 42, 0.12);
+  /* 样式属性 --shadow-focus：定义组件外观与布局表现 */
   --shadow-focus: 0 0 0 2px #F7F9FC, 0 0 0 4px rgba(3, 105, 161, 0.5);
+  /* 样式属性 --leading-body：请求体 */
   --leading-body: 1.5;
 
+  /* 样式属性 --graph-node-base-group：图谱、节点 */
   --graph-node-base-group: #0369A1;
+  /* 样式属性 --graph-node-base-relation：关系、图谱、节点 */
   --graph-node-base-relation: #0E7490;
+  /* 样式属性 --graph-node-domain-template：模板、领域来源、图谱、节点 */
   --graph-node-domain-template: #92610B;
+  /* 样式属性 --graph-node-instance：知识实例、图谱、节点 */
   --graph-node-instance: #0F766E;
+  /* 样式属性 --graph-node-evidence：证据锚点、图谱、节点 */
   --graph-node-evidence: #475569;
+  /* 样式属性 --graph-node-generic：图谱、节点 */
   --graph-node-generic: #64748B;
+  /* 样式属性 --graph-edge-inherit：图谱、边 */
   --graph-edge-inherit: #92610B;
+  /* 样式属性 --graph-edge-extend：图谱、边 */
   --graph-edge-extend: #A16207;
+  /* 样式属性 --graph-edge-membership：图谱、边 */
   --graph-edge-membership: #64748B;
+  /* 样式属性 --graph-edge-semantic：图谱、边 */
   --graph-edge-semantic: #475569;
+  /* 样式属性 --graph-edge-instance：知识实例、图谱、边 */
   --graph-edge-instance: #0369A1;
+  /* 样式属性 --graph-edge-trace：图谱、边 */
   --graph-edge-trace: #64748B;
+  /* 样式属性 --graph-edge-inferred：图谱、边 */
   --graph-edge-inferred: #94A3B8;
+  /* 样式属性 --graph-edge-focus：图谱、边 */
   --graph-edge-focus: #0F172A;
+  /* 样式属性 --graph-grid：图谱 */
   --graph-grid: #E2E8F0;
+  /* 样式属性 --graph-halo：图谱 */
   --graph-halo: rgba(3, 105, 161, 0.14);
 
+  /* 样式属性 --app-glow-a：定义组件外观与布局表现 */
   --app-glow-a: rgba(3, 105, 161, .08);
+  /* 样式属性 --app-glow-b：定义组件外观与布局表现 */
   --app-glow-b: rgba(3, 105, 161, .05);
+  /* 样式属性 --app-grid-line：定义组件外观与布局表现 */
   --app-grid-line: rgba(3, 105, 161, .05);
 }
 
 /* ---------- 减少动效：尊重系统设置 ---------- */
 @media (prefers-reduced-motion: reduce) {
+  /* 样式属性 ：定义组件外观与布局表现 */
   :root {
+    /* 样式属性 --motion-instant：定义组件外观与布局表现 */
     --motion-instant: 0.01ms;
+    /* 样式属性 --motion-fast：定义组件外观与布局表现 */
     --motion-fast: 0.01ms;
+    /* 样式属性 --motion-base：定义组件外观与布局表现 */
     --motion-base: 0.01ms;
+    /* 样式属性 --motion-slow：定义组件外观与布局表现 */
     --motion-slow: 0.01ms;
   }
 
+  /* 样式属性 *,：定义组件外观与布局表现 */
   *,
+  /* 样式属性 *：定义组件外观与布局表现 */
   *::before,
+  /* 样式属性 *：定义组件外观与布局表现 */
   *::after {
+    /* 样式属性 animation-duration：定义组件外观与布局表现 */
     animation-duration: 0.01ms !important;
+    /* 样式属性 animation-iteration-count：定义组件外观与布局表现 */
     animation-iteration-count: 1 !important;
+    /* 样式属性 transition-duration：定义组件外观与布局表现 */
     transition-duration: 0.01ms !important;
+    /* 样式属性 scroll-behavior：定义组件外观与布局表现 */
     scroll-behavior: auto !important;
   }
 }

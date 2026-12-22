@@ -1,79 +1,79 @@
 """视图服务（M4）：视角/视图列表、视图投影（gap 三件套）、蓝图。"""
-from __future__ import annotations
+from __future__ import annotations  # 引入 __future__：提供本模块所需的基础能力
 
-import json
+import json  # 引入 json：提供本模块所需的基础能力
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session  # 引入 sqlalchemy.orm：提供本模块所需的基础能力
 
-from app.core.errors import NotFoundError
-from app.infrastructure.repositories import view_repo
-
-
-def viewpoints(db: Session) -> list[dict]:
-    return [{
-        "id": r["id"], "code": r["code"],
-        "nameZh": r["name_zh"], "nameEn": r["name_en"],
-    } for r in view_repo.list_viewpoints(db)]
+from app.core.errors import NotFoundError  # 引入 app.core.errors：提供本模块所需的基础能力
+from app.infrastructure.repositories import view_repo  # 引入 app.infrastructure.repositories：提供本模块所需的基础能力
 
 
-def views(db: Session, viewpoint_id: int | None, coverage: str | None) -> list[dict]:
-    return [{
-        "code": r["code"], "viewpointId": r["viewpoint_id"],
-        "nameZh": r["name_zh"], "definition": r["definition"],
-        "questionZh": r["question_zh"], "coverage": r["coverage"],
-        "coverageLabel": r["coverage_label"], "kind": r["kind"],
-        "whyGap": r.get("why_gap"), "needSource": r.get("need_source"),
-        "related": r.get("related"),
-    } for r in view_repo.list_views(db, viewpoint_id, coverage)]
+def viewpoints(db: Session) -> list[dict]: # 调用 viewpoints：执行对应业务步骤
+    return [{ # 返回当前计算或渲染结果
+        "id": r["id"], "code": r["code"],  # 处理编码
+        "nameZh": r["name_zh"], "nameEn": r["name_en"], # 映射 nameZh → r["name_zh"], "nameEn": r["name_en"]，用于筛选与中文展示
+    } for r in view_repo.list_viewpoints(db)] # 调用 list_viewpoints：执行对应业务步骤
 
 
-def view_rows(db: Session, code: str, max_clearance: int) -> dict:
+def views(db: Session, viewpoint_id: int | None, coverage: str | None) -> list[dict]: # 调用 views：执行对应业务步骤
+    return [{ # 返回当前计算或渲染结果
+        "code": r["code"], "viewpointId": r["viewpoint_id"],  # 处理编码
+        "nameZh": r["name_zh"], "definition": r["definition"],  # 处理权威定义
+        "questionZh": r["question_zh"], "coverage": r["coverage"], # 映射 questionZh → r["question_zh"], "coverage": r["coverage"]，用于筛选与中文展示
+        "coverageLabel": r["coverage_label"], "kind": r["kind"], # 映射 coverageLabel → r["coverage_label"], "kind": r["kind"]，用于筛选与中文展示
+        "whyGap": r.get("why_gap"), "needSource": r.get("need_source"), # 映射 whyGap → r.get("why_gap"), "needSource": r.get("need_source")，用于筛选与中文展示
+        "related": r.get("related"), # 映射 related → r.get("related")，用于筛选与中文展示
+    } for r in view_repo.list_views(db, viewpoint_id, coverage)] # 调用 list_views：执行对应业务步骤
+
+
+def view_rows(db: Session, code: str, max_clearance: int) -> dict:  # 定义 view_rows：最高密级权限、编码
     """视图投影；gap 视图返回空 rows + 三件套说明。"""
-    view = view_repo.get_view(db, code)
-    if not view:
-        raise NotFoundError("视图不存在")
-    cap = view.get("cap") or 60
-    rows = view_repo.view_rows(db, code, max_clearance, cap)
-    gap_notice = None
-    if view["coverage"] == "gap":
-        gap_notice = {
-            "whyGap": view.get("why_gap") or "",
-            "needSource": view.get("need_source") or "",
-            "related": view.get("related") or "",
+    view = view_repo.get_view(db, code)  # 设定 视图：编码
+    if not view:  # 条件判定：视图，命中后进入对应处理分支
+        raise NotFoundError("视图不存在")  # 抛出异常：NotFoundError("视图不存在")，中止当前流程并向上层传播
+    cap = view.get("cap") or 60  # 设定 cap：视图
+    rows = view_repo.view_rows(db, code, max_clearance, cap)  # 设定 rows：最高密级权限、编码
+    gap_notice = None # 设定 gap_notice：保存当前步骤处理结果
+    if view["coverage"] == "gap":  # 条件判定：视图，命中后进入对应处理分支
+        gap_notice = { # 设定 gap_notice：保存当前步骤处理结果
+            "whyGap": view.get("why_gap") or "",  # 处理视图
+            "needSource": view.get("need_source") or "",  # 处理视图
+            "related": view.get("related") or "",  # 处理视图
         }
         rows = []  # gap 视图无数据投影
-    return {
-        "viewCode": code,
-        "coverage": view["coverage"],
-        "rows": [{
-            "id": r["id"], "label": r["label"],
-            "ontologyNodeId": r["ontology_node_id"], "layer": r["layer"],
-            "classification": r["classification"],
-            "lifecycleState": r["lifecycle_state"], "confidence": r["confidence"],
-        } for r in rows],
-        "gapNotice": gap_notice,
+    return { # 返回当前计算或渲染结果
+        "viewCode": code,  # 处理编码
+        "coverage": view["coverage"],  # 处理视图
+        "rows": [{ # 映射 rows → [{，用于筛选与中文展示
+            "id": r["id"], "label": r["label"],  # 处理中文字段标签映射
+            "ontologyNodeId": r["ontology_node_id"], "layer": r["layer"],  # 处理本体节点锚点、本体层级
+            "classification": r["classification"],  # 处理密级
+            "lifecycleState": r["lifecycle_state"], "confidence": r["confidence"],  # 处理置信度
+        } for r in rows], # 按业务契约完成当前步骤处理
+        "gapNotice": gap_notice, # 映射 gapNotice → gap_notice，用于筛选与中文展示
     }
 
 
-def get_blueprint(db: Session, code: str) -> dict:
-    view = view_repo.get_view(db, code)
-    if not view:
-        raise NotFoundError("视图不存在")
-    row = view_repo.get_blueprint(db, code)
-    return {
-        "viewCode": code,
-        "blueprint": json.loads(row["blueprint_json"]) if row else {},
-        "status": row["status"] if row else "draft",
+def get_blueprint(db: Session, code: str) -> dict:  # 定义 get_blueprint：编码
+    view = view_repo.get_view(db, code)  # 设定 视图：编码
+    if not view:  # 条件判定：视图，命中后进入对应处理分支
+        raise NotFoundError("视图不存在")  # 抛出异常：NotFoundError("视图不存在")，中止当前流程并向上层传播
+    row = view_repo.get_blueprint(db, code)  # 设定 row：编码
+    return { # 返回当前计算或渲染结果
+        "viewCode": code,  # 处理编码
+        "blueprint": json.loads(row["blueprint_json"]) if row else {}, # 映射 blueprint → json.loads(row["blueprint_json"]) if row else {}，用于筛选与中文展示
+        "status": row["status"] if row else "draft",  # 处理状态、草稿
     }
 
 
-def put_blueprint(db: Session, code: str, blueprint: dict, status: str) -> dict:
-    view = view_repo.get_view(db, code)
-    if not view:
-        raise NotFoundError("视图不存在")
-    row = view_repo.put_blueprint(db, code, blueprint, status)
-    return {
-        "viewCode": code,
-        "blueprint": json.loads(row["blueprint_json"]),
-        "status": row["status"],
+def put_blueprint(db: Session, code: str, blueprint: dict, status: str) -> dict:  # 定义 put_blueprint：状态、编码
+    view = view_repo.get_view(db, code)  # 设定 视图：编码
+    if not view:  # 条件判定：视图，命中后进入对应处理分支
+        raise NotFoundError("视图不存在")  # 抛出异常：NotFoundError("视图不存在")，中止当前流程并向上层传播
+    row = view_repo.put_blueprint(db, code, blueprint, status)  # 设定 row：状态、编码
+    return { # 返回当前计算或渲染结果
+        "viewCode": code,  # 处理编码
+        "blueprint": json.loads(row["blueprint_json"]), # 映射 blueprint → json.loads(row["blueprint_json"])，用于筛选与中文展示
+        "status": row["status"],  # 处理状态
     }

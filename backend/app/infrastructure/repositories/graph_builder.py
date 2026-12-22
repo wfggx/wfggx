@@ -2,278 +2,278 @@
 
 只依赖 db 与入参，无跨函数状态；供 graph_repo 调用，便于单测与复用。
 """
-from __future__ import annotations
+from __future__ import annotations  # 引入 __future__：提供本模块所需的基础能力
 
-import json
-from typing import Any
+import json  # 引入 json：提供本模块所需的基础能力
+from typing import Any  # 引入 typing：提供本模块所需的基础能力
 
-from sqlalchemy import text
-from sqlalchemy.orm import Session
+from sqlalchemy import text  # 引入 sqlalchemy：提供本模块所需的基础能力
+from sqlalchemy.orm import Session  # 引入 sqlalchemy.orm：提供本模块所需的基础能力
 
 
-def _json_loads(value: Any, default: Any) -> Any:
-    try:
-        return json.loads(value or "[]")
-    except (ValueError, TypeError):
-        return default
+def _json_loads(value: Any, default: Any) -> Any: # 调用 _json_loads：执行对应业务步骤
+    try:  # 进入异常保护块，捕获下游依赖或数据异常
+        return json.loads(value or "[]") # 调用 loads：解析 JSON 文本为对象
+    except (ValueError, TypeError):  # 捕获异常：执行降级或返回明确错误，保证故障可解释
+        return default # 返回当前计算或渲染结果
 
 
 # ---------------- 节点装配 ----------------
 
-def add_task_nodes(nodes: dict[str, dict], task_rows: list) -> dict[str, int]:
-    task_ids: dict[str, int] = {}
-    for r in task_rows:
-        key = f"task:{r['task_code']}"
-        if r.get("node_id"):
-            task_ids[r["task_code"]] = int(r["node_id"])
-        nodes[key] = {
-            "id": key, "kind": "task", "refId": int(r["node_id"] or 0),
-            "label": r["title_zh"] or r["title_en"], "labelEn": r["title_en"],
-            "taskCode": r["task_code"], "parentCode": r["parent_code"],
-            "layer": f"L{r['level']}", "dataGroup": "Task",
-            "semanticRoles": _json_loads(r.get("semantic_roles_json"), []),
+def add_task_nodes(nodes: dict[str, dict], task_rows: list) -> dict[str, int]: # 调用 add_task_nodes：执行对应业务步骤
+    task_ids: dict[str, int] = {} # 接口入参 task_ids，由调用方按契约传入
+    for r in task_rows:  # 遍历处理：r in task_rows:，逐项执行下方逻辑
+        key = f"task:{r['task_code']}"  # 设定 key：ART 任务码、任务要素
+        if r.get("node_id"):  # 条件判定：r.get("node_id"):，命中后进入对应处理分支
+            task_ids[r["task_code"]] = int(r["node_id"])  # 设定 ART 任务码：ART 任务码
+        nodes[key] = { # 传入 nodes[key] 参数
+            "id": key, "kind": "task", "refId": int(r["node_id"] or 0),  # 处理任务要素
+            "label": r["title_zh"] or r["title_en"], "labelEn": r["title_en"],  # 处理英文标签、中文字段标签映射
+            "taskCode": r["task_code"], "parentCode": r["parent_code"],  # 处理ART 任务码
+            "layer": f"L{r['level']}", "dataGroup": "Task",  # 处理DM2 数据组、本体层级
+            "semanticRoles": _json_loads(r.get("semantic_roles_json"), []), # 映射 semanticRoles → _json_loads(r.get("semantic_roles_json"), [])，用于筛选与中文展示
         }
-    return task_ids
+    return task_ids # 返回当前计算或渲染结果
 
 
-def add_task_hierarchy_edges(edges: list[dict], task_rows: list, task_ids: dict[str, int]) -> None:
-    for code, parent in [(r["task_code"], r["parent_code"]) for r in task_rows]:
-        if parent and parent in task_ids:
-            edges.append({
-                "source": f"task:{parent}", "target": f"task:{code}",
-                "relation": "subtask_of", "type": "task_hierarchy",
+def add_task_hierarchy_edges(edges: list[dict], task_rows: list, task_ids: dict[str, int]) -> None: # 调用 add_task_hierarchy_edges：执行对应业务步骤
+    for code, parent in [(r["task_code"], r["parent_code"]) for r in task_rows]:  # 遍历处理：ART 任务码、编码，逐项执行下方逻辑
+        if parent and parent in task_ids:  # 条件判定：parent and parent in task_ids:，命中后进入对应处理分支
+            edges.append({ # 调用 append：追加条目到集合
+                "source": f"task:{parent}", "target": f"task:{code}",  # 处理编码、任务要素
+                "relation": "subtask_of", "type": "task_hierarchy",  # 处理关系
             })
 
 
-def add_ontology_nodes(nodes: dict[str, dict], onodes: list) -> None:
-    for r in onodes:
-        d = dict(r)
-        key = f"o:{d['id']}"
-        if key in nodes:
-            continue
-        nodes[key] = {
-            "id": key, "kind": "ontology", "refId": d["id"],
-            "label": d.get("label_zh") or d.get("code") or "", "labelEn": d.get("label_en"),
-            "layer": d["layer"], "dataGroup": d.get("data_group"),
-            "semanticRole": d.get("semantic_role"), "frozen": bool(d.get("frozen")),
+def add_ontology_nodes(nodes: dict[str, dict], onodes: list) -> None: # 调用 add_ontology_nodes：执行对应业务步骤
+    for r in onodes:  # 遍历处理：r in onodes:，逐项执行下方逻辑
+        d = dict(r) # 调用 dict：执行对应业务步骤
+        key = f"o:{d['id']}" # 设定 key：保存当前步骤处理结果
+        if key in nodes:  # 条件判定：key in nodes:，命中后进入对应处理分支
+            continue # 按业务契约完成当前步骤处理
+        nodes[key] = { # 传入 nodes[key] 参数
+            "id": key, "kind": "ontology", "refId": d["id"], # 映射 id → key, "kind": "ontology", "refId": d["id"]，用于筛选与中文展示
+            "label": d.get("label_zh") or d.get("code") or "", "labelEn": d.get("label_en"),  # 处理中文标签、英文标签、中文字段标签映射、编码
+            "layer": d["layer"], "dataGroup": d.get("data_group"),  # 处理DM2 数据组、本体层级
+            "semanticRole": d.get("semantic_role"), "frozen": bool(d.get("frozen")),  # 处理语义角色码、冻结不可编辑
         }
 
 
-def add_ontology_edges(edges: list[dict], oedges: list) -> None:
-    for e in oedges:
-        edges.append({
-            "source": f"o:{e['source_id']}", "target": f"o:{e['target_id']}",
-            "relation": e["relation_code"], "type": "ontology",
-            "implStatus": e["impl_status"],
+def add_ontology_edges(edges: list[dict], oedges: list) -> None: # 调用 add_ontology_edges：执行对应业务步骤
+    for e in oedges:  # 遍历处理：e in oedges:，逐项执行下方逻辑
+        edges.append({ # 调用 append：追加条目到集合
+            "source": f"o:{e['source_id']}", "target": f"o:{e['target_id']}",  # 处理关系起点、关系终点
+            "relation": e["relation_code"], "type": "ontology",  # 处理关系
+            "implStatus": e["impl_status"],  # 处理实现状态
         })
 
 
-def add_task_foundation_edges(edges: list[dict], tmap: list,
-                              task_ids: dict[str, int], nodes: dict[str, dict]) -> None:
-    for r in tmap:
-        src_code = (r[0] or "").replace("ART-", "")
-        if src_code in task_ids and f"o:{r[2]}" in nodes:
-            edges.append({
-                "source": f"task:{src_code}", "target": f"o:{r[2]}",
-                "relation": "maps_to_foundation", "type": "task_foundation",
+def add_task_foundation_edges(edges: list[dict], tmap: list, # 调用 add_task_foundation_edges：执行对应业务步骤
+                              task_ids: dict[str, int], nodes: dict[str, dict]) -> None: # 字段 task_ids，定义数据结构契约
+    for r in tmap:  # 遍历处理：r in tmap:，逐项执行下方逻辑
+        src_code = (r[0] or "").replace("ART-", "") # 调用 replace：执行对应业务步骤
+        if src_code in task_ids and f"o:{r[2]}" in nodes:  # 条件判定：src_code in task_ids and f"o:{r[2]}" in nodes，命中后进入对应处理分支
+            edges.append({ # 调用 append：追加条目到集合
+                "source": f"task:{src_code}", "target": f"o:{r[2]}",  # 处理任务要素
+                "relation": "maps_to_foundation", "type": "task_foundation",  # 处理关系
             })
 
 
-def add_instance_nodes(nodes: dict[str, dict], inst_rows: list, visible_inst: set[int]) -> None:
-    for r in inst_rows:
-        if r["id"] not in visible_inst:
-            continue
-        d = dict(r)
-        key = f"i:{d['id']}"
-        nodes[key] = {
-            "id": key, "kind": "instance", "refId": d["id"], "label": d["label"],
-            "layer": d.get("layer"), "sourceChannel": d["source_channel"],
-            "confidence": d.get("confidence"), "lifecycleState": d.get("lifecycle_state"),
-            "classification": d["classification"], "ontologyNodeId": d.get("ontology_node_id"),
-            "documentId": d.get("document_id"), "documentTitle": d.get("document_title"),
-            "versionNo": d.get("version_no"),
+def add_instance_nodes(nodes: dict[str, dict], inst_rows: list, visible_inst: set[int]) -> None: # 调用 add_instance_nodes：执行对应业务步骤
+    for r in inst_rows:  # 遍历处理：r in inst_rows:，逐项执行下方逻辑
+        if r["id"] not in visible_inst:  # 条件判定：r["id"] not in visible_inst:，命中后进入对应处理分支
+            continue # 按业务契约完成当前步骤处理
+        d = dict(r) # 调用 dict：执行对应业务步骤
+        key = f"i:{d['id']}" # 设定 key：保存当前步骤处理结果
+        nodes[key] = { # 传入 nodes[key] 参数
+            "id": key, "kind": "instance", "refId": d["id"], "label": d["label"],  # 处理知识实例、中文字段标签映射
+            "layer": d.get("layer"), "sourceChannel": d["source_channel"],  # 处理抽取通道、本体层级
+            "confidence": d.get("confidence"), "lifecycleState": d.get("lifecycle_state"),  # 处理置信度
+            "classification": d["classification"], "ontologyNodeId": d.get("ontology_node_id"),  # 处理本体节点锚点、密级
+            "documentId": d.get("document_id"), "documentTitle": d.get("document_title"),  # 处理文档归属、文档标识
+            "versionNo": d.get("version_no"), # 映射 versionNo → d.get("version_no")，用于筛选与中文展示
         }
 
 
-def add_instance_edges(db: Session, edges: list[dict], nodes: dict[str, dict],
-                       visible_inst: set[int], *, include_weak: bool = False) -> None:
+def add_instance_edges(db: Session, edges: list[dict], nodes: dict[str, dict], # 调用 add_instance_edges：执行对应业务步骤
+                       visible_inst: set[int], *, include_weak: bool = False) -> None: # 接口入参 visible_inst，由调用方按契约传入
     # 3) 实例 → 本体节点挂载边
     for r in db.execute(text("SELECT instance_id, ontology_node_id FROM instance_node_link")).all():
-        iid, nid = r[0], r[1]
-        if iid in visible_inst and f"o:{nid}" in nodes:
-            edges.append({
-                "source": f"i:{iid}", "target": f"o:{nid}",
-                "relation": "belongs_to", "type": "instance_ontology",
+        iid, nid = r[0], r[1] # 传入 iid, nid 参数
+        if iid in visible_inst and f"o:{nid}" in nodes:  # 条件判定：iid in visible_inst and f"o:{nid}" in nodes:，命中后进入对应处理分支
+            edges.append({ # 调用 append：追加条目到集合
+                "source": f"i:{iid}", "target": f"o:{nid}", # 映射 source → f"i:{iid}", "target": f"o:{nid}，用于筛选与中文展示
+                "relation": "belongs_to", "type": "instance_ontology",  # 处理关系
             })
     # 4) 主本体归属边
     for key, n in list(nodes.items()):
-        if n.get("kind") == "instance" and n.get("ontologyNodeId"):
-            tk = f"o:{n['ontologyNodeId']}"
-            if tk in nodes:
-                edges.append({
-                    "source": key, "target": tk,
-                    "relation": "instance_of", "type": "instance_ontology",
+        if n.get("kind") == "instance" and n.get("ontologyNodeId"):  # 条件判定：知识实例，命中后进入对应处理分支
+            tk = f"o:{n['ontologyNodeId']}" # 设定 tk：保存当前步骤处理结果
+            if tk in nodes:  # 条件判定：tk in nodes:，命中后进入对应处理分支
+                edges.append({ # 调用 append：追加条目到集合
+                    "source": key, "target": tk, # 映射 source → key, "target": tk，用于筛选与中文展示
+                    "relation": "instance_of", "type": "instance_ontology",  # 处理关系
                 })
     # 4.1) 实例 → 任务领域本体节点边
     for r in db.execute(text("SELECT instance_id,task_code FROM instance_task")).all():
-        iid, code = r[0], r[1]
-        if iid in visible_inst and f"task:{code}" in nodes:
-            edges.append({
-                "source": f"i:{iid}", "target": f"task:{code}",
-                "relation": "instance_of_task", "type": "instance_task",
+        iid, code = r[0], r[1]  # 设定 编码：编码
+        if iid in visible_inst and f"task:{code}" in nodes:  # 条件判定：编码、任务要素，命中后进入对应处理分支
+            edges.append({ # 调用 append：追加条目到集合
+                "source": f"i:{iid}", "target": f"task:{code}",  # 处理编码、任务要素
+                "relation": "instance_of_task", "type": "instance_task",  # 处理关系
             })
     # 4.2) 实例 ↔ 实例 共现语义边（精准度底座）
     # 默认只展示强信号（CO_PARAGRAPH/SAME_TASK）；弱信号 SAME_ONTOLOGY 数量大，
     # 仅在 include_weak=True 时展示，避免默认视图过密（精准度≠堆边数）。
     strong = ("CO_PARAGRAPH", "SAME_TASK")
-    try:
-        for r in db.execute(text(
-            "SELECT source_id,target_id,relation_code,confidence FROM instance_relation"
-        )).all():
-            sid, tid, rel, conf = r[0], r[1], r[2], r[3]
-            if not include_weak and rel not in strong:
-                continue
-            if sid in visible_inst and tid in visible_inst:
-                edges.append({
-                    "source": f"i:{sid}", "target": f"i:{tid}",
-                    "relation": rel, "type": "instance_instance",
-                    "confidence": conf,
+    try:  # 进入异常保护块，捕获下游依赖或数据异常
+        for r in db.execute(text(  # 遍历处理：r in db.execute(text(，逐项执行下方逻辑
+            "SELECT source_id,target_id,relation_code,confidence FROM instance_relation"  # 处理实例关系表、置信度、关系起点、关系终点
+        )).all(): # 调用 all：执行对应业务步骤
+            sid, tid, rel, conf = r[0], r[1], r[2], r[3] # 传入或设定 对应字段：按业务契约赋值
+            if not include_weak and rel not in strong:  # 条件判定：not include_weak and rel not in strong:，命中后进入对应处理分支
+                continue # 按业务契约完成当前步骤处理
+            if sid in visible_inst and tid in visible_inst:  # 条件判定：sid in visible_inst and tid in visible_inst:，命中后进入对应处理分支
+                edges.append({ # 调用 append：追加条目到集合
+                    "source": f"i:{sid}", "target": f"i:{tid}", # 映射 source → f"i:{sid}", "target": f"i:{tid}，用于筛选与中文展示
+                    "relation": rel, "type": "instance_instance",  # 处理关系
+                    "confidence": conf,  # 处理置信度
                 })
-    except Exception:
+    except Exception:  # 捕获异常：执行降级或返回明确错误，保证故障可解释
         # 迁移未执行时降级：不阻断图谱
         pass
 
 
-def add_term_nodes(nodes: dict[str, dict], edges: list[dict], term_rows: list) -> None:
-    for tid, canonical, dom, nid in term_rows:
-        tkey = f"t:{tid}"
-        nodes[tkey] = {
-            "id": tkey, "kind": "term", "refId": tid, "label": canonical,
-            "domain": dom,
+def add_term_nodes(nodes: dict[str, dict], edges: list[dict], term_rows: list) -> None: # 调用 add_term_nodes：执行对应业务步骤
+    for tid, canonical, dom, nid in term_rows:  # 遍历处理：tid, canonical, dom, nid in term_rows:，逐项执行下方逻辑
+        tkey = f"t:{tid}" # 设定 tkey：保存当前步骤处理结果
+        nodes[tkey] = { # 传入 nodes[tkey] 参数
+            "id": tkey, "kind": "term", "refId": tid, "label": canonical,  # 处理中文字段标签映射、运行术语库
+            "domain": dom,  # 处理领域来源
         }
-        if f"o:{nid}" in nodes:
-            edges.append({
-                "source": tkey, "target": f"o:{nid}",
-                "relation": "realizes", "type": "term_ontology",
+        if f"o:{nid}" in nodes:  # 条件判定：f"o:{nid}" in nodes:，命中后进入对应处理分支
+            edges.append({ # 调用 append：追加条目到集合
+                "source": tkey, "target": f"o:{nid}", # 映射 source → tkey, "target": f"o:{nid}，用于筛选与中文展示
+                "relation": "realizes", "type": "term_ontology",  # 处理关系
             })
 
 
-def dedupe_edges(edges: list[dict]) -> list[dict]:
-    seen, uniq = set(), []
-    for e in edges:
-        sig = (e["source"], e["target"], e["relation"], e["type"])
-        if sig not in seen:
-            seen.add(sig); uniq.append(e)
-    return uniq
+def dedupe_edges(edges: list[dict]) -> list[dict]: # 调用 dedupe_edges：执行对应业务步骤
+    seen, uniq = set(), [] # 调用 set：设定字段值
+    for e in edges:  # 遍历处理：e in edges:，逐项执行下方逻辑
+        sig = (e["source"], e["target"], e["relation"], e["type"])  # 设定 sig：关系
+        if sig not in seen:  # 条件判定：sig not in seen:，命中后进入对应处理分支
+            seen.add(sig); uniq.append(e) # 调用 append：追加条目到集合
+    return uniq # 返回当前计算或渲染结果
 
 
 # ---------------- 单点邻居 ----------------
 
-def task_neighbors(db: Session, ref_id: int, detail: dict) -> list[str]:
-    row = db.execute(text(
-        "SELECT t.task_code,t.parent_code,t.level,t.title_zh,t.title_en,t.semantic_roles_json,"
-        "t.foundation_group,t.source_doc,t.source_page "
-        "FROM domain_ontology_task t JOIN ontology_node n ON n.code='ART-'||t.task_code "
-        "WHERE n.id=:id"
-    ), {"id": ref_id}).mappings().first()
-    if not row:
-        row = db.execute(text(
-            "SELECT task_code,parent_code,level,title_zh,title_en,semantic_roles_json,"
-            "foundation_group,source_doc,source_page FROM domain_ontology_task WHERE task_code=:c"
-        ), {"c": str(ref_id)}).mappings().first()
-    if not row:
-        return []
-    d = dict(row)
-    code = d["task_code"]
-    detail.update({
-        "label": d["title_zh"] or d["title_en"], "labelEn": d["title_en"],
-        "taskCode": code, "parentCode": d.get("parent_code"), "level": d["level"],
-        "semanticRoles": _json_loads(d.get("semantic_roles_json"), []),
-        "foundationGroup": d.get("foundation_group"),
-        "sourceDoc": d.get("source_doc"), "sourcePage": d.get("source_page"),
+def task_neighbors(db: Session, ref_id: int, detail: dict) -> list[str]: # 调用 task_neighbors：执行对应业务步骤
+    row = db.execute(text( # 调用 text：执行对应业务步骤
+        "SELECT t.task_code,t.parent_code,t.level,t.title_zh,t.title_en,t.semantic_roles_json,"  # 处理ART 任务码
+        "t.foundation_group,t.source_doc,t.source_page " # 按业务契约完成当前步骤处理
+        "FROM domain_ontology_task t JOIN ontology_node n ON n.code='ART-'||t.task_code "  # 设定 本体节点表、编码：ART 任务码
+        "WHERE n.id=:id" # 传入 "WHERE n.id 参数
+    ), {"id": ref_id}).mappings().first() # 调用 first：执行对应业务步骤
+    if not row:  # 条件判定：not row:，命中后进入对应处理分支
+        row = db.execute(text( # 调用 text：执行对应业务步骤
+            "SELECT task_code,parent_code,level,title_zh,title_en,semantic_roles_json,"  # 处理ART 任务码
+            "foundation_group,source_doc,source_page FROM domain_ontology_task WHERE task_code=:c"  # 设定 ART 任务码：ART 任务码
+        ), {"c": str(ref_id)}).mappings().first() # 调用 first：执行对应业务步骤
+    if not row:  # 条件判定：not row:，命中后进入对应处理分支
+        return [] # 返回当前计算或渲染结果
+    d = dict(row) # 调用 dict：执行对应业务步骤
+    code = d["task_code"]  # 设定 编码：ART 任务码
+    detail.update({ # 调用 update：更新已有记录
+        "label": d["title_zh"] or d["title_en"], "labelEn": d["title_en"],  # 处理英文标签、中文字段标签映射
+        "taskCode": code, "parentCode": d.get("parent_code"), "level": d["level"],  # 处理编码
+        "semanticRoles": _json_loads(d.get("semantic_roles_json"), []), # 映射 semanticRoles → _json_loads(d.get("semantic_roles_json"), [])，用于筛选与中文展示
+        "foundationGroup": d.get("foundation_group"), # 映射 foundationGroup → d.get("foundation_group")，用于筛选与中文展示
+        "sourceDoc": d.get("source_doc"), "sourcePage": d.get("source_page"), # 映射 sourceDoc → d.get("source_doc"), "sourcePage": d.get("source_page")，用于筛选与中文展示
     })
-    nids: list[str] = []
-    if d.get("parent_code"):
-        nids.append(f"task:{d['parent_code']}")
-    for r in db.execute(text(
-        "SELECT task_code FROM domain_ontology_task WHERE parent_code=:c ORDER BY task_code"
-    ), {"c": code}).all():
-        nids.append(f"task:{r[0]}")
-    for r in db.execute(text(
-        "SELECT n.id FROM ontology_node n JOIN ontology_edge e ON e.target_id=n.id "
-        "WHERE e.source_id=:id AND e.relation_code='TASK_FOUNDATION'"
-    ), {"id": ref_id}).all():
-        nids.append(f"o:{r[0]}")
-    for r in db.execute(text(
-        "SELECT instance_id FROM instance_task WHERE task_code=:c"
-    ), {"c": code}).all():
-        nids.append(f"i:{r[0]}")
-    return list(dict.fromkeys(nids))
+    nids: list[str] = [] # 接口入参 nids，由调用方按契约传入
+    if d.get("parent_code"):  # 条件判定：d.get("parent_code"):，命中后进入对应处理分支
+        nids.append(f"task:{d['parent_code']}")  # 执行调用：任务要素
+    for r in db.execute(text(  # 遍历处理：r in db.execute(text(，逐项执行下方逻辑
+        "SELECT task_code FROM domain_ontology_task WHERE parent_code=:c ORDER BY task_code"  # 接收ART 任务码入参，供本步骤按该维度处理
+    ), {"c": code}).all():  # 处理编码
+        nids.append(f"task:{r[0]}")  # 执行调用：任务要素
+    for r in db.execute(text(  # 遍历处理：r in db.execute(text(，逐项执行下方逻辑
+        "SELECT n.id FROM ontology_node n JOIN ontology_edge e ON e.target_id=n.id "  # 设定 本体节点表、本体边表：本体节点表、本体边表
+        "WHERE e.source_id=:id AND e.relation_code='TASK_FOUNDATION'"  # 设定 关系起点：关系起点
+    ), {"id": ref_id}).all(): # 调用 all：执行对应业务步骤
+        nids.append(f"o:{r[0]}") # 调用 append：追加条目到集合
+    for r in db.execute(text(  # 遍历处理：r in db.execute(text(，逐项执行下方逻辑
+        "SELECT instance_id FROM instance_task WHERE task_code=:c"  # 设定 ART 任务码：ART 任务码
+    ), {"c": code}).all():  # 处理编码
+        nids.append(f"i:{r[0]}") # 调用 append：追加条目到集合
+    return list(dict.fromkeys(nids)) # 调用 fromkeys：执行对应业务步骤
 
 
-def instance_neighbors(db: Session, ref_id: int, max_clearance: int, detail: dict) -> list[str]:
-    row = db.execute(
-        text("SELECT * FROM instance WHERE id=:id AND classification <= :mc"),
-        {"id": ref_id, "mc": max_clearance},
-    ).mappings().first()
-    if not row:
-        return []
-    d = dict(row)
-    detail.update({
-        "label": d["label"], "layer": d.get("layer"),
-        "sourceChannel": d["source_channel"], "confidence": d.get("confidence"),
-        "lifecycleState": d.get("lifecycle_state"),
+def instance_neighbors(db: Session, ref_id: int, max_clearance: int, detail: dict) -> list[str]:  # 定义 instance_neighbors：最高密级权限
+    row = db.execute( # 调用 execute：执行数据库语句
+        text("SELECT * FROM instance WHERE id=:id AND classification <= :mc"),  # 设定 知识实例：密级
+        {"id": ref_id, "mc": max_clearance},  # 处理最高密级权限
+    ).mappings().first() # 调用 first：执行对应业务步骤
+    if not row:  # 条件判定：not row:，命中后进入对应处理分支
+        return [] # 返回当前计算或渲染结果
+    d = dict(row) # 调用 dict：执行对应业务步骤
+    detail.update({ # 调用 update：更新已有记录
+        "label": d["label"], "layer": d.get("layer"),  # 处理本体层级、中文字段标签映射
+        "sourceChannel": d["source_channel"], "confidence": d.get("confidence"),  # 处理抽取通道、置信度
+        "lifecycleState": d.get("lifecycle_state"), # 映射 lifecycleState → d.get("lifecycle_state")，用于筛选与中文展示
     })
-    neighbor_ids = [f"o:{r[0]}" for r in db.execute(
-        text("SELECT ontology_node_id FROM instance_node_link WHERE instance_id=:i"), {"i": ref_id}
-    ).all()]
-    detail["evidence"] = [dict(r) for r in db.execute(
-        text("SELECT e.quote, e.page_no, e.char_start, e.char_end, p.text AS para_text "
-             "FROM instance_evidence ie JOIN evidence e ON e.id=ie.evidence_id "
-             "LEFT JOIN paragraph p ON p.id=e.paragraph_id WHERE ie.instance_id=:i "
-             "ORDER BY e.page_no LIMIT 20"), {"i": ref_id}
-    ).mappings().all()]
-    return neighbor_ids
+    neighbor_ids = [f"o:{r[0]}" for r in db.execute( # 调用 execute：执行数据库语句
+        text("SELECT ontology_node_id FROM instance_node_link WHERE instance_id=:i"), {"i": ref_id}  # 设定 本体节点锚点：本体节点锚点
+    ).all()] # 调用 all：执行对应业务步骤
+    detail["evidence"] = [dict(r) for r in db.execute(  # 设定 证据锚点：证据锚点
+        text("SELECT e.quote, e.page_no, e.char_start, e.char_end, p.text AS para_text "  # 处理字符起始偏移、字符结束偏移
+             "FROM instance_evidence ie JOIN evidence e ON e.id=ie.evidence_id "  # 设定 证据锚点：证据锚点
+             "LEFT JOIN paragraph p ON p.id=e.paragraph_id WHERE ie.instance_id=:i " # 传入或设定 对应字段：按业务契约赋值
+             "ORDER BY e.page_no LIMIT 20"), {"i": ref_id} # 按业务契约完成当前步骤处理
+    ).mappings().all()] # 调用 all：执行对应业务步骤
+    return neighbor_ids # 返回当前计算或渲染结果
 
 
-def term_neighbors(db: Session, ref_id: int, detail: dict) -> list[str]:
-    row = db.execute(text("SELECT * FROM term WHERE id=:id"), {"id": ref_id}).mappings().first()
-    if not row:
-        return []
-    d = dict(row)
-    detail.update({"label": d["canonical"], "definition": d.get("definition"), "domain": d.get("domain")})
-    return [f"o:{r[0]}" for r in db.execute(
-        text("SELECT ontology_node_id FROM term_ontology_link WHERE term_id=:t"), {"t": ref_id}
-    ).all()]
+def term_neighbors(db: Session, ref_id: int, detail: dict) -> list[str]: # 调用 term_neighbors：执行对应业务步骤
+    row = db.execute(text("SELECT * FROM term WHERE id=:id"), {"id": ref_id}).mappings().first()  # 设定 row：运行术语库
+    if not row:  # 条件判定：not row:，命中后进入对应处理分支
+        return [] # 返回当前计算或渲染结果
+    d = dict(row) # 调用 dict：执行对应业务步骤
+    detail.update({"label": d["canonical"], "definition": d.get("definition"), "domain": d.get("domain")})  # 执行调用：权威定义、领域来源、中文字段标签映射
+    return [f"o:{r[0]}" for r in db.execute( # 调用 execute：执行数据库语句
+        text("SELECT ontology_node_id FROM term_ontology_link WHERE term_id=:t"), {"t": ref_id}  # 设定 术语与本体节点关联表、本体节点锚点：术语与本体节点关联表、本体节点锚点
+    ).all()] # 调用 all：执行对应业务步骤
 
 
-def ontology_neighbors(db: Session, ref_id: int, max_clearance: int, detail: dict) -> list[str]:
-    row = db.execute(text("SELECT * FROM ontology_node WHERE id=:id"), {"id": ref_id}).mappings().first()
-    if not row:
-        return []
-    d = dict(row)
-    detail.update({
-        "label": d.get("label_zh"), "labelEn": d.get("label_en"),
-        "layer": d["layer"], "dataGroup": d.get("data_group"),
-        "definition": d.get("definition"),
+def ontology_neighbors(db: Session, ref_id: int, max_clearance: int, detail: dict) -> list[str]:  # 定义 ontology_neighbors：最高密级权限
+    row = db.execute(text("SELECT * FROM ontology_node WHERE id=:id"), {"id": ref_id}).mappings().first()  # 设定 row：本体节点表
+    if not row:  # 条件判定：not row:，命中后进入对应处理分支
+        return [] # 返回当前计算或渲染结果
+    d = dict(row) # 调用 dict：执行对应业务步骤
+    detail.update({ # 调用 update：更新已有记录
+        "label": d.get("label_zh"), "labelEn": d.get("label_en"),  # 处理中文标签、英文标签、中文字段标签映射
+        "layer": d["layer"], "dataGroup": d.get("data_group"),  # 处理DM2 数据组、本体层级
+        "definition": d.get("definition"),  # 处理权威定义
     })
-    nids: list[str] = []
-    for r in db.execute(
-        text("SELECT source_id,target_id FROM ontology_edge WHERE source_id=:id OR target_id=:id"),
-        {"id": ref_id},
-    ).all():
-        nids.append(f"o:{r[1] if r[0] == ref_id else r[0]}")
-    for r in db.execute(
-        text("SELECT instance_id FROM instance_node_link WHERE ontology_node_id=:id"), {"id": ref_id}
-    ).all():
-        nids.append(f"i:{r[0]}")
-    for r in db.execute(
-        text("SELECT id FROM instance WHERE ontology_node_id=:id AND classification <= :mc"),
-        {"id": ref_id, "mc": max_clearance},
-    ).all():
-        nids.append(f"i:{r[0]}")
-    for r in db.execute(
-        text("SELECT term_id FROM term_ontology_link WHERE ontology_node_id=:id"), {"id": ref_id}
-    ).all():
-        nids.append(f"t:{r[0]}")
-    return list(dict.fromkeys(nids))
+    nids: list[str] = [] # 接口入参 nids，由调用方按契约传入
+    for r in db.execute(  # 遍历处理：r in db.execute(，逐项执行下方逻辑
+        text("SELECT source_id,target_id FROM ontology_edge WHERE source_id=:id OR target_id=:id"),  # 设定 本体边表、关系起点：关系终点
+        {"id": ref_id}, # 按业务契约完成当前步骤处理
+    ).all(): # 调用 all：执行对应业务步骤
+        nids.append(f"o:{r[1] if r[0] == ref_id else r[0]}") # 调用 append：追加条目到集合
+    for r in db.execute(  # 遍历处理：r in db.execute(，逐项执行下方逻辑
+        text("SELECT instance_id FROM instance_node_link WHERE ontology_node_id=:id"), {"id": ref_id}  # 设定 本体节点锚点：本体节点锚点
+    ).all(): # 调用 all：执行对应业务步骤
+        nids.append(f"i:{r[0]}") # 调用 append：追加条目到集合
+    for r in db.execute(  # 遍历处理：r in db.execute(，逐项执行下方逻辑
+        text("SELECT id FROM instance WHERE ontology_node_id=:id AND classification <= :mc"),  # 设定 本体节点锚点、知识实例：密级
+        {"id": ref_id, "mc": max_clearance},  # 处理最高密级权限
+    ).all(): # 调用 all：执行对应业务步骤
+        nids.append(f"i:{r[0]}") # 调用 append：追加条目到集合
+    for r in db.execute(  # 遍历处理：r in db.execute(，逐项执行下方逻辑
+        text("SELECT term_id FROM term_ontology_link WHERE ontology_node_id=:id"), {"id": ref_id}  # 设定 术语与本体节点关联表、本体节点锚点：术语与本体节点关联表、本体节点锚点
+    ).all(): # 调用 all：执行对应业务步骤
+        nids.append(f"t:{r[0]}") # 调用 append：追加条目到集合
+    return list(dict.fromkeys(nids)) # 调用 fromkeys：执行对应业务步骤

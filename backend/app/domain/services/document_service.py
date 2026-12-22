@@ -2,225 +2,225 @@
 
 控制器只传参，业务规则在此；服务层不依赖 HTTP 请求/响应对象。
 """
-from __future__ import annotations
+from __future__ import annotations  # 引入 __future__：提供本模块所需的基础能力
 
-import hashlib
-from pathlib import Path
+import hashlib  # 引入 hashlib：提供本模块所需的基础能力
+from pathlib import Path  # 引入 pathlib：提供本模块所需的基础能力
 
-from sqlalchemy import text
-from sqlalchemy.orm import Session
+from sqlalchemy import text  # 引入 sqlalchemy：提供本模块所需的基础能力
+from sqlalchemy.orm import Session  # 引入 sqlalchemy.orm：提供本模块所需的基础能力
 
-from app.core.config import get_settings
-from app.core.errors import BadRequestError, ConflictError, ContractViolationError
-from app.domain.services import audit_service, doc_extract
-from app.domain.services.parser import parse, verify_anchors
-from app.infrastructure.repositories import document_repo
+from app.core.config import get_settings  # 引入 app.core.config：提供本模块所需的基础能力
+from app.core.errors import BadRequestError, ConflictError, ContractViolationError  # 引入 app.core.errors：提供本模块所需的基础能力
+from app.domain.services import audit_service, doc_extract  # 引入 app.domain.services：审计服务
+from app.domain.services.parser import parse, verify_anchors  # 引入 app.domain.services.parser：提供本模块所需的基础能力
+from app.infrastructure.repositories import document_repo  # 引入 app.infrastructure.repositories：文档仓储
 
-_settings = get_settings()
+_settings = get_settings() # 加载系统配置（含数据库路径、通道策略与密级设置）
 ALLOWED_EXT = doc_extract.SUPPORTED_EXT  # txt / pdf / docx / xlsx 统一支持
 
 
-def _normalized_path(src_path: Path) -> Path:
+def _normalized_path(src_path: Path) -> Path: # 调用 _normalized_path：执行对应业务步骤
     """规范化文本落盘路径：与原始文件同目录，{hash}.normalized.txt。"""
-    return src_path.with_name(src_path.stem + ".normalized.txt")
+    return src_path.with_name(src_path.stem + ".normalized.txt") # 调用 with_name：执行对应业务步骤
 
 
-def import_document(
-    db: Session, *, filename: str, content: bytes, title: str | None,
-    classification: int, idempotency_key: str | None, user_id: int, user_name: str, ip: str | None,
-) -> dict:
+def import_document( # 调用 import_document：执行对应业务步骤
+    db: Session, *, filename: str, content: bytes, title: str | None,  # 处理标题
+    classification: int, idempotency_key: str | None, user_id: int, user_name: str, ip: str | None,  # 处理幂等键、密级、操作人名称、操作人标识
+) -> dict: # 按业务契约完成当前步骤处理
     """段1：导入。SHA-256 去重 + 幂等，登记 document + version。"""
-    ext = Path(filename).suffix.lower()
-    if ext not in ALLOWED_EXT:
-        raise BadRequestError(
-            f"暂不支持 {ext or '无扩展名'} 格式，支持：TXT / PDF / Word(.docx) / Excel(.xlsx)"
+    ext = Path(filename).suffix.lower() # 调用 lower：执行对应业务步骤
+    if ext not in ALLOWED_EXT:  # 条件判定：ext not in ALLOWED_EXT:，命中后进入对应处理分支
+        raise BadRequestError(  # 抛出异常：BadRequestError(，中止当前流程并向上层传播
+            f"暂不支持 {ext or '无扩展名'} 格式，支持：TXT / PDF / Word(.docx) / Excel(.xlsx)" # 调用 Excel：执行对应业务步骤
         )
-    if classification < 0 or classification > _settings.max_clearance_level:
-        raise BadRequestError("密级超出范围")
-    file_hash = hashlib.sha256(content).hexdigest()
+    if classification < 0 or classification > _settings.max_clearance_level:  # 条件判定：密级，命中后进入对应处理分支
+        raise BadRequestError("密级超出范围")  # 抛出异常：BadRequestError("密级超出范围")，中止当前流程并向上层传播
+    file_hash = hashlib.sha256(content).hexdigest() # 调用 hexdigest：执行对应业务步骤
 
     # 幂等键优先：命中则标记 idempotent=true 返回，不重复执行
     if idempotency_key:
-        cached = document_repo.get_idempotency(db, idempotency_key)
-        if cached:
-            import json
-            result = json.loads(cached["result_json"])
-            result["idempotent"] = True
-            return result
+        cached = document_repo.get_idempotency(db, idempotency_key)  # 设定 cached：幂等键、文档仓储
+        if cached:  # 条件判定：cached:，命中后进入对应处理分支
+            import json  # 引入 json：提供本模块所需的基础能力
+            result = json.loads(cached["result_json"])  # 设定 结果：结果
+            result["idempotent"] = True  # 设定 结果：结果
+            return result  # 返回结果，作为本步骤输出
 
-    existing = document_repo.find_by_hash(db, file_hash)
-    if existing:
-        result = {
-            "document_id": existing["id"], "version_id": None,
-            "idempotent": True, "title": existing["title"],
-            "file_hash": file_hash, "page_count": existing["page_count"],
+    existing = document_repo.find_by_hash(db, file_hash)  # 设定 existing：文档仓储
+    if existing:  # 条件判定：existing:，命中后进入对应处理分支
+        result = {  # 设定 结果：结果
+            "document_id": existing["id"], "version_id": None,  # 处理文档归属、版本归属
+            "idempotent": True, "title": existing["title"],  # 处理标题
+            "file_hash": file_hash, "page_count": existing["page_count"], # 映射 file_hash → file_hash, "page_count": existing["page_count"]，用于筛选与中文展示
         }
         # 取最新版本 id
         row = db.execute(
-            text("SELECT id FROM document_version WHERE document_id=:d ORDER BY version_no DESC LIMIT 1"),
-            {"d": existing["id"]},
-        ).first()
-        if row:
-            result["version_id"] = row[0]
-        return result
+            text("SELECT id FROM document_version WHERE document_id=:d ORDER BY version_no DESC LIMIT 1"),  # 设定 文档版本表、文档归属：文档版本表、文档归属
+            {"d": existing["id"]}, # 按业务契约完成当前步骤处理
+        ).first() # 调用 first：执行对应业务步骤
+        if row:  # 条件判定：row:，命中后进入对应处理分支
+            result["version_id"] = row[0]  # 设定 版本归属、结果：版本归属、结果
+        return result  # 返回结果，作为本步骤输出
 
     # 落盘原始二进制（溯源用）+ 抽取为带页标记的规范化文本（解析用）
     src_dir = Path(_settings.upload_dir)
-    src_dir.mkdir(parents=True, exist_ok=True)
-    src_path = src_dir / f"{file_hash}{ext}"
-    if not src_path.exists():
-        src_path.write_bytes(content)
+    src_dir.mkdir(parents=True, exist_ok=True) # 调用 mkdir：确保目标目录存在
+    src_path = src_dir / f"{file_hash}{ext}" # 设定 src_path：保存当前步骤处理结果
+    if not src_path.exists():  # 条件判定：not src_path.exists():，命中后进入对应处理分支
+        src_path.write_bytes(content) # 调用 write_bytes：执行对应业务步骤
 
     # 统一抽取：txt 原样，pdf/docx/xlsx 转为带 ===== PAGE n ===== 的规范化文本
     extracted = doc_extract.extract(content, filename)
-    norm_path = _normalized_path(src_path)
-    norm_path.write_text(extracted.text, encoding="utf-8")
+    norm_path = _normalized_path(src_path) # 调用 _normalized_path：执行对应业务步骤
+    norm_path.write_text(extracted.text, encoding="utf-8") # 调用 write_text：将结果写入文件
 
     # 页数：pdf/docx/xlsx 由抽取器给出；txt 由 parse 计算（兼容旧流程）
     page_count = extracted.page_count or None
-    if ext == ".txt":
-        _, pages = parse(extracted.text)
-        page_count = len(pages)
+    if ext == ".txt":  # 条件判定：ext == ".txt":，命中后进入对应处理分支
+        _, pages = parse(extracted.text) # 调用 parse：执行对应业务步骤
+        page_count = len(pages) # 调用 len：获取集合长度
 
     # fmt 存“落盘文本形态”：PDF 保留 pdf，其余（txt/docx/xlsx 抽取后均为规范化文本）存 txt。
     # 这样无需改动 document 表 CHECK (fmt IN ('pdf','txt'))；真实原始格式由 source_path 扩展名推断。
     stored_fmt = "pdf" if ext == ".pdf" else "txt"
-    doc = document_repo.create_document(
-        db,
-        title=title or Path(filename).stem,
-        doc_no=None, revision_no=None, issuing_org=None,
-        language="auto", classification=classification,
-        file_hash=file_hash, source_path=str(src_path), fmt=stored_fmt,
-        page_count=page_count,
+    doc = document_repo.create_document(  # 设定 doc：文档仓储
+        db,  # 处理db,
+        title=title or Path(filename).stem,  # 接收标题入参，供本步骤按该维度处理
+        doc_no=None, revision_no=None, issuing_org=None,  # 设定 doc_no：版本号
+        language="auto", classification=classification,  # 设定 language：密级
+        file_hash=file_hash, source_path=str(src_path), fmt=stored_fmt, # 调用 str：转换为字符串
+        page_count=page_count, # 设定 page_count：保存当前步骤处理结果
     )
-    ver = document_repo.create_version(
-        db, document_id=doc["id"], version_no=1, version_type="original",
-        language="auto", file_hash=file_hash, page_count=page_count,
+    ver = document_repo.create_version(  # 设定 ver：文档仓储
+        db, document_id=doc["id"], version_no=1, version_type="original",  # 设定 文档归属：文档归属
+        language="auto", file_hash=file_hash, page_count=page_count, # 设定 language：保存当前步骤处理结果
     )
-    result = {
-        "document_id": doc["id"], "version_id": ver["id"], "idempotent": False,
-        "title": title or Path(filename).stem, "file_hash": file_hash, "page_count": page_count,
+    result = {  # 设定 结果：结果
+        "document_id": doc["id"], "version_id": ver["id"], "idempotent": False,  # 处理文档归属、版本归属
+        "title": title or Path(filename).stem, "file_hash": file_hash, "page_count": page_count,  # 处理标题
     }
-    if idempotency_key:
-        document_repo.save_idempotency(db, idempotency_key, result)
-    audit_service.record(
-        db, user_id, user_name, "import", "document",
-        resource_id=str(doc["id"]), after=result, clearance=classification, ip=ip,
+    if idempotency_key:  # 条件判定：幂等键，命中后进入对应处理分支
+        document_repo.save_idempotency(db, idempotency_key, result)  # 执行调用：幂等键、文档仓储、结果
+    audit_service.record(  # 记录审计：审计服务
+        db, user_id, user_name, "import", "document",  # 处理操作人名称、浏览器文档对象、操作人标识
+        resource_id=str(doc["id"]), after=result, clearance=classification, ip=ip,  # 设定 resource_id：密级、密级权限、结果
     )
-    db.commit()
-    return result
+    db.commit()  # 提交事务，使本次变更与审计记录原子落库
+    return result  # 返回结果，作为本步骤输出
 
 
-def parse_structure(
-    db: Session, *, document_id: int, version_id: int, idempotency_key: str | None,
-    user_id: int, user_name: str,
-) -> dict:
+def parse_structure( # 调用 parse_structure：执行对应业务步骤
+    db: Session, *, document_id: int, version_id: int, idempotency_key: str | None,  # 处理幂等键、文档归属、版本归属
+    user_id: int, user_name: str,  # 处理操作人名称、操作人标识
+) -> dict: # 按业务契约完成当前步骤处理
     """段2：解析分段。校验段1归属 + 锚点 100% 精确。"""
-    doc = db.execute(text("SELECT * FROM document WHERE id=:id"), {"id": document_id}).mappings().first()
-    if not doc:
-        from app.core.errors import NotFoundError
-        raise NotFoundError("文档不存在")
-    ver = document_repo.get_version(db, version_id)
-    if not ver or ver["document_id"] != document_id:
-        raise BadRequestError("版本不属于该文档")
+    doc = db.execute(text("SELECT * FROM document WHERE id=:id"), {"id": document_id}).mappings().first()  # 设定 doc：文档归属、浏览器文档对象
+    if not doc:  # 条件判定：not doc:，命中后进入对应处理分支
+        from app.core.errors import NotFoundError  # 引入 app.core.errors：提供本模块所需的基础能力
+        raise NotFoundError("文档不存在")  # 抛出异常：NotFoundError("文档不存在")，中止当前流程并向上层传播
+    ver = document_repo.get_version(db, version_id)  # 设定 ver：文档仓储、版本归属
+    if not ver or ver["document_id"] != document_id:  # 条件判定：文档归属，命中后进入对应处理分支
+        raise BadRequestError("版本不属于该文档")  # 抛出异常：BadRequestError("版本不属于该文档")，中止当前流程并向上层传播
 
-    if idempotency_key:
-        import json
-        cached = document_repo.get_idempotency(db, idempotency_key)
-        if cached:
-            return json.loads(cached["result_json"])
+    if idempotency_key:  # 条件判定：幂等键，命中后进入对应处理分支
+        import json  # 引入 json：提供本模块所需的基础能力
+        cached = document_repo.get_idempotency(db, idempotency_key)  # 设定 cached：幂等键、文档仓储
+        if cached:  # 条件判定：cached:，命中后进入对应处理分支
+            return json.loads(cached["result_json"]) # 调用 loads：解析 JSON 文本为对象
 
     # 下游数据守卫：该版本已有证据/对齐候选时禁止重解析（重解析会删除段落导致证据悬空/外键失败）。
     # 若以相同幂等键请求，上面已返回缓存；此处仅拦截"不同键的重复解析"。
     downstream = db.execute(
-        text(
-            "SELECT (SELECT COUNT(*) FROM evidence e JOIN paragraph p ON p.id=e.paragraph_id "
-            "WHERE p.version_id=:v) + (SELECT COUNT(*) FROM term_alignment_candidate "
-            "WHERE version_id=:v) AS n"
+        text(  # 处理text(
+            "SELECT (SELECT COUNT(*) FROM evidence e JOIN paragraph p ON p.id=e.paragraph_id "  # 设定 证据锚点：证据锚点
+            "WHERE p.version_id=:v) + (SELECT COUNT(*) FROM term_alignment_candidate "  # 设定 版本归属：版本归属
+            "WHERE version_id=:v) AS n"  # 设定 版本归属：版本归属
         ),
-        {"v": version_id},
-    ).scalar_one()
-    if downstream:
-        pc, _ = document_repo.count_paragraphs(db, version_id)
-        return {
-            "version_id": version_id, "paragraph_count": pc,
-            "structure_node_count": 0, "pages_covered": doc.get("page_count") or 0,
-            "warnings": ["该版本已有下游证据/对齐数据，跳过重解析以保护证据锚点（幂等返回）"],
-            "idempotent": True,
+        {"v": version_id},  # 处理版本归属
+    ).scalar_one() # 调用 scalar_one：执行对应业务步骤
+    if downstream:  # 条件判定：downstream:，命中后进入对应处理分支
+        pc, _ = document_repo.count_paragraphs(db, version_id)  # 设定 pc, _：文档仓储、版本归属
+        return { # 返回当前计算或渲染结果
+            "version_id": version_id, "paragraph_count": pc,  # 处理版本归属
+            "structure_node_count": 0, "pages_covered": doc.get("page_count") or 0, # 映射 structure_node_count → 0, "pages_covered": doc.get("page_count") or 0，用于筛选与中文展示
+            "warnings": ["该版本已有下游证据/对齐数据，跳过重解析以保护证据锚点（幂等返回）"], # 映射 warnings → ["该版本已有下游证据/对齐数据，跳过重解析以保护证据锚点（幂等返回）"]，用于筛选与中文展示
+            "idempotent": True, # 映射 idempotent → True，用于筛选与中文展示
         }
 
-    src_path = Path(doc["source_path"])
-    norm_path = _normalized_path(src_path)
-    warnings: list[str] = []
-    if norm_path.exists():
+    src_path = Path(doc["source_path"]) # 调用 Path：执行对应业务步骤
+    norm_path = _normalized_path(src_path) # 调用 _normalized_path：执行对应业务步骤
+    warnings: list[str] = [] # 接口入参 warnings，由调用方按契约传入
+    if norm_path.exists():  # 条件判定：norm_path.exists():，命中后进入对应处理分支
         # 新流程：导入时已抽取为带页标记的规范化文本
         raw = norm_path.read_text(encoding="utf-8", errors="replace")
-    elif src_path.exists() and src_path.suffix.lower() == ".txt":
+    elif src_path.exists() and src_path.suffix.lower() == ".txt":  # 条件判定：f src_path.exists() and src_path.suffix.lower，命中后进入对应处理分支
         # 兼容旧数据：历史导入的 TXT 没有规范化文本，直接读原文
         raw = src_path.read_text(encoding="utf-8", errors="replace")
-    elif src_path.exists():
+    elif src_path.exists():  # 条件判定：f src_path.exists():，命中后进入对应处理分支
         # 旧版导入的 pdf/docx/xlsx 仅有原始二进制，现场补抽取
         extracted = doc_extract.extract(src_path.read_bytes(), src_path.name)
-        norm_path.write_text(extracted.text, encoding="utf-8")
-        warnings.extend(extracted.warnings)
-        raw = extracted.text
-    else:
-        raise BadRequestError("原始文件不存在，无法解析分段")
-    segments, pages = parse(raw)
-    if segments and not verify_anchors(raw, segments):
-        raise ContractViolationError("段落字符锚点校验失败，拒绝入库")
+        norm_path.write_text(extracted.text, encoding="utf-8") # 调用 write_text：将结果写入文件
+        warnings.extend(extracted.warnings) # 调用 extend：批量合并条目
+        raw = extracted.text # 设定 raw：保存当前步骤处理结果
+    else:  # 兜底分支：上述条件均未命中时执行
+        raise BadRequestError("原始文件不存在，无法解析分段")  # 抛出异常：BadRequestError("原始文件不存在，无法解析分段")，中止当前流程并向上层传播
+    segments, pages = parse(raw) # 调用 parse：执行对应业务步骤
+    if segments and not verify_anchors(raw, segments):  # 条件判定：segments and not verify_anchors(raw, segments，命中后进入对应处理分支
+        raise ContractViolationError("段落字符锚点校验失败，拒绝入库")  # 抛出异常：ContractViolationError("段落字符锚点校验失败，拒绝入库")，中止当前流程并向上层传播
 
-    payloads = [
-        {"document_id": document_id, "para_index": s.para_index, "page_no": s.page_no,
-         "text": s.text, "char_start": s.char_start, "char_end": s.char_end}
-        for s in segments
+    payloads = [ # 设定 payloads：保存当前步骤处理结果
+        {"document_id": document_id, "para_index": s.para_index, "page_no": s.page_no,  # 处理文档归属
+         "text": s.text, "char_start": s.char_start, "char_end": s.char_end}  # 处理字符起始偏移、字符结束偏移
+        for s in segments  # 遍历处理：s in segments，逐项执行下方逻辑
     ]
-    document_repo.replace_paragraphs(db, version_id, payloads)
-    pc, sc = document_repo.count_paragraphs(db, version_id)
+    document_repo.replace_paragraphs(db, version_id, payloads)  # 执行调用：文档仓储、版本归属
+    pc, sc = document_repo.count_paragraphs(db, version_id)  # 设定 pc, sc：文档仓储、版本归属
     # 更新页数
     db.execute(text("UPDATE document SET page_count=:p, updated_at=datetime('now') WHERE id=:id"),
-               {"p": len(pages), "id": document_id})
-    db.execute(text("UPDATE document_version SET page_count=:p WHERE id=:id"),
-               {"p": len(pages), "id": version_id})
+               {"p": len(pages), "id": document_id})  # 执行调用：文档归属
+    db.execute(text("UPDATE document_version SET page_count=:p WHERE id=:id"),  # 写入数据库：文档版本表
+               {"p": len(pages), "id": version_id})  # 执行调用：版本归属
 
-    result = {
-        "version_id": version_id, "paragraph_count": pc,
-        "structure_node_count": sc, "pages_covered": len(pages), "warnings": warnings,
+    result = {  # 设定 结果：结果
+        "version_id": version_id, "paragraph_count": pc,  # 处理版本归属
+        "structure_node_count": sc, "pages_covered": len(pages), "warnings": warnings, # 映射 structure_node_count → sc, "pages_covered": len(pages), "warnings": warnings，用于筛选与中文展示
     }
-    if not segments:
-        result["warnings"].append("未解析出任何段落")
-    if idempotency_key:
-        document_repo.save_idempotency(db, idempotency_key, result)
-    audit_service.record(
-        db, user_id, user_name, "parse", "document_version",
-        resource_id=str(version_id), after={"paragraph_count": pc},
-        clearance=doc["classification"],
+    if not segments:  # 条件判定：not segments:，命中后进入对应处理分支
+        result["warnings"].append("未解析出任何段落")  # 执行调用：结果
+    if idempotency_key:  # 条件判定：幂等键，命中后进入对应处理分支
+        document_repo.save_idempotency(db, idempotency_key, result)  # 执行调用：幂等键、文档仓储、结果
+    audit_service.record(  # 记录审计：审计服务
+        db, user_id, user_name, "parse", "document_version",  # 处理文档版本表、操作人名称、操作人标识
+        resource_id=str(version_id), after={"paragraph_count": pc},  # 设定 resource_id：版本归属
+        clearance=doc["classification"],  # 设定 密级权限：密级
     )
-    db.commit()
-    return result
+    db.commit()  # 提交事务，使本次变更与审计记录原子落库
+    return result  # 返回结果，作为本步骤输出
 
 
-def upsert_profile(
-    db: Session, *, version_id: int, data: dict, confirm: bool,
-    user_id: int, user_name: str,
-) -> dict:
+def upsert_profile( # 调用 upsert_profile：执行对应业务步骤
+    db: Session, *, version_id: int, data: dict, confirm: bool,  # 处理版本归属
+    user_id: int, user_name: str,  # 处理操作人名称、操作人标识
+) -> dict: # 按业务契约完成当前步骤处理
     """段3：画像 upsert。confirm=True 置 confirmed，解锁段4/5。"""
-    ver = document_repo.get_version(db, version_id)
-    if not ver:
-        from app.core.errors import NotFoundError
-        raise NotFoundError("版本不存在")
-    doc = db.execute(text("SELECT * FROM document WHERE id=:id"), {"id": ver["document_id"]}).mappings().first()
-    if not doc:
-        from app.core.errors import NotFoundError
-        raise NotFoundError("文档不存在")
-    if data["classification"] > doc["classification"]:
-        raise BadRequestError("画像密级不得高于文档密级")
+    ver = document_repo.get_version(db, version_id)  # 设定 ver：文档仓储、版本归属
+    if not ver:  # 条件判定：not ver:，命中后进入对应处理分支
+        from app.core.errors import NotFoundError  # 引入 app.core.errors：提供本模块所需的基础能力
+        raise NotFoundError("版本不存在")  # 抛出异常：NotFoundError("版本不存在")，中止当前流程并向上层传播
+    doc = db.execute(text("SELECT * FROM document WHERE id=:id"), {"id": ver["document_id"]}).mappings().first()  # 设定 doc：文档归属、浏览器文档对象
+    if not doc:  # 条件判定：not doc:，命中后进入对应处理分支
+        from app.core.errors import NotFoundError  # 引入 app.core.errors：提供本模块所需的基础能力
+        raise NotFoundError("文档不存在")  # 抛出异常：NotFoundError("文档不存在")，中止当前流程并向上层传播
+    if data["classification"] > doc["classification"]:  # 条件判定：密级，命中后进入对应处理分支
+        raise BadRequestError("画像密级不得高于文档密级")  # 抛出异常：BadRequestError("画像密级不得高于文档密级")，中止当前流程并向上层传播
 
-    row = document_repo.upsert_profile(db, version_id, data, confirm, user_id)
-    audit_service.record(
-        db, user_id, user_name, "profile_confirm" if confirm else "profile_save",
-        "doctrine_profile", resource_id=str(row["id"]),
-        after={"status": row["profile_status"]}, clearance=data["classification"],
+    row = document_repo.upsert_profile(db, version_id, data, confirm, user_id)  # 设定 row：文档仓储、版本归属、操作人标识
+    audit_service.record(  # 记录审计：审计服务
+        db, user_id, user_name, "profile_confirm" if confirm else "profile_save",  # 处理操作人名称、操作人标识
+        "doctrine_profile", resource_id=str(row["id"]), # 调用 str：转换为字符串
+        after={"status": row["profile_status"]}, clearance=data["classification"],  # 设定 after：密级、密级权限、状态
     )
-    db.commit()
-    return row
+    db.commit()  # 提交事务，使本次变更与审计记录原子落库
+    return row # 返回当前计算或渲染结果

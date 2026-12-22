@@ -1,31 +1,31 @@
 """生成精准度前后对比 HTML 报告。"""
-from __future__ import annotations
+from __future__ import annotations  # 引入 __future__：提供本模块所需的基础能力
 
-import json
-from pathlib import Path
+import json  # 引入 json：提供本模块所需的基础能力
+from pathlib import Path  # 引入 pathlib：提供本模块所需的基础能力
 
-ROOT = Path(__file__).resolve().parents[2]
-before = json.loads((ROOT / "backend/data/precision_before.json").read_text(encoding="utf-8"))
-after = json.loads((ROOT / "backend/data/precision_after.json").read_text(encoding="utf-8"))
-
-
-def pct(x: float) -> str:
-    return f"{x * 100:.1f}%"
+ROOT = Path(__file__).resolve().parents[2] # 定义模块级常量 ROOT，约束处理边界
+before = json.loads((ROOT / "backend/data/precision_before.json").read_text(encoding="utf-8")) # 调用 read_text：读取文件内容
+after = json.loads((ROOT / "backend/data/precision_after.json").read_text(encoding="utf-8")) # 调用 read_text：读取文件内容
 
 
-def row(metric, old, new, better, note=""):
-    arrow = "↑" if better == "up" else "↓"
-    cls = "good" if (better == "up" and new > old) or (better == "down" and new < old) else "bad"
-    return f"<tr><td>{metric}</td><td>{old}</td><td>{new} <span class='{cls}'>{arrow}</span></td><td>{note}</td></tr>"
+def pct(x: float) -> str: # 调用 pct：执行对应业务步骤
+    return f"{x * 100:.1f}%" # 返回当前计算或渲染结果
+
+
+def row(metric, old, new, better, note=""): # 调用 row：执行对应业务步骤
+    arrow = "↑" if better == "up" else "↓" # 设定 arrow：保存当前步骤处理结果
+    cls = "good" if (better == "up" and new > old) or (better == "down" and new < old) else "bad" # 调用 or：执行对应业务步骤
+    return f"<tr><td>{metric}</td><td>{old}</td><td>{new} <span class='{cls}'>{arrow}</span></td><td>{note}</td></tr>" # 返回当前计算或渲染结果
 
 
 # ① 抽取（口径：旧算法=字面匹配，新算法=词形归一；金标准=归一命中）
 ext_b, ext_a = before["extraction"], after["extraction"]
 old_recall = ext_a["old_algorithm_recall"]  # 旧算法召回（同一金标准）
-new_recall = ext_a["new_algorithm_recall"]
+new_recall = ext_a["new_algorithm_recall"] # 设定 new_recall：保存当前步骤处理结果
 # ② 对齐：存量 new 占比（旧=重算前存量，新=重算后存量）
 old_new = before["alignment"]["new_ratio"]
-new_new = after["alignment"]["stored_new_ratio"]
+new_new = after["alignment"]["stored_new_ratio"]  # 设定 new_new：术语对齐
 # ③ 本体
 ont_b, ont_a = before["ontology"], after["ontology"]
 # ④ 图谱
@@ -83,7 +83,7 @@ th{{background:#21262d;color:#e6edf3}}
 </ul>
 </html>"""
 
-out = ROOT / "frontend/.e2e-shots/precision/comparison.html"
-out.parent.mkdir(parents=True, exist_ok=True)
-out.write_text(html, encoding="utf-8")
-print(f"报告: {out}")
+out = ROOT / "frontend/.e2e-shots/precision/comparison.html" # 设定 out：保存当前步骤处理结果
+out.parent.mkdir(parents=True, exist_ok=True) # 调用 mkdir：确保目标目录存在
+out.write_text(html, encoding="utf-8") # 调用 write_text：将结果写入文件
+print(f"报告: {out}") # 处理print(f"报告: {out}")
