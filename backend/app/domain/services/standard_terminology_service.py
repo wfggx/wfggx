@@ -21,6 +21,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.domain.services import audit_service
+from app.domain.services.dm2_foundation_service import GROUP_ALIAS as _DM2_GROUP_ALIAS, normalize_group
 from app.domain.services.term_match import build_pattern, normalize_key
 
 _DATA_DIR = Path(__file__).resolve().parents[3] / "data"
@@ -32,25 +33,8 @@ ELEMENT_TYPES = {
     "axiom": "公理", "function": "函数", "action": "动作",
 }
 
-# DM2 契约域值词 → L0 数据组（ontology_node.layer='L0' 的 data_group）
-_GROUP_ALIAS: dict[str, str] = {
-    "Activity": "Activity", "Activities": "Activity",
-    "Capability": "Capability",
-    "Performer": "Organization", "Organization": "Organization", "Person": "Person",
-    "Location": "Location", "Measure": "Measure",
-    "Information": "Information", "Data": "Data", "InformationAndData": "Information",
-    "Rule": "Rule", "Rules": "Rule", "Condition": "Rule",
-    "System": "System", "Project": "Capability", "Service": "Capability",
-    "Resource": "Capability", "ResourceFlow": "Capability", "ResourceFlows": "Capability",
-    "Goal": "Objective", "Goals": "Objective", "DesiredEffect": "Objective",
-    "Effect": "Objective", "Event": "Event",
-    "Training": "Capability", "Skill": "Capability",
-    "Evidence": "Data", "Pedigree": "Data", "Tuple": "Data",
-    "Thing": "", "Individual": "", "Type": "", "Any": "", "Assertion": "Information",
-    "Term": "Information", "AuthoritySource": "Information", "BusinessClass": "Information",
-    "NewVersion": "Information", "OldVersion": "Information",
-    "ART Task": "Activity", "DataGroup": "Information",
-}
+# DM2 契约域值词 → L0 12 数据组（唯一权威映射见 dm2_foundation_service）
+_GROUP_ALIAS = {k: (v if v != "*" else "") for k, v in _DM2_GROUP_ALIAS.items()}
 
 
 def _now() -> str:
@@ -324,12 +308,13 @@ def extraction_index(db: Session) -> dict[str, Any]:
     """
     rows = db.execute(text(
         "SELECT term_code,canonical_zh,canonical_en,element_type,dm2_group,"
-        "dm2_relation_code,semantic_role FROM standard_term WHERE status='standard'"
+        "dm2_relation_code,semantic_role FROM standard_term "
+        "WHERE status IN ('standard','dod_official')"
     )).mappings().all()
     l1 = _l1_by_code(db)
     alias_rows = db.execute(text(
         "SELECT s.term_code,a.alias,a.language,a.alias_type FROM standard_term_alias a "
-        "JOIN standard_term s ON s.id=a.term_id WHERE s.status='standard'"
+        "JOIN standard_term s ON s.id=a.term_id WHERE s.status IN ('standard','dod_official')"
     )).all()
     aliases: dict[str, list[tuple[str, str, str]]] = {}
     for code, alias, lang, atype in alias_rows:
@@ -368,6 +353,23 @@ def extraction_index(db: Session) -> dict[str, Any]:
                 "confidence": 0.86 if atype == "abbr" else 0.80,
                 "aliasType": atype,
             })
+    # DoD 权威缩写词典（无对应正式术语词条的缩写独立词）同样作为抽取锚点
+    abbrev_rows = db.execute(text(
+        "SELECT standard_term_code,canonical,definition FROM term "
+        "WHERE standard_term_code LIKE 'DOD-AB-%' AND deleted_at IS NULL"
+    )).all()
+    for code, abbr, dfn in abbrev_rows:
+        key = (normalize_key(abbr), code)
+        if key in seen:
+            continue
+        seen.add(key)
+        surfaces.append({
+            "surface": abbr, "canonical": abbr, "labelEn": dfn or abbr,
+            "termCode": code, "elementType": "entity",
+            "dm2Group": "InformationAndData", "dm2RelationCode": None,
+            "semanticRole": "SR-01", "nodeId": None,
+            "language": "en", "confidence": 0.84, "aliasType": "abbr",
+        })
     # 按 surface 长度降序，优先长术语（避免 "fire" 抢占 "fire support"）
     surfaces.sort(key=lambda x: -len(x["surface"]))
     compiled = []

@@ -68,6 +68,56 @@ def _pattern_for(surface: str):
     return build_pattern(surface)
 
 
+# 词典索引常驻缓存：由 extraction_service 在任务启动时注入，避免每段重复序列化 1 万+ 词条
+_INDEX_CACHE: dict = {"surfaces": [], "relations": {}, "key": None}
+_SURFACE_BUCKET: dict = {"key": None, "byToken": {}, "byChar": {}}
+
+
+def configure(index: dict) -> None:
+    """注入标准术语抽取索引（与领域本体同源）。"""
+    _INDEX_CACHE["surfaces"] = [
+        {k: v for k, v in s.items() if k != "pattern"}
+        for s in (index.get("surfaces") or [])
+    ]
+    _INDEX_CACHE["relations"] = index.get("relations") or {}
+    _INDEX_CACHE["key"] = id(_INDEX_CACHE["surfaces"])
+    _SURFACE_BUCKET["key"] = None
+
+
+def _candidate_surfaces(text: str, surfaces: list[dict]) -> list[dict]:
+    """按首词/首字倒排预筛，避免上万条正则逐段全量扫描。"""
+    key = id(surfaces)
+    if _SURFACE_BUCKET["key"] != key:
+        by_token: dict[str, list[dict]] = {}
+        by_char: dict[str, list[dict]] = {}
+        for td in surfaces:
+            s = (td.get("surface") or "").strip()
+            if not s:
+                continue
+            if re.match(r"[A-Za-z0-9]", s):
+                tok = re.split(r"[\s\-/]+", s.lower())[0]
+                by_token.setdefault(tok, []).append(td)
+            else:
+                by_char.setdefault(s[0], []).append(td)
+        _SURFACE_BUCKET.update(key=key, byToken=by_token, byChar=by_char)
+    text_low = text.lower()
+    tokens = set(re.findall(r"[a-z0-9]+", text_low))
+    out: list[dict] = []
+    seen_ids: set[int] = set()
+    for tok in tokens:
+        for td in _SURFACE_BUCKET["byToken"].get(tok, []):
+            if id(td) not in seen_ids:
+                seen_ids.add(id(td))
+                out.append(td)
+    chars = set(re.findall(r"[\u4e00-\u9fff]", text))
+    for ch in chars:
+        for td in _SURFACE_BUCKET["byChar"].get(ch, []):
+            if id(td) not in seen_ids:
+                seen_ids.add(id(td))
+                out.append(td)
+    return out
+
+
 def _role_for(text: str) -> list[str]:
     roles = {"SR-01"}
     for pattern, role in _TRIGGERS:
@@ -110,9 +160,9 @@ def _extract_context(messages: list[dict]) -> dict:
 
 
 def _standard_hits(text: str, surfaces: list[dict]) -> list[dict]:
-    """标准术语词典扫描：长词优先 + 区间去重。"""
+    """标准术语词典扫描：倒排预筛 + 长词优先 + 区间去重。"""
     spans: list[dict] = []
-    for td in surfaces:
+    for td in _candidate_surfaces(text, surfaces):
         pat = _pattern_for(td["surface"])
         if not pat:
             continue
@@ -133,11 +183,10 @@ def _standard_hits(text: str, surfaces: list[dict]) -> list[dict]:
 
 # DM2 域值与标准术语数据组的等价集合（Performer 可由组织或人员承载，资源可由能力/系统承载）
 _GROUP_EQUIV: dict[str, set[str]] = {
-    "Organization": {"Organization", "Person"},
-    "Person": {"Organization", "Person"},
-    "Capability": {"Capability", "System"},
-    "Information": {"Information", "Data"},
-    "Data": {"Information", "Data"},
+    "Capability": {"Capability", "ResourceFlows"},
+    "ResourceFlows": {"Capability", "ResourceFlows"},
+    "Services": {"Services", "ResourceFlows"},
+    "InformationAndData": {"InformationAndData", "Goals"},
 }
 
 
@@ -206,8 +255,8 @@ def extract(messages: list[dict], json_schema: dict) -> dict:
     page_no = int(ctx.get("page_no", 1))
     node_codes = set(ctx.get("node_codes", []))
     task_nodes = {t.get("task_code"): t for t in ctx.get("task_nodes", []) if isinstance(t, dict)}
-    surfaces = ctx.get("standardSurfaces") or []
-    relations = ctx.get("dm2Relations") or {}
+    surfaces = ctx.get("standardSurfaces") or _INDEX_CACHE["surfaces"]
+    relations = ctx.get("dm2Relations") or _INDEX_CACHE["relations"]
     items: list[dict[str, Any]] = []
 
     # 1) 标准术语集锚定抽取（六类要素）

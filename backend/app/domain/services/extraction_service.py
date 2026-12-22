@@ -84,9 +84,8 @@ def create_job(db: Session, *, document_id: int, version_id: int, idempotency_ke
     std_index = standard_terminology_service.extraction_index(db)
     # 标准术语 L1 节点进入校验上下文（不进提示词，避免淹没 LLM 上下文）
     std_node_codes = [str(v) for v in std_index["l1ByCode"].values()]
-    # 对外上下文只传可 JSON 序列化的 surface 定义，正则在规则通道内按文本缓存编译
-    std_surfaces = [{k: v for k, v in s.items() if k != "pattern"}
-                    for s in std_index["surfaces"]]
+    # 词典索引注入规则通道常驻缓存，避免每段重复序列化上万条 surface
+    rule_extractor.configure(std_index)
     # 提示词节点：冻结 L0 基础本体 + 本段命中的 ART 领域任务节点，避免 899 节点淹没上下文。
     foundation_nodes = [
         dict(r) for r in db.execute(text(
@@ -121,7 +120,6 @@ def create_job(db: Session, *, document_id: int, version_id: int, idempotency_ke
              + "__KG_CONTEXT__" + json.dumps({
                  "text": para_text, "para_id": p["id"], "page_no": p["page_no"],
                  "node_codes": node_codes, "task_nodes": task_nodes,
-                 "standardSurfaces": std_surfaces, "dm2Relations": std_index["relations"],
              }, ensure_ascii=False)},
         ]
         try:

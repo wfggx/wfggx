@@ -1,0 +1,54 @@
+{
+  "sourceSha256": {
+    "dod_jp102_sqlite": "ff5f1cf9575a27f732bed5f5719c231f93739e096c1bb5491006393a71659506",
+    "dod_jp102_pdf_2014": "d2cb7e7694660be1c72a2de2e8717fd425111ffa2f0d18b36f7ab05c7bbce4bb"
+  },
+  "rawRecords": 10316,
+  "formalRecords": 3866,
+  "abbrevRecords": 6450,
+  "formalTermsImported": 3532,
+  "abbrevTermsImported": 5677,
+  "aliasCount": 1250,
+  "seeAlsoCount": 1246,
+  "pdfVerifiedFormal": 2107,
+  "bilingualAnchored": 53,
+  "byGroup": {
+    "ResourceFlows": 613,
+    "Activities": 475,
+    "Performer": 929,
+    "Locations": 474,
+    "InformationAndData": 630,
+    "Measures": 93,
+    "Capability": 27,
+    "Project": 34,
+    "Goals": 41,
+    "Rules": 127,
+    "Services": 60,
+    "TrainingSkillEducation": 29
+  },
+  "byElementType": {
+    "entity": 2721,
+    "action": 583,
+    "rule": 108,
+    "function": 77,
+    "relation": 39,
+    "axiom": 4
+  },
+  "byRelationCode": {
+    "R05": 1
+  },
+  "sourceDistribution": {
+    "JP 1-02": 796,
+    "JP 3-02": 154,
+    "JP 3-0": 106,
+    "JP 4-01.6": 88,
+    "JP 4-09": 83,
+    "JP 4-02": 82,
+    "JP 2-0": 81,
+    "JP 3-11": 79,
+    "JP 3-50": 76,
+    "JP 5-0": 75,
+    "JP 3-17": 70,
+    "JP 3-09.3": 69
+  }
+}

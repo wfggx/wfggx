@@ -64,6 +64,39 @@ def _classify_surface(surface: str, para_text: str, canonical_map: dict[str, int
     return "new", None, 0.5
 
 
+_KEY_BUCKET: dict = {"key": None, "byToken": {}, "byChar": {}}
+
+
+def _candidate_keys(text: str, keys: set[str]) -> list[str]:
+    """首词/首字倒排预筛：避免每段对完整词典全量跑正则。"""
+    sig = (id(keys), len(keys))
+    if _KEY_BUCKET["key"] != sig:
+        by_token: dict[str, list[str]] = {}
+        by_char: dict[str, list[str]] = {}
+        for key in keys:
+            if not key or len(key) < 2:
+                continue
+            if re.match(r"[A-Za-z0-9]", key):
+                tok = re.split(r"[\s\-/]+", key.lower())[0]
+                by_token.setdefault(tok, []).append(key)
+            else:
+                by_char.setdefault(key[0], []).append(key)
+        _KEY_BUCKET.update(key=sig, byToken=by_token, byChar=by_char)
+    out: list[str] = []
+    seen: set[str] = set()
+    for tok in set(re.findall(r"[a-z0-9]+", text.lower())):
+        for key in _KEY_BUCKET["byToken"].get(tok, []):
+            if key not in seen:
+                seen.add(key)
+                out.append(key)
+    for ch in set(re.findall(r"[\u4e00-\u9fff]", text)):
+        for key in _KEY_BUCKET["byChar"].get(ch, []):
+            if key not in seen:
+                seen.add(key)
+                out.append(key)
+    return out
+
+
 def _extract_surfaces(text: str, canonical_map: dict[str, int],
                       alias_map: dict[str, list[dict]]) -> dict[str, str]:
     """扫描段落，返回 {surface原文: 归一化命中key}。
@@ -72,10 +105,12 @@ def _extract_surfaces(text: str, canonical_map: dict[str, int],
     供 _classify_surface 直接复用——这是修复"对齐错配"的关键。
     """
     found: dict[str, str] = {}
-    # 词典命中（canonical 中文主名 + label_en 英文别名 + alt_label）
-    for key in set(canonical_map) | set(alias_map):
-        if not key or len(key) < 2:
-            continue
+    sig = (len(canonical_map), len(alias_map))
+    if _KEY_BUCKET.get("dictSig") != sig:
+        _KEY_BUCKET["dictSig"] = sig
+        _KEY_BUCKET["allKeys"] = set(canonical_map) | set(alias_map)
+    # 词典命中（倒排预筛后逐词形归一匹配）
+    for key in _candidate_keys(text, _KEY_BUCKET["allKeys"]):
         pat = build_pattern(key)
         if not pat:
             continue

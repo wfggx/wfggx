@@ -1,0 +1,52 @@
+{
+  "configVersion": "1.0",
+  "configuredAt": "2026-12-22",
+  "purpose": "美国国防部军事及关联术语（JP 1-02 / DoD Dictionary of Military and Associated Terms）开源数据源配置",
+  "authority": "US Joint Chiefs of Staff, Joint Publication 1-02 (DoD Dictionary of Military and Associated Terms)",
+  "licenseNote": "美国联邦政府公开出版物（公开领域），仅用于术语标准化与知识工程研究",
+  "sources": [
+    {
+      "id": "dod_jp102_sqlite",
+      "name": "JP 1-02 DoD Terms and Acronyms（开源结构化 SQLite）",
+      "role": "primary",
+      "publisher": "bob-sims/DoD-Terms-and-Acronyms（GitHub 开源，源自 JP 1-02）",
+      "license": "公开仓库（LICENSE 见仓库根），词条源自美国国防部公开 JP 1-02",
+      "downloadUrl": "https://codeload.github.com/bob-sims/DoD-Terms-and-Acronyms/zip/refs/heads/master",
+      "rawUrl": "https://raw.githubusercontent.com/bob-sims/DoD-Terms-and-Acronyms/master/Resources/data/jp102.sqlite",
+      "localArchive": "data_sources/dod/dod-terms-repo.zip",
+      "localFile": "data_sources/dod/jp102.sqlite",
+      "memberPath": "DoD-Terms-and-Acronyms-master/Resources/data/jp102.sqlite",
+      "sha256": "ff5f1cf9575a27f732bed5f5719c231f93739e096c1bb5491006393a71659506",
+      "archiveSha256": "b806190e3a8bb38aff5335520318f823d90837cb82bfd8b7e803d936ff303866",
+      "table": "jp1_02",
+      "columns": ["WORD", "ISABBREV", "DEFINITION", "SOURCE"],
+      "expectedRecords": 10316
+    },
+    {
+      "id": "dod_jp102_pdf_2014",
+      "name": "JP 1-02 官方 PDF（8 Nov 2010, As Amended Through 15 Nov 2014）",
+      "role": "authority_crosscheck",
+      "publisher": "Naval Postgraduate School 公开镜像 edocs.nps.edu",
+      "downloadUrl": "http://edocs.nps.edu/2014/December/jp1_02.pdf",
+      "localFile": "data_sources/dod/jp1_02_2014.pdf",
+      "sha256": "d2cb7e7694660be1c72a2de2e8717fd425111ffa2f0d18b36f7ab05c7bbce4bb",
+      "pages": 481,
+      "purpose": "交叉核验主源词条与权威定义出处，记录核验覆盖率"
+    }
+  ],
+  "ontology": {
+    "foundationContract": "backend/data/foundation_relations_37.json",
+    "dataGroupCount": 12,
+    "relationCount": 37,
+    "dataGroups": [
+      "Goals", "Capability", "Activities", "Performer", "Services",
+      "ResourceFlows", "InformationAndData", "Project",
+      "TrainingSkillEducation", "Rules", "Measures", "Locations"
+    ]
+  },
+  "bilingualAnchor": {
+    "file": "backend/data/standard_terminology.json",
+    "matchField": "canonicalEn",
+    "policy": "中文译名仅来自系统已有真实中英双语术语精确匹配；未匹配词条保留英文原词并标注 needsTranslation，不臆造中文译名"
+  }
+}

@@ -1,0 +1,167 @@
+{
+  "documentId": 1,
+  "versionId": 1,
+  "jobId": 26,
+  "elapsedSec": 3.2,
+  "extraction": {
+    "total": 6991,
+    "conforms": 6915,
+    "byElementType": {
+      "null": 212,
+      "action": 1273,
+      "axiom": 2,
+      "entity": 5417,
+      "function": 13,
+      "rule": 74
+    },
+    "byDm2Group": {
+      "InformationAndData": 3172,
+      "Activities": 1526,
+      "Performer": 1239,
+      "ResourceFlows": 337,
+      "Locations": 257,
+      "null": 212,
+      "Rules": 84,
+      "Capability": 75,
+      "Goals": 41,
+      "Services": 24,
+      "Measures": 21,
+      "TrainingSkillEducation": 3
+    },
+    "reviewPending": 6915
+  },
+  "promotion": {
+    "picked": 120,
+    "approved": 120,
+    "failed": []
+  },
+  "dbCounts": {
+    "instance": 120,
+    "evidence": 6991,
+    "instance_evidence": 120,
+    "instance_node_link": 237,
+    "instance_domain": 120,
+    "instance_view": 274,
+    "review_queue": 6915,
+    "audit_log": 1502
+  },
+  "instanceTypes": {
+    "action": 42,
+    "entity": 75,
+    "function": 1,
+    "rule": 2
+  },
+  "instanceGroups": {
+    "Locations": 24,
+    "ResourceFlows": 22,
+    "Activities": 20,
+    "Performer": 17,
+    "InformationAndData": 17,
+    "Capability": 8,
+    "Rules": 6,
+    "TrainingSkillEducation": 3,
+    "Goals": 3
+  },
+  "apiChecks": {
+    "graph": {
+      "ok": true,
+      "keys": [
+        "nodes",
+        "edges",
+        "domains",
+        "stats",
+        "clipping"
+      ],
+      "nodes": 7872,
+      "edges": 8099
+    },
+    "metrics": {
+      "ok": true,
+      "keys": [
+        "northStar",
+        "northStarLabel",
+        "scale",
+        "quality",
+        "usage",
+        "thresholds",
+        "ts"
+      ],
+      "nodes": 0,
+      "edges": 0
+    },
+    "documents": {
+      "ok": true,
+      "keys": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ],
+      "nodes": 0,
+      "edges": 0
+    },
+    "standardTermStats": {
+      "ok": true,
+      "keys": [
+        "total",
+        "byType",
+        "elementTypeLabels",
+        "aliasCount",
+        "linkedOntologyNodes",
+        "dm2Relations"
+      ],
+      "nodes": 0,
+      "edges": 0
+    },
+    "standardTermRelations": {
+      "ok": true,
+      "keys": [
+        "items",
+        "total"
+      ],
+      "nodes": 0,
+      "edges": 0
+    },
+    "reviewQueue": {
+      "ok": true,
+      "keys": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ],
+      "nodes": 0,
+      "edges": 0
+    },
+    "acceptance": {
+      "ok": true,
+      "keys": [
+        "goNoGo",
+        "passed",
+        "total",
+        "checks",
+        "seed",
+        "stages",
+        "evidenceTraceability",
+        "dimensionCompleteness"
+      ],
+      "nodes": 0,
+      "edges": 0
+    },
+    "views": {
+      "ok": true,
+      "count": 52
+    },
+    "instances": {
+      "ok": true,
+      "keys": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ],
+      "nodes": 0,
+      "edges": 0
+    }
+  }
+}

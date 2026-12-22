@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -56,6 +57,46 @@ def _classify_layer(layer: str | None) -> str | None:
     return "L1" if layer in ("entity", "relation", "term") else None
 
 
+def _infer_version_id(db: Session, result: dict) -> int | None:
+    """从抽取任务或证据段落反推真实文档版本，保证实例可按条令筛选。"""
+    row = db.execute(
+        text("SELECT version_id FROM extraction_job WHERE id=:j"),
+        {"j": result.get("job_id")},
+    ).first()
+    if row and row[0]:
+        return int(row[0])
+    row = db.execute(
+        text("SELECT p.version_id FROM evidence e JOIN paragraph p ON p.id=e.paragraph_id "
+             "WHERE e.result_id=:r LIMIT 1"), {"r": result["id"]}
+    ).first()
+    return int(row[0]) if row and row[0] else None
+
+
+def _infer_task_code(db: Session, result: dict) -> str | None:
+    """按证据段落前序 ART 标题推断领域任务码（真实有据，最长前缀匹配）。"""
+    row = db.execute(
+        text("SELECT p.id,p.version_id FROM evidence e JOIN paragraph p ON p.id=e.paragraph_id "
+             "WHERE e.result_id=:r ORDER BY p.id LIMIT 1"), {"r": result["id"]}
+    ).first()
+    if not row:
+        return None
+    pid, vid = int(row[0]), int(row[1])
+    rows = db.execute(text(
+        "SELECT p.id,p.text FROM paragraph p WHERE p.version_id=:v AND p.id<=:pid "
+        "AND p.text LIKE '%ART %' ORDER BY p.id DESC LIMIT 40"
+    ), {"v": vid, "pid": pid}).all()
+    known = [r[0] for r in db.execute(text("SELECT task_code FROM domain_ontology_task")).all()]
+    for _, txt in rows:
+        m = re.search(r"\bART\s+(\d+(?:\.\d+)*)\b", txt or "")
+        if not m:
+            continue
+        code = m.group(1)
+        matches = [k for k in known if code == k or code.startswith(k + ".")]
+        if matches:
+            return max(matches, key=len)
+    return None
+
+
 def promote_result(db: Session, result: dict, *, classification: int,
                    version_id: int | None) -> int:
     """把一条 approved extraction_result 提升为正式实例（含四维归属 + 生命周期跟踪）。"""
@@ -75,7 +116,7 @@ def promote_result(db: Session, result: dict, *, classification: int,
 
     # 领域本体维：任务码 → 任务节点 + 基础本体映射 + 七要素推荐视图
     task_code = payload.get("taskCode") or domain_ontology_service.task_code_from_label(
-        str(payload.get("label") or ""))
+        str(payload.get("label") or "")) or _infer_task_code(db, result)
     tasks: list[str] = []
     views: list[str] = []
     domains: list[str] = []
@@ -205,7 +246,7 @@ def decide(db: Session, *, target_type: str, target_id: int, decision: str,
                     "message": "发现冲突，候选保持待复核"}
 
         iid = promote_result(db, result, classification=queue["classification"],
-                             version_id=None)
+                             version_id=_infer_version_id(db, result))
         db.execute(
             text("UPDATE extraction_result SET review_status='approved' WHERE id=:id"),
             {"id": target_id},

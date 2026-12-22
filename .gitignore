@@ -56,3 +56,9 @@ _walk_tmp/
 dist-package/
 # 走查备份库（清理前快照，含真实数据，不入库）
 *.before-walkthrough-cleanup.db
+*.pre-m33-*.db
+
+# M33 外部下载数据源二进制（按 data_sources/dod_terms.source.json 可重新下载校验）
+data_sources/dod/*
+!data_sources/dod/*.json
+backend/data/dod_terms.json
