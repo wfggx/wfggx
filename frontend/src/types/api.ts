@@ -68,6 +68,8 @@ export interface DocumentItem {
   pageCount: number
   // 处理版本标识
   versionId?: number | null
+  // 最新版本画像状态（confirmed/draft/superseded/缺失）
+  profileStatus?: string | null
   // 处理translationCount?: number
   translationCount?: number
   // 处理createdAt: string

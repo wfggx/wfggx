@@ -51,7 +51,12 @@ export const systemApi = {
 }
 
 /** 文档导入返回结果含 versionId */
-export interface ImportResult extends DocumentItem { versionId: number }
+export interface ImportResult extends DocumentItem {
+  // 版本标识
+  versionId: number
+  // 上传即抽画像的摘要与字段级证据
+  profile?: Record<string, unknown>
+}
 
 /** 文档 */
 export const documentsApi = {
@@ -70,7 +75,7 @@ export const documentsApi = {
     // 调用后端接口：请求参数、后端接口客户端，获取或写入真实数据
     api.get<Paged<Paragraph>>(`/documents/${id}/paragraphs`, params),
   // 定义处理逻辑：密级、标题，封装可复用行为
-  importFile: (file: File, title: string, classification: number, docNo?: string) => {
+  importFile: (file: File, title: string, classification: number, docNo?: string, autoConfirmProfile = true) => {
     // 声明 form：保存当前计算或界面状态
     const form = new FormData()
     // 处理form.append('file', file)
@@ -79,11 +84,16 @@ export const documentsApi = {
     form.append('title', title)
     // 处理密级、字符串工具
     form.append('classification', String(classification))
+    // 上传后自动确认达标画像的策略开关
+    form.append('auto_confirm_profile', String(autoConfirmProfile))
     // 条件分支：if (docNo) form.append('docNo', docNo)，按判定结果选择执行路径
     if (docNo) form.append('docNo', docNo)
     // 返回return upload<ImportResult>('/documents', form)，交付给调用方或渲染层
     return upload<ImportResult>('/documents', form)
   },
+  // 存量文档重抽画像并回填管理属性
+  extractProfile: (id: number, confirm = true) =>
+    api.post<Record<string, unknown>>(`/documents/${id}/profile/extract`, { confirm }),
   // 处理版本标识
   parse: (id: number, versionId: number) =>
     // 处理版本标识

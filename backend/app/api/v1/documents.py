@@ -27,6 +27,10 @@ class RelationBody(BaseModel):  # 定义类 RelationBody：请求/响应模型
     note: str | None = None # 接口入参 note，由调用方按契约传入
 
 
+class ProfileExtractBody(BaseModel):  # 存量文档重抽画像请求体
+    confirm: bool = True  # 达到置信度阈值时是否自动确认画像
+
+
 def _source_fmt(row: dict) -> str: # 调用 _source_fmt：执行对应业务步骤
     """从原始文件路径推断真实格式（docx/xlsx 抽取后以 txt 形态落库）。"""
     sp = row.get("source_path") # 装配数据行字段，映射数据库列到接口契约
@@ -43,7 +47,8 @@ def _doc_dto(row: dict) -> dict: # 调用 _doc_dto：执行对应业务步骤
         classification=row["classification"],  # 接收密级入参，供本步骤按该维度处理
         classificationLabel=CLEARANCE_LABELS.get(row["classification"], ""), # 传入或设定 对应字段：密级
         fmt=_source_fmt(row), pageCount=row.get("page_count"), # 装配数据行字段，映射数据库列到接口契约
-        versionId=row.get("version_id"), translationCount=row.get("translation_count", 0),  # 设定 版本标识：版本归属
+        versionId=row.get("version_id"), profileStatus=row.get("profile_status"),  # 设定 版本标识与画像状态
+        translationCount=row.get("translation_count", 0),  # 设定 版本标识：版本归属
         createdAt=row["created_at"],  # 设定 createdAt：创建时间
     ).model_dump(by_alias=True) # 调用 model_dump：执行对应业务步骤
 
@@ -69,6 +74,7 @@ async def import_document( # 调用 import_document：执行对应业务步骤
     file: UploadFile, # 字段 file，定义数据结构契约
     classification: int = Form(...),  # 设定 密级：密级
     title: str | None = Form(default=None),  # 设定 标题：标题
+    auto_confirm_profile: bool = Form(default=True),  # 上传后是否自动确认达标画像
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),  # 设定 幂等键：别名
     db: Session = Depends(get_db),  # 设定 db: Session：依赖注入
     user: CurrentUser = Depends(require_role_at_least("engineer")), # 接口入参 user，由调用方按契约传入
@@ -79,6 +85,7 @@ async def import_document( # 调用 import_document：执行对应业务步骤
         db, filename=file.filename or "upload.txt", content=content, title=title,  # 设定 db, filename：标题
         classification=classification, idempotency_key=idempotency_key,  # 设定 密级：幂等键、密级
         user_id=user.id, user_name=user.username, ip=ip,  # 设定 操作人标识：操作人名称
+        auto_confirm_profile=auto_confirm_profile,  # 画像自动确认策略
     )
     return ok(ImportResult(**result).model_dump(by_alias=True))  # 返回结果，作为本步骤输出
 
@@ -226,6 +233,20 @@ def upsert_profile( # 调用 upsert_profile：执行对应业务步骤
         user_id=user.id, user_name=user.username,  # 设定 操作人标识：操作人名称
     )
     return ok(_profile_dto(row)) # 调用 _profile_dto：执行对应业务步骤
+
+
+@router.post("/{document_id}/profile/extract")  # 存量文档重抽画像端点
+def extract_profile(  # 从原文补抽画像并回填管理属性
+    document_id: int,  # 处理文档归属
+    body: ProfileExtractBody,  # 处理结构化载荷
+    db: Session = Depends(get_db),  # 设定 db: Session：依赖注入
+    user: CurrentUser = Depends(require_role_at_least("engineer")),  # 接口入参 user，由调用方按契约传入
+):
+    """存量文档补抽画像：回填 document 属性与 doctrine_profile（含证据锚点）。"""
+    return ok(document_service.extract_profile_for_document(  # 调用领域服务执行重抽
+        db, document_id=document_id, confirm=body.confirm,  # 文档归属与确认策略
+        user_id=user.id, user_name=user.username, max_clearance=user.max_clearance,  # 操作人与密级权限
+    ))
 
 
 @router.post("/{document_id}/structure/parse")  # 声明装饰器 @router.post：文档归属、路由

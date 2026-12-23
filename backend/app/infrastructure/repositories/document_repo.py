@@ -43,16 +43,18 @@ def find_by_hash(db: Session, file_hash: str) -> dict | None: # 调用 find_by_h
 
 def create_document(db: Session, *, title: str, doc_no: str | None, revision_no: str | None,  # 定义 create_document：版本号、标题
                     issuing_org: str | None, language: str, classification: int,  # 处理密级
-                    file_hash: str, source_path: str, fmt: str, page_count: int | None) -> dict: # 字段 file_hash，定义数据结构契约
+                    file_hash: str, source_path: str, fmt: str, page_count: int | None,  # 处理页数与落盘路径
+                    effective_from: str | None = None, effective_to: str | None = None) -> dict: # 生效/失效日期，与画像同源
     now = _now() # 调用 _now：执行对应业务步骤
     r = db.execute( # 调用 execute：执行数据库语句
         text(  # 处理text(
             "INSERT INTO document(title,doc_no,revision_no,issuing_org,language,classification,"  # 处理密级、版本号、浏览器文档对象、标题
-            "file_hash,source_path,fmt,page_count,created_at,updated_at) "  # 处理创建时间、更新时间
-            "VALUES(:t,:dn,:rn,:io,:lang,:cl,:fh,:sp,:fmt,:pc,:ca,:ua)" # 调用 VALUES：执行对应业务步骤
+            "effective_from,effective_to,file_hash,source_path,fmt,page_count,created_at,updated_at) "  # 写入生效/失效日期与落盘信息
+            "VALUES(:t,:dn,:rn,:io,:lang,:cl,:ef,:et,:fh,:sp,:fmt,:pc,:ca,:ua)" # 调用 VALUES：执行对应业务步骤
         ),
         {"t": title, "dn": doc_no, "rn": revision_no, "io": issuing_org, "lang": language,  # 处理版本号、标题
-         "cl": classification, "fh": file_hash, "sp": source_path, "fmt": fmt,  # 处理密级
+         "cl": classification, "ef": effective_from, "et": effective_to,  # 回填自动抽取的生效/失效日期
+         "fh": file_hash, "sp": source_path, "fmt": fmt,  # 处理密级
          "pc": page_count, "ca": now, "ua": now}, # 映射 pc → page_count, "ca": now, "ua": now}，用于筛选与中文展示
     )
     return {"id": r.lastrowid} # 返回当前计算或渲染结果
@@ -90,6 +92,8 @@ def list_documents(db: Session, max_clearance: int, limit: int, offset: int,  # 
     rows = db.execute( # 调用 execute：执行数据库语句
         text(  # 处理text(
             f"SELECT document.*, {_LATEST_VERSION}, "  # 处理浏览器文档对象
+            "(SELECT p.profile_status FROM doctrine_profile p JOIN document_version dv ON dv.id=p.version_id "  # 画像状态子查询，供列表直接显示
+            "WHERE dv.document_id=document.id ORDER BY dv.version_no DESC, dv.id DESC LIMIT 1) AS profile_status, "  # 取最新版本画像
             "(SELECT COUNT(*) FROM translation t WHERE t.document_id=document.id) AS translation_count "  # 设定 文档归属、译文：浏览器文档对象
             f"FROM document WHERE {where} "  # 处理浏览器文档对象
             "ORDER BY document.id DESC LIMIT :lim OFFSET :off"  # 处理浏览器文档对象

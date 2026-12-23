@@ -5,14 +5,15 @@
 from __future__ import annotations  # 引入 __future__：提供本模块所需的基础能力
 
 import hashlib  # 引入 hashlib：提供本模块所需的基础能力
+import json  # 序列化画像抽取证据到 meta_json
 from pathlib import Path  # 引入 pathlib：提供本模块所需的基础能力
 
 from sqlalchemy import text  # 引入 sqlalchemy：提供本模块所需的基础能力
 from sqlalchemy.orm import Session  # 引入 sqlalchemy.orm：提供本模块所需的基础能力
 
 from app.core.config import get_settings  # 引入 app.core.config：提供本模块所需的基础能力
-from app.core.errors import BadRequestError, ConflictError, ContractViolationError  # 引入 app.core.errors：提供本模块所需的基础能力
-from app.domain.services import audit_service, doc_extract  # 引入 app.domain.services：审计服务
+from app.core.errors import BadRequestError, ConflictError, ContractViolationError, NotFoundError  # 引入 app.core.errors：提供本模块所需的基础能力
+from app.domain.services import audit_service, doc_extract, profile_extractor  # 引入 app.domain.services：审计服务与画像自动抽取
 from app.domain.services.parser import parse, verify_anchors  # 引入 app.domain.services.parser：提供本模块所需的基础能力
 from app.infrastructure.repositories import document_repo  # 引入 app.infrastructure.repositories：文档仓储
 
@@ -25,11 +26,48 @@ def _normalized_path(src_path: Path) -> Path: # 调用 _normalized_path：执行
     return src_path.with_name(src_path.stem + ".normalized.txt") # 调用 with_name：执行对应业务步骤
 
 
+def _apply_extracted_profile(  # 落库自动抽取画像并写审计
+    db: Session, *, version_id: int, prof: dict, confirm: bool,  # 版本归属、画像候选、确认策略
+    user_id: int, user_name: str, clearance: int,  # 操作人标识与审计密级
+) -> dict:  # 返回画像摘要
+    """把自动抽取结果写入 doctrine_profile（含证据锚点）并留审计轨迹。"""
+    row = document_repo.upsert_profile(  # 写入画像主字段与状态
+        db, version_id=version_id, data=prof, confirm=confirm, user_id=user_id,
+    )
+    meta = {  # 抽取过程元数据，支撑九维来源契约与人工复核
+        "auto_extracted": True,  # 标记来源为上传自动抽取
+        "extractor": "profile_rule_v1",  # 抽取器版本，便于后续演进对比
+        "confidence": prof["confidence"],  # 综合置信度
+        "ready_to_confirm": prof["ready_to_confirm"],  # 自动确认建议
+        "alias_doc_nos": prof["alias_doc_nos"],  # 联合出版编号别名
+        "evidence": prof["evidence"],  # 字段级证据锚点
+        "warnings": prof["warnings"],  # 人工核对提示
+    }
+    db.execute(  # 仅更新 meta_json，不触碰画像主字段
+        text("UPDATE doctrine_profile SET meta_json=:m WHERE version_id=:v"),
+        {"m": json.dumps(meta, ensure_ascii=False), "v": version_id},
+    )
+    audit_service.record(  # 审计记录确认或草稿保存动作
+        db, user_id, user_name, "profile_confirm" if confirm else "profile_extract",  # 动作码
+        "doctrine_profile", resource_id=str(row["id"]),  # 审计资源
+        after={"status": row["profile_status"], "auto": True,  # 状态与自动标记
+               "confidence": prof["confidence"], "doc_no": prof["doc_no"]},  # 置信度与文号
+        clearance=clearance,  # 审计密级
+    )
+    return {  # 返回画像摘要，供导入结果即时展示
+        "profileStatus": row["profile_status"],  # 画像状态
+        "docNo": prof["doc_no"], "issuingOrg": prof["issuing_org"],  # 文号与发布机构
+        "effectiveFrom": prof["effective_from"], "domainTags": prof["domain_tags"],  # 生效日期与领域标签
+        "levelTags": prof["level_tags"], **meta,  # 层级标签与证据元数据
+    }
+
+
 def import_document( # 调用 import_document：执行对应业务步骤
     db: Session, *, filename: str, content: bytes, title: str | None,  # 处理标题
     classification: int, idempotency_key: str | None, user_id: int, user_name: str, ip: str | None,  # 处理幂等键、密级、操作人名称、操作人标识
+    auto_confirm_profile: bool = True,  # 上传后自动确认画像策略，默认开启以保证文档即刻可用
 ) -> dict: # 按业务契约完成当前步骤处理
-    """段1：导入。SHA-256 去重 + 幂等，登记 document + version。"""
+    """段1：导入。SHA-256 去重 + 幂等 + 段1.5 画像自动抽取，登记 document + version。"""
     ext = Path(filename).suffix.lower() # 调用 lower：执行对应业务步骤
     if ext not in ALLOWED_EXT:  # 条件判定：ext not in ALLOWED_EXT:，命中后进入对应处理分支
         raise BadRequestError(  # 抛出异常：BadRequestError(，中止当前流程并向上层传播
@@ -76,6 +114,11 @@ def import_document( # 调用 import_document：执行对应业务步骤
     norm_path = _normalized_path(src_path) # 调用 _normalized_path：执行对应业务步骤
     norm_path.write_text(extracted.text, encoding="utf-8") # 调用 write_text：将结果写入文件
 
+    # 段1.5：上传即抽画像，自动回填文档管理属性与画像候选（附字段级证据）
+    prof = profile_extractor.extract_profile(  # 从标题、文件名与首页抽取画像
+        text=extracted.text, filename=filename, title=title, classification=classification,
+    )
+
     # 页数：pdf/docx/xlsx 由抽取器给出；txt 由 parse 计算（兼容旧流程）
     page_count = extracted.page_count or None
     if ext == ".txt":  # 条件判定：ext == ".txt":，命中后进入对应处理分支
@@ -88,18 +131,25 @@ def import_document( # 调用 import_document：执行对应业务步骤
     doc = document_repo.create_document(  # 设定 doc：文档仓储
         db,  # 处理db,
         title=title or Path(filename).stem,  # 接收标题入参，供本步骤按该维度处理
-        doc_no=None, revision_no=None, issuing_org=None,  # 设定 doc_no：版本号
-        language="auto", classification=classification,  # 设定 language：密级
+        doc_no=prof["doc_no"], revision_no=prof["revision_no"], issuing_org=prof["issuing_org"],  # 回填自动抽取的身份字段
+        language=prof["language"], classification=classification,  # 回填语言判定，密级沿用用户选择
+        effective_from=prof["effective_from"], effective_to=prof["effective_to"],  # 回填生效/失效日期
         file_hash=file_hash, source_path=str(src_path), fmt=stored_fmt, # 调用 str：转换为字符串
         page_count=page_count, # 设定 page_count：保存当前步骤处理结果
     )
     ver = document_repo.create_version(  # 设定 ver：文档仓储
         db, document_id=doc["id"], version_no=1, version_type="original",  # 设定 文档归属：文档归属
-        language="auto", file_hash=file_hash, page_count=page_count, # 设定 language：保存当前步骤处理结果
+        language=prof["language"], file_hash=file_hash, page_count=page_count, # 设定 language：保存当前步骤处理结果
+    )
+    auto_confirm = auto_confirm_profile and prof["ready_to_confirm"]  # 仅在抽取达标且策略允许时自动确认
+    profile_summary = _apply_extracted_profile(  # 落画像与证据，写审计
+        db, version_id=ver["id"], prof=prof, confirm=auto_confirm,
+        user_id=user_id, user_name=user_name, clearance=classification,
     )
     result = {  # 设定 结果：结果
         "document_id": doc["id"], "version_id": ver["id"], "idempotent": False,  # 处理文档归属、版本归属
         "title": title or Path(filename).stem, "file_hash": file_hash, "page_count": page_count,  # 处理标题
+        "profile": profile_summary,  # 返回自动抽取画像摘要，供导入结果即时展示
     }
     if idempotency_key:  # 条件判定：幂等键，命中后进入对应处理分支
         document_repo.save_idempotency(db, idempotency_key, result)  # 执行调用：幂等键、文档仓储、结果
@@ -224,3 +274,52 @@ def upsert_profile( # 调用 upsert_profile：执行对应业务步骤
     )
     db.commit()  # 提交事务，使本次变更与审计记录原子落库
     return row # 返回当前计算或渲染结果
+
+
+def extract_profile_for_document(  # 存量文档重抽画像
+    db: Session, *, document_id: int, confirm: bool,  # 文档归属、确认策略
+    user_id: int, user_name: str, max_clearance: int,  # 操作人标识与密级权限
+) -> dict:  # 返回画像摘要与字段明细
+    """为已导入但缺少画像的存量文档补抽画像，并回填管理属性。"""
+    doc = document_repo.get_document(db, document_id, max_clearance)  # 校验文档可见性与密级
+    if not doc:  # 条件判定：文档不存在或无权查看
+        raise NotFoundError("文档不存在")  # 抛出 404 业务错误
+    ver = db.execute(  # 取最新版本
+        text("SELECT id FROM document_version WHERE document_id=:d ORDER BY version_no DESC, id DESC LIMIT 1"),
+        {"d": document_id},
+    ).first()  # 读取首行
+    if not ver:  # 版本缺失时不继续
+        raise BadRequestError("文档无版本，无法抽取画像")  # 抛出明确的业务错误
+    src_path = Path(doc["source_path"])  # 原始落盘路径
+    norm_path = _normalized_path(src_path)  # 规范化文本路径
+    if norm_path.exists():  # 优先使用带页标记的规范化文本
+        doc_text = norm_path.read_text(encoding="utf-8", errors="replace")  # 读取规范化文本
+    elif src_path.exists() and src_path.suffix.lower() == ".txt":  # 兼容历史 TXT
+        doc_text = src_path.read_text(encoding="utf-8", errors="replace")  # 直接读取原文
+    elif src_path.exists():  # 旧版二进制现场补抽取
+        extracted = doc_extract.extract(src_path.read_bytes(), src_path.name)  # 调用多格式抽取
+        norm_path.write_text(extracted.text, encoding="utf-8")  # 落规范化文本，供后续复用
+        doc_text = extracted.text  # 使用抽取文本
+    else:  # 原始文件丢失
+        raise BadRequestError("原始文件不存在，无法抽取画像")  # 抛出明确的业务错误
+    prof = profile_extractor.extract_profile(  # 从标题、文件名与首页抽取画像
+        text=doc_text, filename=src_path.name, title=doc["title"], classification=doc["classification"],
+    )
+    db.execute(  # 回填 document 管理属性中的身份字段
+        text("UPDATE document SET doc_no=:dn, revision_no=:rn, issuing_org=:io, language=:lang, "
+             "effective_from=:ef, effective_to=:et, updated_at=datetime('now') WHERE id=:id"),
+        {"dn": prof["doc_no"], "rn": prof["revision_no"], "io": prof["issuing_org"],
+         "lang": prof["language"], "ef": prof["effective_from"], "et": prof["effective_to"],
+         "id": document_id},
+    )
+    auto_confirm = confirm and prof["ready_to_confirm"]  # 仅在抽取达标时自动确认
+    profile_summary = _apply_extracted_profile(  # 落画像与证据，写审计
+        db, version_id=ver[0], prof=prof, confirm=auto_confirm,
+        user_id=user_id, user_name=user_name, clearance=doc["classification"],
+    )
+    db.commit()  # 提交事务，使属性与画像原子落库
+    return {"documentId": document_id, "versionId": ver[0], "profile": profile_summary,  # 返回重抽摘要
+            "docNo": prof["doc_no"], "issuingOrg": prof["issuing_org"],  # 返回身份字段
+            "effectiveFrom": prof["effective_from"], "language": prof["language"],  # 返回日期与语言
+            "domainTags": prof["domain_tags"], "businessTypes": prof["business_types"],  # 返回三维标签
+            "levelTags": prof["level_tags"], "warnings": prof["warnings"]}  # 返回提示

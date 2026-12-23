@@ -14,6 +14,7 @@ class ImportResult(BaseModel):  # 定义类 ImportResult：请求/响应模型
     title: str  # 处理标题
     file_hash: str = Field(alias="fileHash")  # 设定 file_hash: str：别名、字段约束
     page_count: int | None = Field(alias="pageCount", default=None) # 接口入参 page_count，由调用方按契约传入
+    profile: dict[str, Any] | None = Field(default=None)  # 上传即抽画像的摘要与证据锚点
 
 
 class DocumentData(BaseModel):  # 定义类 DocumentData：请求/响应模型
@@ -26,6 +27,7 @@ class DocumentData(BaseModel):  # 定义类 DocumentData：请求/响应模型
     fmt: str # 字段 fmt，定义数据结构契约
     page_count: int | None = Field(alias="pageCount", default=None) # 接口入参 page_count，由调用方按契约传入
     version_id: int | None = Field(alias="versionId", default=None)  # 设定 版本归属：版本标识、别名、字段约束
+    profile_status: str | None = Field(alias="profileStatus", default=None)  # 最新版本的画像状态
     translation_count: int = Field(alias="translationCount", default=0) # 接口入参 translation_count，由调用方按契约传入
     created_at: str = Field(alias="createdAt")  # 设定 创建时间：别名、字段约束
 

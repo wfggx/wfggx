@@ -101,6 +101,12 @@ export default function Extraction() {
   async function runJob() {
     // 条件分支：轻提示，按判定结果选择执行路径
     if (!docId) { toast('请先选择文档', 'error'); return }
+    // 画像门禁前置提示：避免用户只看到后端 42200 而不知去哪里确认
+    const chosenDoc = docList.find(d => d.id === docId)
+    if (chosenDoc?.profileStatus !== 'confirmed') {
+      toast('该文档画像未确认：请先在「文档管理 → 选中文档 → 管理属性」确认画像后再抽取', 'error')
+      return
+    }
     // 处理setRunning(true)
     setRunning(true)
     // 异常保护：try {，避免界面崩溃
@@ -373,6 +379,15 @@ export default function Extraction() {
             </select>
           {/* 界面元素 div：承载页面结构与交互控件 */}
           </div>
+          {/* 表达式/配置：当前文档画像状态，未确认时直接指引操作路径 */}
+          {docId && (() => {
+            // 查找选中文档的画像状态
+            const st = docList.find(d => d.id === docId)?.profileStatus
+            // 返回状态徽章
+            return st === 'confirmed'
+              ? <span className="badge badge-ok" style={{ alignSelf: 'flex-end', marginBottom: 8 }}>画像已确认</span>
+              : <span className="badge badge-warn" style={{ alignSelf: 'flex-end', marginBottom: 8 }}>画像未确认 · 请到文档管理确认</span>
+          })()}
           {/* 表达式/配置：｛tab === 'general'，绑定数据与事件 */}
           {tab === 'general'
             // 处理? <button className="btn btn-primary" onClick={runJob} disabled=

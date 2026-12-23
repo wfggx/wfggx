@@ -73,8 +73,14 @@ export default function Documents() {
   const [classification, setClassification] = useState(1)
   // 组件状态：状态变化触发界面重绘
   const [file, setFile] = useState<File | null>(null)
+  // 组件状态：上传后自动确认达标画像
+  const [autoConfirmProfile, setAutoConfirmProfile] = useState(true)
   // 组件状态：状态变化触发界面重绘
   const [importing, setImporting] = useState(false)
+  // 组件状态：画像重抽中
+  const [reextracting, setReextracting] = useState(false)
+  // 组件状态：画像确认中
+  const [confirming, setConfirming] = useState(false)
   // 组件状态：状态变化触发界面重绘
   const [parsing, setParsing] = useState(false)
   // 组件状态：规则通道，状态变化触发界面重绘
@@ -198,9 +204,12 @@ export default function Documents() {
     // 异常保护：try {，避免界面崩溃
     try {
       // 声明 res：密级、标题、名称
-      const res = await documentsApi.importFile(file, title || file.name, classification)
+      const res = await documentsApi.importFile(file, title || file.name, classification, undefined, autoConfirmProfile)
       // 处理版本标识、轻提示
-      toast(`导入成功，版本 #${res.versionId}`)
+      const p = res.profile
+      const docNo = p?.docNo ? String(p.docNo) : '未识别文号'
+      const status = p?.profileStatus === 'confirmed' ? '画像已确认' : '画像待复核'
+      toast(`导入成功，版本 #${res.versionId} · ${docNo} · ${status}`)
       // 处理setTitle(''); setFile(null)
       setTitle(''); setFile(null)
       // 条件分支：if (fileRef.current) fileRef.current.value = ''，按判定结果选择执行路径
@@ -302,6 +311,57 @@ export default function Documents() {
     } catch (e) { toast((e as Error).message, 'error') }
   }
 
+  // 定义处理逻辑：从原文重新抽取画像并回填管理属性
+  async function doExtractProfile() {
+    // 条件分支：未选中文档时不执行
+    if (selected === null) return
+    // 处理setReextracting(true)
+    setReextracting(true)
+    // 异常保护：try {，避免界面崩溃
+    try {
+      // 调用后端接口：重抽画像并可选自动确认
+      const r = await documentsApi.extractProfile(selected, true)
+      // 声明 p：画像摘要
+      const p = (r.profile || {}) as Record<string, unknown>
+      // 处理轻提示
+      toast(`画像已抽取：${String(p.docNo || '未识别文号')} · 置信度 ${p.confidence ?? '—'} · ${p.profileStatus === 'confirmed' ? '已确认' : '待确认'}`, 'success')
+      // 刷新管理属性与列表画像状态
+      attrs.reload(); list.reload()
+    // 处理轻提示
+    } catch (e) { toast((e as Error).message, 'error') }
+    // 处理finally { setReextracting(false) }
+    finally { setReextracting(false) }
+  }
+
+  // 定义处理逻辑：人工确认画像，解锁要素加工与术语对齐
+  async function doConfirmProfile() {
+    // 条件分支：未选中文档或属性未加载时不执行
+    if (selected === null || !a) return
+    // 处理setConfirming(true)
+    setConfirming(true)
+    // 异常保护：try {，避免界面崩溃
+    try {
+      // 调用后端接口：确认当前管理属性与标签对应的画像
+      await documentsApi.saveProfile(selected, {
+        // 文号、修订号、发布机构、生效/失效日期
+        docNo: a.docNo, revisionNo: a.revisionNo, issuingOrg: a.issuingOrg,
+        effectiveFrom: a.effectiveFrom, effectiveTo: a.effectiveTo,
+        // 三维标签与密级
+        domainTags: (a.tags as Record<string, unknown>)?.domainTags || [],
+        businessTypes: (a.tags as Record<string, unknown>)?.businessTypes || [],
+        levelTags: (a.tags as Record<string, unknown>)?.levelTags || [],
+        classification: a.classification, confirm: true,
+      })
+      // 处理轻提示
+      toast('画像已确认，可用于要素加工与术语对齐', 'success')
+      // 刷新属性与列表状态
+      attrs.reload(); list.reload()
+    // 处理轻提示
+    } catch (e) { toast((e as Error).message, 'error') }
+    // 处理finally { setConfirming(false) }
+    finally { setConfirming(false) }
+  }
+
   // 定义处理逻辑：函数要素，封装可复用行为
   async function genTranslation() {
     // 条件分支：if (selected === null) return，按判定结果选择执行路径
@@ -366,6 +426,14 @@ export default function Documents() {
   const docs = list.data?.items || []
   // 声明 a：保存当前计算或界面状态
   const a = attrs.data as Record<string, unknown> | null
+  // 画像抽取元数据：置信度、证据锚点与核对提示
+  const pm = (a?.profileMeta || {}) as Record<string, unknown>
+  // 字段级证据锚点（来源位置 + 原文片段 + 置信度）
+  const pev = (pm.evidence || {}) as Record<string, Record<string, unknown>>
+  // 人工核对提示列表
+  const pwarnings = (pm.warnings || []) as string[]
+  // 三维画像标签（领域/业务/层级）
+  const atags = (a?.tags || {}) as Record<string, string[]>
 
   // 返回return (，交付给调用方或渲染层
   return (
@@ -402,6 +470,13 @@ export default function Documents() {
               支持 .txt / .pdf / .docx / .xlsx；旧版 .doc / .xls 请先另存为新格式；PDF 按真实页、Word 按分页符、Excel 按工作表抽取
             {/* 界面元素 div：承载页面结构与交互控件 */}
             </div></div>
+          {/* 界面元素 label：上传即抽画像自动确认开关 */}
+          <label className="row" style={{ gap: 8, alignItems: 'center', cursor: 'pointer', margin: '6px 0' }}>
+            {/* 界面元素 input：勾选上传后自动确认画像 */}
+            <input type="checkbox" checked={autoConfirmProfile} onChange={e => setAutoConfirmProfile(e.target.checked)} />
+            {/* 界面元素 span：策略说明 */}
+            <span className="text-sm">上传即抽取画像并自动填充管理属性；识别达标时自动确认，可直接用于要素加工</span>
+          </label>
           {/* 界面元素 button：承载页面结构与交互控件 */}
           <button className="btn btn-primary" onClick={doImport} disabled={importing}>{importing ? '导入中…' : '导入'}</button>
         {/* 界面元素 div：承载页面结构与交互控件 */}
@@ -429,7 +504,7 @@ export default function Documents() {
                   {/* 界面元素 table：承载页面结构与交互控件 */}
                   <table className="data-table">
                     {/* 界面元素 thead：承载页面结构与交互控件 */}
-                    <thead><tr><th>标题</th><th>文号</th><th>密级</th><th>页数</th><th>译文</th><th>操作</th></tr></thead>
+                    <thead><tr><th>标题</th><th>文号</th><th>密级</th><th>画像</th><th>页数</th><th>译文</th><th>操作</th></tr></thead>
                     {/* 遍历处理：<tbody>｛docs.map(d => (，逐项生成或校验结果 */}
                     <tbody>{docs.map(d => (
                       // 界面元素 tr：承载页面结构与交互控件
@@ -440,6 +515,12 @@ export default function Documents() {
                         <td className="mono">{d.docNo || '—'}</td>
                         {/* 界面元素 td：承载页面结构与交互控件 */}
                         <td><span className="badge badge-info">{d.classificationLabel}</span></td>
+                        {/* 界面元素 td：画像状态（已确认/待复核/缺失） */}
+                        <td>{d.profileStatus === 'confirmed'
+                          ? <span className="badge badge-ok">已确认</span>
+                          : d.profileStatus === 'draft'
+                            ? <span className="badge badge-warn">待复核</span>
+                            : <span className="badge badge-warn">缺失</span>}</td>
                         {/* 界面元素 td：承载页面结构与交互控件 */}
                         <td className="num mono">{d.pageCount}</td>
                         {/* 定义处理逻辑：<td><a onClick=｛() => ｛ setSelected(d.id); setPanel('compare，封装可复用行为 */}
@@ -540,49 +621,103 @@ export default function Documents() {
           {panel === 'attributes' && (
             // 处理加载占位、空态占位
             attrs.loading ? <Loading /> : !a ? <Empty text="无属性数据" /> : (
-              // 界面元素 div：承载页面结构与交互控件
-              <div className="grid grid-2">
-                {[
-                  // 处理标题
-                  ['标题', 'title'], ['文号(docNo)', 'docNo'], ['修订号', 'revisionNo'],
-                  // 处理['发布机构', 'issuingOrg'], ['生效日期', 'effectiveFrom'], ['失效日期', 'eff
-                  ['发布机构', 'issuingOrg'], ['生效日期', 'effectiveFrom'], ['失效日期', 'effectiveTo'],
-                // 遍历处理：中文字段标签映射，逐项生成或校验结果
-                ].map(([label, key]) => (
-                  // 界面元素 div：承载页面结构与交互控件
-                  <div className="field" key={key}>
-                    {/* 界面元素 label：中文字段标签映射 */}
-                    <label className="field-label">{label}</label>
-                    {/* 界面元素 div：承载页面结构与交互控件 */}
-                    <div className="row">
-                      {/* 界面元素 input：字符串工具 */}
-                      <input className="input" defaultValue={String(a[key] ?? '')} id={`attr-${key}`} />
-                      {/* 界面元素 button：按标识查询 DOM、浏览器文档对象 */}
-                      <button className="btn btn-sm" onClick={() => saveAttr(key, (document.getElementById(`attr-${key}`) as HTMLInputElement).value)}>保存</button>
+              // 界面元素 div：画像状态、抽取依据与可编辑管理属性
+              <div className="stack">
+                {/* 界面元素 div：画像状态与操作栏 */}
+                <div className="row" style={{ gap: 8, flexWrap: 'wrap', padding: '8px 10px' }}>
+                  {/* 界面元素 span：画像状态徽章 */}
+                  <span className="badge badge-ok">{a.profileStatus === 'confirmed' ? '画像已确认' : a.profileStatus === 'draft' ? '画像待复核' : '画像缺失'}</span>
+                  {/* 界面元素 span：自动抽取置信度 */}
+                  <span className="text-sm text-muted">自动抽取置信度 {String(pm.confidence ?? '—')}</span>
+                  {/* 界面元素 button：从原文重抽画像 */}
+                  <button className="btn btn-sm" style={{ marginLeft: 'auto' }} disabled={reextracting} onClick={doExtractProfile}>
+                    {reextracting ? '抽取中…' : '重抽画像'}
+                  </button>
+                  {/* 界面元素 button：人工确认画像以解锁要素加工 */}
+                  {a.profileStatus !== 'confirmed' && (
+                    <button className="btn btn-sm btn-primary" disabled={confirming} onClick={doConfirmProfile}>
+                      {confirming ? '确认中…' : '确认画像'}
+                    </button>
+                  )}
+                {/* 界面元素 div：关闭状态栏 */}
+                </div>
+                {/* 表达式/配置：字段级证据锚点，展示自动填充来源 */}
+                {Object.keys(pev).length > 0 && (
+                  <div className="stack" style={{ gap: 4 }}>
+                    {/* 界面元素 div：证据标题 */}
+                    <div className="text-sm text-muted">自动填充依据（证据锚点）</div>
+                    {/* 遍历处理：逐字段展示来源与原文片段 */}
+                    {Object.entries(pev).map(([k, v]) => (
+                      <div key={k} className="text-xs text-muted">
+                        {/* 界面元素 span：字段名与来源 */}
+                        <span className="mono">{k}</span> ← {String(v.source || '')} · {String(v.snippet || '')} · 置信度 {String(v.confidence ?? '')}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {/* 表达式/配置：人工核对提示 */}
+                {pwarnings.length > 0 && <div className="text-xs text-muted">{pwarnings.join('；')}</div>}
+                {/* 界面元素 div：可编辑管理属性网格 */}
+                <div className="grid grid-2">
+                  {[
+                    // 处理标题
+                    ['标题', 'title'], ['文号(docNo)', 'docNo'], ['修订号', 'revisionNo'],
+                    // 处理['发布机构', 'issuingOrg'], ['生效日期', 'effectiveFrom'], ['失效日期', 'eff
+                    ['发布机构', 'issuingOrg'], ['生效日期', 'effectiveFrom'], ['失效日期', 'effectiveTo'],
+                  // 遍历处理：中文字段标签映射，逐项生成或校验结果
+                  ].map(([label, key]) => (
+                    // 界面元素 div：承载页面结构与交互控件
+                    <div className="field" key={key}>
+                      {/* 界面元素 label：中文字段标签映射 */}
+                      <label className="field-label">{label}</label>
+                      {/* 界面元素 div：承载页面结构与交互控件 */}
+                      <div className="row">
+                        {/* 界面元素 input：字符串工具 */}
+                        <input className="input" defaultValue={String(a[key] ?? '')} id={`attr-${key}`} />
+                        {/* 界面元素 button：按标识查询 DOM、浏览器文档对象 */}
+                        <button className="btn btn-sm" onClick={() => saveAttr(key, (document.getElementById(`attr-${key}`) as HTMLInputElement).value)}>保存</button>
+                      {/* 界面元素 div：承载页面结构与交互控件 */}
+                      </div>
                     {/* 界面元素 div：承载页面结构与交互控件 */}
                     </div>
-                  {/* 界面元素 div：承载页面结构与交互控件 */}
-                  </div>
-                ))}
-                {/* 界面元素 div：中文字段标签映射 */}
-                <div className="field"><label className="field-label">密级</label>
-                  {/* 界面元素 select：密级 */}
-                  <select className="select" value={a.classification as number}
-                    onChange={e => saveAttr('classification', Number(e.target.value))}>
-                    {/* 遍历处理：中文字段标签映射，逐项生成或校验结果 */}
-                    {CLASSIFICATIONS.map(c => <option key={c.v} value={c.v}>{c.label}</option>)}
-                  {/* 界面元素 select：承载页面结构与交互控件 */}
-                  </select></div>
-                {/* 界面元素 div：中文字段标签映射 */}
-                <div className="field"><label className="field-label">语言</label>
-                  {/* 界面元素 select：字符串工具 */}
-                  <select className="select" value={String(a.language || 'auto')}
-                    onChange={e => saveAttr('language', e.target.value)}>
-                    {/* 界面元素 option：承载页面结构与交互控件 */}
-                    <option value="auto">自动</option><option value="en">英文</option><option value="zh">中文</option>
-                  {/* 界面元素 select：承载页面结构与交互控件 */}
-                  </select></div>
-              {/* 界面元素 div：承载页面结构与交互控件 */}
+                  ))}
+                  {/* 界面元素 div：中文字段标签映射 */}
+                  <div className="field"><label className="field-label">密级</label>
+                    {/* 界面元素 select：密级 */}
+                    <select className="select" value={a.classification as number}
+                      onChange={e => saveAttr('classification', Number(e.target.value))}>
+                      {/* 遍历处理：中文字段标签映射，逐项生成或校验结果 */}
+                      {CLASSIFICATIONS.map(c => <option key={c.v} value={c.v}>{c.label}</option>)}
+                    {/* 界面元素 select：承载页面结构与交互控件 */}
+                    </select></div>
+                  {/* 界面元素 div：中文字段标签映射 */}
+                  <div className="field"><label className="field-label">语言</label>
+                    {/* 界面元素 select：字符串工具 */}
+                    <select className="select" value={String(a.language || 'auto')}
+                      onChange={e => saveAttr('language', e.target.value)}>
+                      {/* 界面元素 option：承载页面结构与交互控件 */}
+                      <option value="auto">自动</option><option value="en">英文</option><option value="zh">中文</option>
+                    {/* 界面元素 select：承载页面结构与交互控件 */}
+                    </select></div>
+                  {/* 遍历处理：三维画像标签编辑，与领域本体范围联动 */}
+                  {([['领域标签', 'domainTags'], ['业务类型', 'businessTypes'], ['层级标签', 'levelTags']] as const).map(([label, key]) => (
+                    <div className="field" key={key}>
+                      {/* 界面元素 label：标签名称 */}
+                      <label className="field-label">{label}</label>
+                      {/* 界面元素 div：标签输入与保存 */}
+                      <div className="row">
+                        {/* 界面元素 input：逗号分隔多值 */}
+                        <input className="input" defaultValue={(atags[key] || []).join(', ')} id={`tag-${key}`} placeholder="逗号分隔多个标签" />
+                        {/* 界面元素 button：保存标签到画像 */}
+                        <button className="btn btn-sm" onClick={() => saveAttr(key,
+                          (document.getElementById(`tag-${key}`) as HTMLInputElement).value
+                            .split(/[,，]/).map(s => s.trim()).filter(Boolean))}>保存</button>
+                      </div>
+                    </div>
+                  ))}
+                {/* 界面元素 div：关闭属性网格 */}
+                </div>
+              {/* 界面元素 div：关闭画像容器 */}
               </div>
             )
           )}
