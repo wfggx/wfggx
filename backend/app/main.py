@@ -70,6 +70,22 @@ async def lifespan(app: FastAPI): # 调用 lifespan：执行对应业务步骤
             log_event(logger, 20, "instance_relations_ready", **rels)  # 记录关系构建统计
     except Exception as exc:  # noqa: BLE001 - 关系构建失败不阻断服务，可在运维中心重建
         log_event(logger, 30, "instance_relations_bootstrap_failed", error=str(exc))  # 调用 str：转换为字符串
+    # 视图真实关系挂接幂等自举：按 dodaf_view.rel_codes_json 把已有真实关系挂到对应视图
+    try:
+        from app.domain.services import view_coverage_service  # 引入视图覆盖服务
+        with SessionLocal() as db:  # 上下文管理：数据库会话工厂
+            coverage = view_coverage_service.ensure(db)  # 幂等补齐视图归属
+            log_event(logger, 20, "view_coverage_ready", **coverage)  # 记录挂接统计
+    except Exception as exc:  # noqa: BLE001 - 挂接失败不阻断服务启动
+        log_event(logger, 30, "view_coverage_bootstrap_failed", error=str(exc))  # 记录失败原因
+    # 中文标准名幂等回填：只用标准术语集已有权威译名，不臆造、不改写原文证据
+    try:
+        from app.domain.services import bilingual_label_service  # 引入双语标签服务
+        with SessionLocal() as db:  # 上下文管理：数据库会话工厂
+            labels = bilingual_label_service.ensure(db)  # 回填中文主名
+            log_event(logger, 20, "bilingual_labels_ready", **labels)  # 记录回填统计
+    except Exception as exc:  # noqa: BLE001 - 回填失败不阻断服务启动
+        log_event(logger, 30, "bilingual_labels_bootstrap_failed", error=str(exc))  # 记录失败原因
     # 默认管理员幂等初始化：客户部署用空库启动时自动创建 admin，
     # 让 DEFAULT_ADMIN_PASSWORD 真正生效（否则 Docker 起来后无人能登录）。
     try:

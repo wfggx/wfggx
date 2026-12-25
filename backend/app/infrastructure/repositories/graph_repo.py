@@ -23,10 +23,51 @@ def _build_domain_set(db: Session, domain: str | None) -> set[int] | None:  # �
     return {r[0] for r in rows} # 返回当前计算或渲染结果
 
 
+def _apply_focus(nodes: dict[str, dict], edges: list[dict], focus: str,  # 按观察口径裁剪语义网
+                 max_instances: int = 200, max_ontology: int = 120,  # 控制默认聚焦规模
+                 max_tasks: int = 30, max_terms: int = 60) -> tuple[dict[str, dict], list[dict]]:
+    """按真实边做一层邻域裁剪，只减少展示范围，不新增或伪造任何节点与边。"""
+    if focus == "full":  # 全量语义网：保持原始行为
+        return nodes, edges  # 直接返回
+    keep: set[str] = set()  # 允许展示的节点键
+    inst_keys = sorted(k for k in nodes if k.startswith("i:"))  # 稳定排序实例节点
+    if focus in ("instance", "term"):  # 实例聚焦或术语锚点
+        keep.update(inst_keys[:max_instances] if focus == "instance" else [])  # 实例聚焦限流
+    # 与保留实例或术语直接相连的本体节点
+    seed = keep.copy()  # 保存种子集合
+    for e in edges:  # 遍历真实边
+        s, t = e.get("source"), e.get("target")  # 读取两端
+        if s in seed and isinstance(t, str) and t.startswith("o:"):  # 一端是种子、另一端是本体
+            keep.add(t)  # 纳入本体锚点
+        if t in seed and isinstance(s, str) and s.startswith("o:"):  # 反向同理
+            keep.add(s)  # 纳入本体锚点
+    onodes = sorted(k for k in keep if k.startswith("o:"))  # 稳定排序本体节点
+    keep = {k for k in keep if not k.startswith("o:")}  # 先清空本体集合
+    keep.update(onodes[:max_ontology])  # 应用本体上限
+    onode_set = set(onodes[:max_ontology])  # 有效本体锚点
+    if focus in ("instance", "ontology"):  # 实例聚焦/本体骨架带一层任务节点
+        tkeys = [k for k, n in nodes.items()  # 任务节点
+                 if n.get("kind") == "task" and any(  # 与该本体锚点相连的任务
+                     (e.get("source") == k and e.get("target") in onode_set) or  # 正向
+                     (e.get("target") == k and e.get("source") in onode_set)  # 反向
+                     for e in edges)]  # 逐边判定
+        keep.update(sorted(tkeys)[:max_tasks])  # 任务节点限流
+    if focus in ("instance", "term"):  # 术语锚点仅保留与有效本体直接相连的术语
+        term_keys = [k for k, n in nodes.items()  # 术语节点
+                     if n.get("kind") == "term" and any(  # 与本体锚点存在 realize 边
+                         (e.get("source") == k and e.get("target") in onode_set) or  # 正向
+                         (e.get("target") == k and e.get("source") in onode_set)  # 反向
+                         for e in edges)]  # 逐边判定
+        keep.update(sorted(term_keys)[:max_terms])  # 术语节点限流
+    kept_edges = [e for e in edges if e.get("source") in keep and e.get("target") in keep]  # 只保留两端可见的真实边
+    return {k: v for k, v in nodes.items() if k in keep}, kept_edges  # 返回聚焦后的子图
+
+
 def graph_data(db: Session, *, max_clearance: int, domain: str | None, view_code: str | None,  # 定义 graph_data：最高密级权限、DoDAF 视图码、领域来源
                layer: str | None, keyword: str | None, max_nodes: int,  # 处理本体层级
                task_code: str | None = None, max_tasks: int = 120,  # 设定 ART 任务码：ART 任务码
-               include_weak: bool = False, document_id: int | None = None) -> dict: # 接口入参 include_weak，由调用方按契约传入
+               include_weak: bool = False, document_id: int | None = None,  # 文档范围过滤
+               focus: str = "instance") -> dict: # 观察口径：instance/ontology/term/full
     """返回全要素语义网：基础本体 + 任务领域本体 + 知识实例 + 术语，按业务领域边界裁剪。"""
     domain_ids = _build_domain_set(db, domain)  # 设定 domain_ids：领域来源
     nodes: dict[str, dict] = {} # 接口入参 nodes，由调用方按契约传入
@@ -114,8 +155,19 @@ def graph_data(db: Session, *, max_clearance: int, domain: str | None, view_code
     ).all()] # 调用 all：执行对应业务步骤
 
     uniq = gb.dedupe_edges(edges) # 调用 dedupe_edges：执行对应业务步骤
+    full_stats = {  # 裁剪前真实规模，供用户判断是否需要切换全量
+        "ontologyNodes": sum(1 for n in nodes.values() if n["kind"] == "ontology"),  # 本体节点总数
+        "domainTasks": sum(1 for n in nodes.values() if n["kind"] == "task"),  # 领域任务总数
+        "instances": sum(1 for n in nodes.values() if n["kind"] == "instance"),  # 实例总数
+        "terms": sum(1 for n in nodes.values() if n["kind"] == "term"),  # 术语总数
+        "edges": len(uniq),  # 关系边总数
+    }  # 结束统计
+    if focus in ("instance", "ontology", "term"):  # 按口径做真实邻域裁剪
+        nodes, uniq = _apply_focus(nodes, uniq, focus)  # 返回可读聚焦子图
     return { # 返回当前计算或渲染结果
         "nodes": list(nodes.values()), "edges": uniq, "domains": domains,  # 处理领域来源集合
+        "focus": focus,  # 当前观察口径
+        "fullStats": full_stats,  # 裁剪前全量规模
         "stats": { # 映射 stats → {，用于筛选与中文展示
             "ontologyNodes": sum(1 for n in nodes.values() if n["kind"] == "ontology"), # 映射 ontologyNodes → sum(1 for n in nodes.values() if n["kind"] == "ontology")，用于筛选与中文展示
             "domainTasks": sum(1 for n in nodes.values() if n["kind"] == "task"), # 映射 domainTasks → sum(1 for n in nodes.values() if n["kind"] == "task")，用于筛选与中文展示
@@ -124,7 +176,7 @@ def graph_data(db: Session, *, max_clearance: int, domain: str | None, view_code
             "edges": len(uniq), # 映射 edges → len(uniq)，用于筛选与中文展示
         },
         "clipping": {"domain": domain, "viewCode": view_code, "layer": layer,  # 处理DoDAF 视图码、领域来源、本体层级
-                     "keyword": keyword, "taskCode": task_code},  # 处理ART 任务码
+                     "keyword": keyword, "taskCode": task_code, "focus": focus},  # 处理ART 任务码与观察口径
     }
 
 

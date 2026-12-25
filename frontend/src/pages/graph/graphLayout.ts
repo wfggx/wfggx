@@ -19,6 +19,9 @@ export type GraphData = {
   nodes: GNode[]; edges: GEdge[]; domains: string[];
   // 处理stats?: { ontologyNodes: number; domainTasks: number; instances:
   stats?: { ontologyNodes: number; domainTasks: number; instances: number; terms: number; edges: number };
+  // 观察口径与裁剪前全量规模
+  focus?: string;
+  fullStats?: { ontologyNodes: number; domainTasks: number; instances: number; terms: number; edges: number };
   // 处理root?: string;
   root?: string;
   // 处理clipping?: Record<string, unknown>;

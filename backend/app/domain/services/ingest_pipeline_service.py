@@ -23,9 +23,11 @@ from app.core.errors import BadRequestError, NotFoundError  # 统一业务异常
 from app.domain.services import (  # 复用既有领域服务，避免重复实现
     alignment_service,  # 术语对齐服务
     audit_service,  # 审计留痕服务
+    bilingual_label_service,  # 权威中文标准名回填服务
     document_service,  # 文档与画像服务
     extraction_service,  # 基于领域本体的要素抽取服务
     instance_relation_service,  # 真实实例关系服务
+    view_coverage_service,  # 视图真实关系挂接服务
 )
 from app.infrastructure.repositories import document_repo  # 文档仓储
 
@@ -128,6 +130,8 @@ def run_for_document(db: Session, *, document_id: int, version_id: int | None = 
     # 步骤6：重建真实实例关系，使 52 视图/语义网/问答即时反映新实例
     rels = instance_relation_service.rebuild(db)  # 重建实例关系
     steps["relations"] = rels  # 记录关系统计
+    steps["viewCoverage"] = view_coverage_service.ensure(db)  # 按真实关系补齐视图归属
+    steps["bilingualLabels"] = bilingual_label_service.ensure(db)  # 回填权威中文标准名
 
     result = {  # 汇总全链路结果
         "documentId": document_id, "versionId": vid,  # 文档与版本

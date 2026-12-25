@@ -495,6 +495,7 @@ def graph_data( # 调用 graph_data：执行对应业务步骤
     maxTasks: int = 120, # 接口入参 maxTasks，由调用方按契约传入
     showWeak: bool = False, # 接口入参 showWeak，由调用方按契约传入
     documentId: int | None = None,  # 设定 文档标识：文档标识
+    focus: str = "instance",  # 观察口径：instance/ontology/term/full
     db: Session = Depends(get_db),  # 设定 db: Session：依赖注入
     user: CurrentUser = Depends(get_current_user), # 接口入参 user，由调用方按契约传入
 ):
@@ -503,6 +504,7 @@ def graph_data( # 调用 graph_data：执行对应业务步骤
         layer=layer, keyword=keyword, max_nodes=min(max(1, maxNodes), 1000),  # 接收本体层级入参，供本步骤按该维度处理
         task_code=taskCode, max_tasks=min(max(1, maxTasks), 500),  # 设定 ART 任务码：ART 任务码
         include_weak=showWeak, document_id=documentId,  # 设定 include_weak：文档归属、文档标识
+        focus=focus if focus in ("instance", "ontology", "term", "full") else "instance",  # 限定合法口径
     ))
 
 

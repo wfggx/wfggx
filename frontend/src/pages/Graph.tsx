@@ -27,6 +27,8 @@ import NodeEditPanel from '@/components/graphNode/NodeEditPanel'
 export default function Graph({ embedded = false }: { embedded?: boolean }) {
   // 声明 轻提示：消息提示、轻提示
   const toast = useToast()
+  // 观察口径：默认实例聚焦，避免全量 9000+ 节点一次加载导致无法阅读
+  const [focus, setFocus] = useState<'instance' | 'ontology' | 'term' | 'full'>('instance')
   // 组件状态：领域来源，状态变化触发界面重绘
   const [domain, setDomain] = useState('')
   // 组件状态：本体层级，状态变化触发界面重绘
@@ -95,6 +97,8 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
     () => graphApi.data({
       // 处理maxNodes: 400,
       maxNodes: 400,
+      // 观察口径随请求下发，后端按真实邻域裁剪
+      focus,
       // 处理showWeak,
       showWeak,
       // 处理领域来源
@@ -110,7 +114,7 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
     // 处理异步承诺
     }) as Promise<GraphData>,
     // 处理文档标识、领域来源、本体层级
-    [applied.domain, applied.layer, applied.taskCode, applied.keyword, applied.documentId, showWeak]
+    [applied.domain, applied.layer, applied.taskCode, applied.keyword, applied.documentId, showWeak, focus]
   )
 
   // 声明 W：保存当前计算或界面状态
@@ -600,6 +604,23 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
       <div className="card">
         {/* 界面元素 div：标题 */}
         <div className="card-title"><Filter size={14} style={{ verticalAlign: 'middle' }} /> 业务领域边界裁剪</div>
+        {/* 观察口径：先按实例/本体/术语分层阅读，必要时再切全量语义网 */}
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
+          <span className="text-sm text-muted">观察口径：</span>
+          {([['instance', '实例聚焦'], ['ontology', '本体骨架'], ['term', '术语锚点'], ['full', '全量语义网']] as const).map(([k, label]) => (
+            <button key={k} className={`btn btn-sm ${focus === k ? 'btn-primary' : ''}`} onClick={() => { setFocus(k); setSubgraph(null) }}>
+              {label}
+            </button>
+          ))}
+          {data.data?.fullStats && (
+            <span className="text-sm text-muted">
+              当前显示 {data.data.nodes?.length || 0} 节点 / 全量 {(data.data.fullStats as Record<string, number>).ontologyNodes +
+                (data.data.fullStats as Record<string, number>).domainTasks +
+                (data.data.fullStats as Record<string, number>).instances +
+                (data.data.fullStats as Record<string, number>).terms} 节点
+            </span>
+          )}
+        </div>
         {/* 界面元素 div：承载页面结构与交互控件 */}
         <div className="form-row">
           {/* 界面元素 div：承载页面结构与交互控件 */}

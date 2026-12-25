@@ -162,6 +162,11 @@ export default function Views({ embedded = false }: { embedded?: boolean }) {
         <div className="card">
           {/* 界面元素 div：标题 */}
           <div className="card-title"><Table2 size={14} style={{ verticalAlign: 'middle' }} /> 视图（{filtered.length}）</div>
+          {/* 数据覆盖概览：区分有真实数据、客观缺口与待补映射，避免把 0 误读为系统故障 */}
+          <div className="text-sm text-muted" style={{ marginBottom: 8 }}>
+            有真实数据 {filtered.filter(v => (v.instanceCount || 0) > 0).length} · 客观数据缺口 {filtered.filter(v => v.coverage === 'gap').length} · 无匹配关系 {filtered.filter(v => v.coverage !== 'gap' && !(v.instanceCount || 0)).length}
+            <span style={{ marginLeft: 8 }}>AV-1 按全库统计口径</span>
+          </div>
           {/* 界面元素 div：承载页面结构与交互控件 */}
           <div style={{ maxHeight: 720, overflow: 'auto' }}>
             {/* 界面元素 table：承载页面结构与交互控件 */}
@@ -178,7 +183,8 @@ export default function Views({ embedded = false }: { embedded?: boolean }) {
                   return (
                     // 界面元素 tr：编码
                     <tr key={v.code} className={selected === v.code ? 'active' : ''}
-                      onClick={() => setSelected(v.code)} style={{ cursor: 'pointer' }}>
+                      onClick={() => setSelected(v.code)} style={{ cursor: 'pointer' }}
+                      title={v.instanceCount ? (v.code === 'AV-1' ? '全库真实统计口径' : `${v.instanceCount} 实例 / ${v.relationCount} 关系`) : String(v.whyGap || '当前真实库中无映射实例或可追溯关系')}>
                       {/* 界面元素 td：编码 */}
                       <td className="code">{v.code}</td>
                       {/* 界面元素 td：承载页面结构与交互控件 */}

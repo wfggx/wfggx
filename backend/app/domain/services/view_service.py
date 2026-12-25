@@ -36,6 +36,11 @@ def _coverage_counts(db: Session) -> tuple[dict[str, int], dict[str, int]]:  # �
 
 def views(db: Session, viewpoint_id: int | None, coverage: str | None) -> list[dict]: # 调用 views：执行对应业务步骤
     ic, rc = _coverage_counts(db)  # 取得真实实例与关系计数
+    # AV-1 投影为全库真实统计口径，列表计数同步采用全库真实数，避免显示为 0 造成误导
+    all_instances = int(db.execute(text(
+        "SELECT COUNT(*) FROM instance WHERE deleted_at IS NULL"
+    )).scalar_one())  # 全库实例总数
+    all_relations = int(db.execute(text("SELECT COUNT(*) FROM instance_relation")).scalar_one())  # 全库关系总数
     return [{ # 返回当前计算或渲染结果
         "code": r["code"], "viewpointId": r["viewpoint_id"],  # 处理编码
         "nameZh": r["name_zh"], "definition": r["definition"],  # 处理权威定义
@@ -43,8 +48,8 @@ def views(db: Session, viewpoint_id: int | None, coverage: str | None) -> list[d
         "coverageLabel": r["coverage_label"], "kind": r["kind"], # 映射 coverageLabel → r["coverage_label"], "kind": r["kind"]，用于筛选与中文展示
         "whyGap": r.get("why_gap"), "needSource": r.get("need_source"), # 映射 whyGap → r.get("why_gap"), "needSource": r.get("need_source")，用于筛选与中文展示
         "related": r.get("related"), # 映射 related → r.get("related")，用于筛选与中文展示
-        "instanceCount": int(ic.get(r["code"], 0)),  # 真实实例数
-        "relationCount": int(rc.get(r["code"], 0)),  # 真实关系数
+        "instanceCount": all_instances if r["code"] == "AV-1" else int(ic.get(r["code"], 0)),  # 真实实例数
+        "relationCount": all_relations if r["code"] == "AV-1" else int(rc.get(r["code"], 0)),  # 真实关系数
     } for r in view_repo.list_views(db, viewpoint_id, coverage)] # 调用 list_views：执行对应业务步骤
 
 
