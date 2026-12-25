@@ -32,10 +32,10 @@ export function ProjectionView({ p, code, reload }: {
         <span className="badge badge-info" title={p.presentationBasis}>标准形式：{MODE_LABEL[pres] || p.presentationLabel || pres}</span>
         {/* 界面元素 span：承载页面结构与交互控件 */}
         <span className="badge">{p.coverageLabel}</span>
-        {/* 表达式/配置：｛p.isDemo && <span className="badge badge-warn">演示数据</span>｝，绑定数据与事件 */}
-        {p.isDemo && <span className="badge badge-warn">演示数据</span>}
-        {/* 表达式/配置：｛p.instanceCount != null && <span className="badge badge-ok"，绑定数据与事件 */}
-        {p.instanceCount != null && <span className="badge badge-ok">投影实例 {p.instanceCount}</span>}
+        {/* 真实数据来源标识与关系条数，不再出现演示数据 */}
+        {p.dataSource === 'real' && <span className="badge badge-ok">真实数据</span>}
+        {p.instanceCount != null && <span className="badge badge-info">投影实例 {p.instanceCount}</span>}
+        {p.relationCount != null && <span className="badge badge-info">真实关系 {p.relationCount}</span>}
         {/* 表达式/配置：｛(p.data as GraphData | null)?.edited && <span className="ba，绑定数据与事件 */}
         {(p.data as GraphData | null)?.edited && <span className="badge badge-warn">已人工修订</span>}
       {/* 界面元素 div：承载页面结构与交互控件 */}
@@ -71,6 +71,8 @@ export function ProjectionView({ p, code, reload }: {
         {/* 处理</> */}
         </>
       )}
+      {/* 无真实数据时明确说明原因，绝不展示伪造演示数据 */}
+      {p.data == null && <Empty text={p.emptyReason || '该视图暂无真实投影数据'} />}
       {/* 表达式/配置：｛p.coverage === 'gap' && <GapCard gap=｛p.gapNotice｝ />｝，绑定数据与事件 */}
       {p.coverage === 'gap' && <GapCard gap={p.gapNotice} />}
     {/* 界面元素 div：承载页面结构与交互控件 */}

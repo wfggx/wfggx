@@ -53,6 +53,14 @@ def snapshots(scope: str | None = None, limit: int = 20,  # 定义 snapshots：�
     return ok({"items": items, "total": len(items)})  # 返回数据条目、总条数，作为本步骤输出
 
 
+@router.post("/instance-relations/rebuild")  # 声明装饰器 @router.post：重建真实实例关系
+def rebuild_instance_relations(db: Session = Depends(get_db),  # 依赖注入
+                               _: CurrentUser = Depends(require_role_at_least("engineer"))):  # 工程师及以上
+    """按真实证据与 DM2 本体边重建实例关系，返回构建统计。"""
+    from app.domain.services import instance_relation_service  # 局部导入避免启动循环
+    return ok(instance_relation_service.rebuild(db))  # 返回关系构建统计
+
+
 @router.post("/backup")  # 声明装饰器 @router.post：路由、备份
 def backup_now(db: Session = Depends(get_db),  # 定义 backup_now：依赖注入
                _: CurrentUser = Depends(require_role_at_least("admin"))):  # 设定 _: CurrentUser：依赖注入

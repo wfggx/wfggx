@@ -139,6 +139,12 @@ def ground_answer(answer_text: str, tool: dict, intent: str = "") -> dict: # 调
       groundedRatio: 成功锚定到原文的句子占比
     """
     facts = build_facts(tool) # 调用 build_facts：执行对应业务步骤
+    if not facts:  # 无检索事实时属于确定性拒答/空态，不启用编造守卫
+        sentences = split_sentences(answer_text)  # 仍需逐句展示
+        grounded = [{"claim": s, "status": "empty", "score": 0.0,  # 空态句
+                     "reasons": ["无检索事实"], "evidence": None} for s in sentences]  # 组装
+        return {"sentences": grounded, "facts": facts, "fidelity": 1.0,  # 明确空态不算编造
+                "groundedRatio": 0.0, "factCount": 0}  # 返回结果
     fact_nums = _fact_numbers(facts) # 调用 _fact_numbers：执行对应业务步骤
     fact_en = _fact_english(facts) # 调用 _fact_english：执行对应业务步骤
     sentences = split_sentences(answer_text) # 调用 split_sentences：执行对应业务步骤

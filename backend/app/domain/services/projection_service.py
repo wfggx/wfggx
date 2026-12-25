@@ -23,11 +23,10 @@ from sqlalchemy.orm import Session  # 引入 sqlalchemy.orm：提供本模块所
 
 from app.core.errors import NotFoundError  # 引入 app.core.errors：提供本模块所需的基础能力
 from app.infrastructure.repositories import view_edit_repo  # 引入 app.infrastructure.repositories：提供本模块所需的基础能力
+from app.domain.services import instance_relation_service as rel_svc  # 真实实例关系服务
+from app.domain.services import real_projection  # 真实数据投影构建器
 from app.domain.services import view_presentation as vp  # 引入 app.domain.services：视图投影服务
-from app.domain.services.projection_renderers import (  # 引入 app.domain.services.projection_renderers：提供本模块所需的基础能力
-    _apply_edits, _table_projection, _instance_task_map, _node_of, # 按业务契约完成当前步骤处理
-    _graph_projection, _semantic_projection, _lineage_projection, # 按业务契约完成当前步骤处理
-)
+from app.domain.services.projection_renderers import _apply_edits  # 人工修订叠加层
 
 
 def _get_view(db: Session, code: str) -> dict | None:  # 定义 _get_view：编码
@@ -139,59 +138,38 @@ def projection(db: Session, code: str, max_clearance: int,  # 定义 projection�
 
     instances = _instances_for_view(db, code, max_clearance, cap, domain, data_type, link)  # 设定 instances：最高密级权限、领域来源、编码
     task_dim = _task_dimension(db, instances) # 调用 _task_dimension：执行对应业务步骤
+    rels = rel_svc.relations_for_view(db, code, max_clearance,  # 查询该视图真实实例关系
+                                      [int(i["id"]) for i in instances], limit=400)  # 关系上限
     base["taskDimension"] = task_dim # 传入或设定 对应字段：按业务契约赋值
     base["clipping"] = {"domain": domain, "type": data_type, "link": link} # 传入或设定 对应字段：领域来源
     base["instanceCount"] = len(instances) # 调用 len：获取集合长度
+    base["relationCount"] = len(rels)  # 真实关系条数
+    base["dataSource"] = "real"  # 明确标记真实数据，不再提供演示数据
+    gap_notice = {  # 缺口三件套，所有视图都可展示
+        "whyGap": view.get("why_gap") or "",  # 无数据原因
+        "needSource": view.get("need_source") or "",  # 需补数据源
+        "related": view.get("related") or "",  # 关联视图
+    }  # 组装缺口说明
 
-    # 缺口视图：保留 gap 三件套说明，同时用标准形式演示数据展示（标注 isDemo）
+    # 缺口视图：不生成演示数据，明确返回空态与缺口三件套
     if is_gap:
-        base.update({ # 调用 update：更新已有记录
-            "isDemo": True, # 映射 isDemo → True，用于筛选与中文展示
-            "data": vp.demo_data(code, presentation),  # 处理编码
-            "gapNotice": { # 映射 gapNotice → {，用于筛选与中文展示
-                "whyGap": view.get("why_gap") or "",  # 处理视图
-                "needSource": view.get("need_source") or "",  # 处理视图
-                "related": view.get("related") or "",  # 处理视图
-            },
-        })
-        return base # 返回当前计算或渲染结果
+        base.update({"data": None, "gapNotice": gap_notice,  # 空数据 + 缺口说明
+                     "emptyReason": "该视图在当前条令语料中为数据缺口，未生成演示数据"})  # 空态原因
+        return base  # 返回当前计算或渲染结果
 
-    # 按标准展示形式分发数据；形式优先于旧 mode
-    data = _projection_by_presentation(code, presentation, instances, task_dim, db, max_clearance)
-    base["data"] = data # 传入 base["data"] 参数
+    # 按 DoDAF 标准形式分发真实数据；无真实数据时返回明确空态
+    data = real_projection.build(db, code, presentation, instances, task_dim, max_clearance)  # 真实投影
+    if data is None:  # 无映射实例或可追溯关系
+        base.update({"data": None, "gapNotice": gap_notice,  # 空数据 + 缺口说明
+                     "emptyReason": "当前真实库中该视图无映射实例或可追溯关系，未生成演示数据"})  # 空态原因
+        return base  # 返回空态投影
+    base["data"] = data  # 传入真实投影数据
     edits = view_edit_repo.load(db, code)  # 设定 edits：编码
     if isinstance(base.get("data"), dict):  # 条件判定：isinstance(base.get("data"), dict):，命中后进入对应处理分支
         base["data"] = _apply_edits(base["data"], edits) # 调用 _apply_edits：执行对应业务步骤
     base["edits"] = edits # 传入 base["edits"] 参数
     base["editable"] = True # 传入或设定 对应字段：按业务契约赋值
     return base # 返回当前计算或渲染结果
-
-
-def _projection_by_presentation(code: str, presentation: str, instances: list[dict],  # 定义 _projection_by_presentation：编码
-                                task_dim: dict, db: Session, max_clearance: int) -> dict:  # 处理最高密级权限
-    """按 DoDAF 标准形式组织数据。真实投影实例优先，不足时用演示数据保证形式完整。"""
-    if presentation == "stats":  # 条件判定：presentation == "stats":，命中后进入对应处理分支
-        data = _stats_projection(db, max_clearance, instances)  # 设定 data：最高密级权限
-        data["taskCards"] = [ # 传入或设定 对应字段：按业务契约赋值
-            {"label": "任务域实例", "value": task_dim["coveredInstances"]},  # 处理中文字段标签映射
-            {"label": "任务覆盖", "value": f"{task_dim['taskCoverage'] * 100:.0f}%"},  # 处理中文字段标签映射
-            {"label": "领域任务节点", "value": len(task_dim["tasks"])},  # 处理中文字段标签映射
-        ]
-        return data # 返回当前计算或渲染结果
-    if presentation == "table":  # 条件判定：presentation == "table":，命中后进入对应处理分支
-        real = _table_projection(instances, task_dim) # 调用 _table_projection：执行对应业务步骤
-        return real if real["rows"] else vp.demo_data(code, presentation)  # 返回编码，作为本步骤输出
-    # 矩阵 / 序列图 / 时序图 / 状态机 / 实体关系图：标准形式专用结构
-    if presentation in ("matrix", "sequence", "timeline", "state", "er"):
-        return vp.demo_data(code, presentation)  # 返回编码，作为本步骤输出
-    # 关联关系图 / 组织图 / 分解树 / 活动流：基于真实实例的图结构（可编辑）
-    if presentation in ("network", "org", "tree", "flow"):
-        layout_mode = {"network": "network", "org": "org", "tree": "layer", "flow": "chain"}[presentation]  # 设定 layout_mode：本体层级
-        real = _graph_projection(layout_mode, instances, task_dim) # 调用 _graph_projection：执行对应业务步骤
-        if len(real["nodes"]) >= 3:  # 条件判定：len(real["nodes"]) >= 3:，命中后进入对应处理分支
-            return real # 返回当前计算或渲染结果
-        return vp.demo_data(code, presentation)  # 返回编码，作为本步骤输出
-    return vp.demo_data(code, presentation)  # 返回编码，作为本步骤输出
 
 
 def _task_dimension(db: Session, instances: list[dict]) -> dict: # 调用 _task_dimension：执行对应业务步骤

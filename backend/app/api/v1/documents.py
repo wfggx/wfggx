@@ -14,7 +14,8 @@ from app.api.deps import CurrentUser, get_current_user, require_role_at_least  #
 from app.core.errors import NotFoundError, ok  # 引入 app.core.errors：提供本模块所需的基础能力
 from app.db.session import get_db  # 引入 app.db.session：提供本模块所需的基础能力
 from app.domain.clearance import CLEARANCE_LABELS  # 引入 app.domain.clearance：提供本模块所需的基础能力
-from app.domain.services import audit_service, document_service, document_relation_service  # 引入 app.domain.services：审计服务
+from app.domain.services import (audit_service, document_service, document_relation_service,  # 引入 app.domain.services：领域服务
+                                 ingest_pipeline_service)  # 导入即全链路自动加工编排
 from app.infrastructure.repositories import document_repo  # 引入 app.infrastructure.repositories：文档仓储
 from app.schemas.document import DocumentData, ImportResult, ParseResult, ProfileUpsert  # 引入 app.schemas.document：提供本模块所需的基础能力
 
@@ -75,6 +76,7 @@ async def import_document( # 调用 import_document：执行对应业务步骤
     classification: int = Form(...),  # 设定 密级：密级
     title: str | None = Form(default=None),  # 设定 标题：标题
     auto_confirm_profile: bool = Form(default=True),  # 上传后是否自动确认达标画像
+    auto_pipeline: bool = Form(default=True),  # 上传后是否自动执行全链路加工（默认开启）
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),  # 设定 幂等键：别名
     db: Session = Depends(get_db),  # 设定 db: Session：依赖注入
     user: CurrentUser = Depends(require_role_at_least("engineer")), # 接口入参 user，由调用方按契约传入
@@ -87,6 +89,12 @@ async def import_document( # 调用 import_document：执行对应业务步骤
         user_id=user.id, user_name=user.username, ip=ip,  # 设定 操作人标识：操作人名称
         auto_confirm_profile=auto_confirm_profile,  # 画像自动确认策略
     )
+    # 上传即全链路：解析、术语对齐、要素抽取、实例形成与关系重建由系统自动完成
+    if auto_pipeline and not result.get("idempotent"):  # 仅对新导入文档自动加工
+        result["pipeline"] = ingest_pipeline_service.run_for_document(  # 执行全链路编排
+            db, document_id=result["document_id"], version_id=result["version_id"],  # 文档与版本
+            user_id=user.id, user_name=user.username, max_clearance=user.max_clearance,  # 操作人与权限
+        )  # 写入加工结果
     return ok(ImportResult(**result).model_dump(by_alias=True))  # 返回结果，作为本步骤输出
 
 
@@ -247,6 +255,20 @@ def extract_profile(  # 从原文补抽画像并回填管理属性
         db, document_id=document_id, confirm=body.confirm,  # 文档归属与确认策略
         user_id=user.id, user_name=user.username, max_clearance=user.max_clearance,  # 操作人与密级权限
     ))
+
+
+@router.post("/{document_id}/pipeline/run")  # 一键全链路加工端点
+def run_ingest_pipeline(  # 对已导入文档补做或重做全链路加工
+    document_id: int,  # 处理文档归属
+    version_id: int | None = None,  # 可选指定版本，默认最新版本
+    db: Session = Depends(get_db),  # 依赖注入数据库会话
+    user: CurrentUser = Depends(require_role_at_least("engineer")),  # 工程及以上角色
+):
+    """按系统真实链路完成画像、解析、对齐、抽取、实例与关系重建（幂等）。"""
+    return ok(ingest_pipeline_service.run_for_document(  # 执行全链路编排
+        db, document_id=document_id, version_id=version_id,  # 文档与版本
+        user_id=user.id, user_name=user.username, max_clearance=user.max_clearance,  # 操作人与权限
+    ))  # 返回结果
 
 
 @router.post("/{document_id}/structure/parse")  # 声明装饰器 @router.post：文档归属、路由

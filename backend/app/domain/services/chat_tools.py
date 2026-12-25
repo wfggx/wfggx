@@ -14,13 +14,14 @@ from typing import Any  # 引入 typing：提供本模块所需的基础能力
 from sqlalchemy import text as sql  # 引入 sqlalchemy：提供本模块所需的基础能力
 from sqlalchemy.orm import Session  # 引入 sqlalchemy.orm：提供本模块所需的基础能力
 
+from app.domain.services import chat_precision as cp  # 精准检索增强
 from app.infrastructure.repositories import graph_repo, instance_repo, term_repo, view_repo  # 引入 app.infrastructure.repositories：知识实例仓储
 
 # 意图 → 中文名
 INTENT_LABELS = {
     "term": "术语查询", "instance": "知识实例", "link": "链路关系",  # 处理知识实例、运行术语库
     "evidence": "证据溯源", "view": "视图模型", "recommend": "场景推荐",  # 处理证据锚点、视图
-    "stats": "数据统计", "general": "知识问答", # 映射 stats → 数据统计", "general": "知识问答，用于筛选与中文展示
+    "stats": "数据统计", "general": "知识问答", "document": "条令档案",  # 意图中文名
 }
 
 # 场景上下文：页面 → 相关工具
@@ -37,6 +38,11 @@ PAGE_HINTS = {
 def detect_intent(message: str, context: dict | None = None) -> str: # 调用 detect_intent：执行对应业务步骤
     """规则优先的意图识别（确定性、零延迟、可测试）。"""
     m = (message or "").strip() # 调用 strip：执行对应业务步骤
+    # 指定条令或视图优先路由到对应精准工具，避免被全局统计抢先拦截
+    if cp.find_doc_no(m) and re.search(r"(画像|文号|生效|发布|多少|统计|覆盖|实例|关系|有哪些|档案|内容)", m):  # 条令维度
+        return "document"  # 条令档案工具
+    if cp.find_view_code(m) and re.search(r"(数据|实例|关系|节点|投影|多少|内容|展示|有哪些)", m):  # 视图维度
+        return "view"  # 视图真实投影工具
     if re.search(r"(多少|数量|统计|覆盖|有几个|总数|概览|规模|分布)", m):  # 条件判定：re.search(r"(多少|数量|统计|覆盖|有几个|总数|概览|规模|分布)", m，命中后进入对应处理分支
         return "stats" # 返回当前计算或渲染结果
     if re.search(r"(证据|出处|来源|依据|引用|哪段|原文|锚点|追溯)", m):  # 条件判定：re.search(r"(证据|出处|来源|依据|引用|哪段|原文|锚点|追溯)", m)，命中后进入对应处理分支
@@ -85,28 +91,21 @@ def query_terms(db: Session, q: str, mc: int, limit: int = 8) -> dict:  # 定义
 
 def query_instances(db: Session, q: str, mc: int, context: dict | None = None, # 调用 query_instances：执行对应业务步骤
                     limit: int = 8) -> dict:  # 设定 分页上限：分页上限
-    ctx = context or {} # 设定 ctx：保存当前步骤处理结果
-    rows, total = instance_repo.search(  # 设定 总条数：知识实例仓储
-        db, max_clearance=mc, view_code=ctx.get("viewCode") or None,  # 设定 最高密级权限：DoDAF 视图码
-        node_id=None, domain_group=None, task_code=None, q=q or None,  # 设定 node_id：ART 任务码
-        review_status=None, lifecycle_state=None, limit=limit, offset=0,  # 设定 复核状态：偏移量、分页上限
-    )
-    items = [{"id": r["id"], "label": r.get("label"), "layer": r.get("layer"),  # 设定 数据条目：本体层级、中文字段标签映射
-              "lifecycle": r.get("lifecycle_state"), "confidence": r.get("confidence"),  # 处理置信度
-              "text": f"{r.get('label') or '知识实例'}（{r.get('layer') or '要素'}，"  # 处理本体层级、中文字段标签映射
-                      f"{r.get('lifecycle_state') or '在用'}）"} # 调用 get：按键读取字段值
-             for r in rows]  # 遍历处理：r in rows]，逐项执行下方逻辑
-    cites = [_cite("instance", r["id"], r.get("label") or f"实例{r['id']}",  # 设定 cites：知识实例、中文字段标签映射
-                   f"/instances?id={r['id']}") for r in rows[:5]] # 传入 f"/instances?id 参数
-    text = f"匹配「{q}」的知识实例共 {total} 条" if q else f"知识实例共 {total} 条"  # 设定 text：总条数
-    if items:  # 条件判定：数据条目，命中后进入对应处理分支
-        text += "：" + "；".join(str(r["label"]) for r in items[:5])  # 设定 text +：数据条目、中文字段标签映射
-    return {"type": "instance", "title": "知识实例", "items": items, "total": total,  # 返回知识实例、标题、数据条目，作为本步骤输出
-            "citations": cites, "text": text} # 映射 citations → cites, "text": text，用于筛选与中文展示
+    """多字段精准检索真实知识实例，支持文号/视图范围识别。"""
+    return cp.search_instances(db, q, mc, context, limit)  # 委托精准检索服务
 
 
 def query_link(db: Session, q: str, mc: int, context: dict | None = None) -> dict: # 调用 query_link：执行对应业务步骤
     ctx = context or {} # 设定 ctx：保存当前步骤处理结果
+    # 有实体名称或上下文实例时优先返回真实关系三元组（带证据出处）
+    cleaned = re.sub(r"(请|帮我|查一下|查询|有哪些|有什么|哪些|与|和|的|关系|链路|关联|路径|上下游|怎么连|连接|节点|实体|？|\?|。)", " ", q or "")  # 去掉问句套话
+    candidates = [c.strip() for c in cleaned.split() if len(c.strip()) >= 2]  # 候选实体词
+    if ctx.get("instanceId") or any(cp._find_instance_ids(db, c, mc, limit=1) for c in candidates):  # 可定位到实例
+        return cp.query_relation_facts(db, " ".join(candidates) or q, mc, ctx)  # 返回真实关系三元组
+    if candidates and not re.search(r"(分布|类型|多少种)", q or ""):  # 有具体实体词但未命中实例
+        r = cp.search_instances(db, " ".join(candidates), mc, ctx, limit=5)  # 返回相关真实实例
+        r["text"] = f"未定位到「{' '.join(candidates)}」的实例关系，相关真实实例：" + r["text"]  # 明确边界
+        return r  # 不回退到全图分布
     node_key = ctx.get("nodeKey") or "" # 调用 get：按键读取字段值
     # 尝试从问题里解析节点 id（如 i:123 / 实例123 / 本体456）
     m = re.search(r"(?:i|o|task|term)[:/](\d+)", q, re.IGNORECASE) or re.search(r"(\d{1,5})", q)
@@ -171,21 +170,9 @@ def query_evidence(db: Session, q: str, mc: int, context: dict | None = None) ->
 
 def query_view(db: Session, q: str, mc: int, context: dict | None = None) -> dict: # 调用 query_view：执行对应业务步骤
     ctx = context or {} # 设定 ctx：保存当前步骤处理结果
-    code = ctx.get("viewCode") or ""  # 设定 编码：编码
-    m = re.search(r"\b(OV|SV|AV|DIV)-?\d+[A-Za-z]?\b", q, re.IGNORECASE) # 调用 b：执行对应业务步骤
-    if m:  # 条件判定：m:，命中后进入对应处理分支
-        code = m.group(0).upper().replace("OV", "OV-", 1) if "-" not in m.group(0) else m.group(0).upper()  # 设定 编码：编码
-    if code:  # 条件判定：编码，命中后进入对应处理分支
-        v = view_repo.get_view(db, code)  # 设定 v：编码
-        if v:  # 条件判定：v:，命中后进入对应处理分支
-            name = v.get("name_zh") or v.get("name")  # 接收名称入参，供本步骤按该维度处理
-            vp = v.get("coverage_label") or v.get("viewpoint") or "视图" # 调用 get：按键读取字段值
-            items = [{"code": v.get("code"), "name": name,  # 设定 数据条目：编码、名称
-                      "viewpoint": vp, "presentation": v.get("mode") or v.get("presentation"), # 映射 viewpoint → vp, "presentation": v.get("mode") or v.get("presentation")，用于筛选与中文展示
-                      "text": f"{v.get('code')} {name}（{vp}）"}]  # 处理编码、名称
-            return {"type": "view", "title": f"视图 {code}", "items": items, "total": 1,  # 返回标题、数据条目、总条数，作为本步骤输出
-                    "citations": [_cite("view", code, name or code, f"/views?code={code}")],  # 设定 编码、名称：编码
-                    "text": f"{code}：{name}（{vp}）"}  # 处理编码、名称
+    code = cp.find_view_code(q, db) or ctx.get("viewCode") or ""  # 支持 52 视图全部前缀并对齐大小写
+    if code:  # 命中视图码时返回真实投影统计与样本
+        return cp.query_view_facts(db, code, mc)  # 精确视图事实
     views = view_repo.list_views(db, viewpoint_id=None, coverage=None) # 调用 list_views：执行对应业务步骤
     items = [{"code": v.get("code"), "name": v.get("name_zh") or v.get("name"),  # 设定 数据条目：编码、名称
               "viewpoint": v.get("coverage_label") or v.get("viewpoint"), # 映射 viewpoint → v.get("coverage_label") or v.get("viewpoint")，用于筛选与中文展示
@@ -244,11 +231,12 @@ def query_recommend(db: Session, q: str, mc: int, context: dict | None = None) -
 
 
 TOOL_DISPATCH = { # 定义模块级常量 TOOL_DISPATCH，约束处理边界
-    "term": lambda db, q, mc, ctx: query_terms(db, extract_query(q), mc),  # 处理运行术语库
+    "term": lambda db, q, mc, ctx: query_terms(db, re.sub(r"^(术语|概念|词条|简称|缩写)\s*", "", extract_query(q)), mc),  # 清洗术语问句前缀
     "instance": lambda db, q, mc, ctx: query_instances(db, extract_query(q), mc, ctx),  # 处理知识实例
     "link": lambda db, q, mc, ctx: query_link(db, q, mc, ctx), # 映射 link → lambda db, q, mc, ctx: query_link(db, q, mc, ctx)，用于筛选与中文展示
     "evidence": lambda db, q, mc, ctx: query_evidence(db, q, mc, ctx),  # 处理证据锚点
     "view": lambda db, q, mc, ctx: query_view(db, q, mc, ctx),  # 处理视图
+    "document": lambda db, q, mc, ctx: cp.query_document(db, q, mc),  # 条令档案精准检索
     "stats": lambda db, q, mc, ctx: query_stats(db, mc), # 映射 stats → lambda db, q, mc, ctx: query_stats(db, mc)，用于筛选与中文展示
     "recommend": lambda db, q, mc, ctx: query_recommend(db, q, mc, ctx), # 映射 recommend → lambda db, q, mc, ctx: query_recommend(db, q, mc, ctx)，用于筛选与中文展示
 }

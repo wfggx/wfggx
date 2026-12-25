@@ -39,6 +39,14 @@ async def lifespan(app: FastAPI): # 调用 lifespan：执行对应业务步骤
     configure_logging("DEBUG" if settings.debug else "INFO") # 按业务契约完成当前步骤处理
     applied = migrate(engine) # 调用 migrate：执行对应业务步骤
     log_event(logger, 20, "startup", migrations=applied, env=settings.env) # 调用 log_event：执行对应业务步骤
+    # 交付包真实快照自举：空库首次启动导入真实知识图谱（不含条令全文与密钥）
+    try:
+        from app.domain.services import kg_seed_service  # 引入快照自举服务
+        with SessionLocal() as db:  # 上下文管理：数据库会话工厂
+            seeded = kg_seed_service.ensure_seeded(db)  # 空库导入
+            log_event(logger, 20, "kg_seed_ready", **seeded)  # 记录导入统计
+    except Exception as exc:  # noqa: BLE001 - 导入失败不阻断服务
+        log_event(logger, 30, "kg_seed_failed", error=str(exc))  # 调用 str：转换为字符串
     # 任务领域本体幂等自举：首次启动把 ADRP 1-03 任务清单编译为 L1 领域本体。
     try:
         with SessionLocal() as db:  # 上下文管理：数据库会话工厂
@@ -54,6 +62,14 @@ async def lifespan(app: FastAPI): # 调用 lifespan：执行对应业务步骤
             log_event(logger, 20, "standard_terminology_ready", **std) # 调用 log_event：执行对应业务步骤
     except Exception as exc:  # noqa: BLE001 - 自举失败不阻断服务，可手动重建
         log_event(logger, 30, "standard_terminology_bootstrap_failed", error=str(exc)) # 调用 str：转换为字符串
+    # 真实实例关系幂等自举：从证据同段共现与 DM2 本体边派生，保证 52 视图与问答有真实关系
+    try:
+        from app.domain.services import instance_relation_service  # 引入真实实例关系服务
+        with SessionLocal() as db:  # 上下文管理：数据库会话工厂
+            rels = instance_relation_service.ensure(db)  # 空库首次自动构建真实关系
+            log_event(logger, 20, "instance_relations_ready", **rels)  # 记录关系构建统计
+    except Exception as exc:  # noqa: BLE001 - 关系构建失败不阻断服务，可在运维中心重建
+        log_event(logger, 30, "instance_relations_bootstrap_failed", error=str(exc))  # 调用 str：转换为字符串
     # 默认管理员幂等初始化：客户部署用空库启动时自动创建 admin，
     # 让 DEFAULT_ADMIN_PASSWORD 真正生效（否则 Docker 起来后无人能登录）。
     try:

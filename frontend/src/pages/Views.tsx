@@ -167,7 +167,7 @@ export default function Views({ embedded = false }: { embedded?: boolean }) {
             {/* 界面元素 table：承载页面结构与交互控件 */}
             <table className="data-table">
               {/* 界面元素 thead：承载页面结构与交互控件 */}
-              <thead><tr><th>代号</th><th>名称</th><th>形态</th><th>覆盖</th></tr></thead>
+              <thead><tr><th>代号</th><th>名称</th><th>形态</th><th>覆盖</th><th>真实数据</th></tr></thead>
               {/* 界面元素 tbody：承载页面结构与交互控件 */}
               <tbody>
                 {/* 定义处理逻辑：｛filtered.map(v => ｛，封装可复用行为 */}
@@ -187,6 +187,8 @@ export default function Views({ embedded = false }: { embedded?: boolean }) {
                       <td><span className="badge badge-info">{MODE_LABEL[pres] || pres}</span></td>
                       {/* 界面元素 td：承载页面结构与交互控件 */}
                       <td><span className={`badge ${v.coverage === 'gap' ? 'badge-warn' : 'badge-info'}`}>{v.coverageLabel}</span></td>
+                      {/* 真实实例与真实关系计数，直观看到 52 视图数据反馈 */}
+                      <td className="mono text-sm">{v.instanceCount || 0} / {v.relationCount || 0}</td>
                     {/* 界面元素 tr：承载页面结构与交互控件 */}
                     </tr>
                   )

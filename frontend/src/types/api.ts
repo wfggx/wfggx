@@ -272,6 +272,9 @@ export interface DoDAFView {
   coverage: string
   // 处理coverageLabel: string
   coverageLabel: string
+  // 真实实例数与真实关系数
+  instanceCount?: number
+  relationCount?: number
   // 处理[key: string]: unknown
   [key: string]: unknown
 }

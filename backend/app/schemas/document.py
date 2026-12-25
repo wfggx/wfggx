@@ -15,6 +15,7 @@ class ImportResult(BaseModel):  # 定义类 ImportResult：请求/响应模型
     file_hash: str = Field(alias="fileHash")  # 设定 file_hash: str：别名、字段约束
     page_count: int | None = Field(alias="pageCount", default=None) # 接口入参 page_count，由调用方按契约传入
     profile: dict[str, Any] | None = Field(default=None)  # 上传即抽画像的摘要与证据锚点
+    pipeline: dict[str, Any] | None = Field(default=None)  # 上传即全链路自动加工的统计摘要
 
 
 class DocumentData(BaseModel):  # 定义类 DocumentData：请求/响应模型

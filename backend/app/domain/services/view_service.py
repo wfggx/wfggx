@@ -3,6 +3,7 @@ from __future__ import annotations  # 引入 __future__：提供本模块所需�
 
 import json  # 引入 json：提供本模块所需的基础能力
 
+from sqlalchemy import text  # 执行受控 SQL
 from sqlalchemy.orm import Session  # 引入 sqlalchemy.orm：提供本模块所需的基础能力
 
 from app.core.errors import NotFoundError  # 引入 app.core.errors：提供本模块所需的基础能力
@@ -16,7 +17,25 @@ def viewpoints(db: Session) -> list[dict]: # 调用 viewpoints：执行对应业
     } for r in view_repo.list_viewpoints(db)] # 调用 list_viewpoints：执行对应业务步骤
 
 
+def _coverage_counts(db: Session) -> tuple[dict[str, int], dict[str, int]]:  # 视图真实数据量统计
+    """按视图统计真实实例数与真实关系数，供 52 视图列表直观反馈。"""
+    inst = dict(db.execute(text(  # 统计每个视图的实例数
+        "SELECT iv.view_code, COUNT(DISTINCT iv.instance_id) "  # 视图码与实例计数
+        "FROM instance_view iv JOIN instance i ON i.id=iv.instance_id "  # 关联有效实例
+        "WHERE i.deleted_at IS NULL GROUP BY iv.view_code"  # 排除软删
+    )).all())  # 转为字典
+    rel = dict(db.execute(text(  # 统计每个视图的真实关系数
+        "SELECT iv1.view_code, COUNT(DISTINCT r.id) "  # 视图码与关系计数
+        "FROM instance_relation r "  # 真实实例关系表
+        "JOIN instance_view iv1 ON iv1.instance_id=r.source_id "  # 源实例视图
+        "JOIN instance_view iv2 ON iv2.instance_id=r.target_id AND iv2.view_code=iv1.view_code "  # 目标实例同视图
+        "GROUP BY iv1.view_code"  # 按视图分组
+    )).all())  # 转为字典
+    return inst, rel  # 返回两类统计
+
+
 def views(db: Session, viewpoint_id: int | None, coverage: str | None) -> list[dict]: # 调用 views：执行对应业务步骤
+    ic, rc = _coverage_counts(db)  # 取得真实实例与关系计数
     return [{ # 返回当前计算或渲染结果
         "code": r["code"], "viewpointId": r["viewpoint_id"],  # 处理编码
         "nameZh": r["name_zh"], "definition": r["definition"],  # 处理权威定义
@@ -24,6 +43,8 @@ def views(db: Session, viewpoint_id: int | None, coverage: str | None) -> list[d
         "coverageLabel": r["coverage_label"], "kind": r["kind"], # 映射 coverageLabel → r["coverage_label"], "kind": r["kind"]，用于筛选与中文展示
         "whyGap": r.get("why_gap"), "needSource": r.get("need_source"), # 映射 whyGap → r.get("why_gap"), "needSource": r.get("need_source")，用于筛选与中文展示
         "related": r.get("related"), # 映射 related → r.get("related")，用于筛选与中文展示
+        "instanceCount": int(ic.get(r["code"], 0)),  # 真实实例数
+        "relationCount": int(rc.get(r["code"], 0)),  # 真实关系数
     } for r in view_repo.list_views(db, viewpoint_id, coverage)] # 调用 list_views：执行对应业务步骤
 
 

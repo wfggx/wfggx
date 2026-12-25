@@ -83,6 +83,8 @@ export default function Documents() {
   const [confirming, setConfirming] = useState(false)
   // 组件状态：状态变化触发界面重绘
   const [parsing, setParsing] = useState(false)
+  // 组件状态：一键全链路加工中
+  const [pipelining, setPipelining] = useState(false)
   // 组件状态：规则通道，状态变化触发界面重绘
   const [transMethod, setTransMethod] = useState<'auto' | 'rule'>('auto')
   // 组件状态：状态变化触发界面重绘
@@ -203,13 +205,22 @@ export default function Documents() {
     setImporting(true)
     // 异常保护：try {，避免界面崩溃
     try {
-      // 声明 res：密级、标题、名称
+      // 声明 res：导入与全链路自动加工结果
       const res = await documentsApi.importFile(file, title || file.name, classification, undefined, autoConfirmProfile)
       // 处理版本标识、轻提示
       const p = res.profile
       const docNo = p?.docNo ? String(p.docNo) : '未识别文号'
       const status = p?.profileStatus === 'confirmed' ? '画像已确认' : '画像待复核'
-      toast(`导入成功，版本 #${res.versionId} · ${docNo} · ${status}`)
+      const pl = res.pipeline?.steps as Record<string, Record<string, unknown>> | undefined
+      if (pl) {
+        const paras = Number(pl.parse?.paragraphCount ?? 0)
+        const aligns = Number(pl.alignment?.candidates ?? 0)
+        const inst = Number(pl.instances?.promoted ?? 0)
+        const rels = Number(pl.relations?.total ?? 0)
+        toast(`导入并自动加工完成 · ${docNo} · ${status} · ${paras} 段 · ${aligns} 术语对齐 · ${inst} 知识实例 · ${rels} 真实关系`, 'success')
+      } else {
+        toast(`导入成功，版本 #${res.versionId} · ${docNo} · ${status}`)
+      }
       // 处理setTitle(''); setFile(null)
       setTitle(''); setFile(null)
       // 条件分支：if (fileRef.current) fileRef.current.value = ''，按判定结果选择执行路径
@@ -255,6 +266,19 @@ export default function Documents() {
     } catch (e) { toast((e as Error).message, 'error') }
     // 处理finally { setParsing(false) }
     finally { setParsing(false) }
+  }
+
+  // 一键全链路加工：画像→解析→对齐→抽取→实例→关系，幂等可重复执行
+  async function doRunPipeline(doc: DocumentItem) {
+    setPipelining(true)
+    try {
+      const r = await documentsApi.runPipeline(doc.id)
+      const steps = (r.steps || {}) as Record<string, Record<string, unknown>>
+      toast(`全链路完成 · ${Number(steps.parse?.paragraphCount ?? 0)} 段 · ${Number(steps.alignment?.candidates ?? 0)} 术语对齐 · ${Number(steps.instances?.promoted ?? 0)} 新增实例 · ${Number(steps.relations?.total ?? 0)} 真实关系`, 'success')
+      list.reload()
+      if (selected === doc.id) paras.reload()
+    } catch (e) { toast((e as Error).message, 'error') }
+    finally { setPipelining(false) }
   }
 
   // 定义处理逻辑：函数要素，封装可复用行为
@@ -475,10 +499,10 @@ export default function Documents() {
             {/* 界面元素 input：勾选上传后自动确认画像 */}
             <input type="checkbox" checked={autoConfirmProfile} onChange={e => setAutoConfirmProfile(e.target.checked)} />
             {/* 界面元素 span：策略说明 */}
-            <span className="text-sm">上传即抽取画像并自动填充管理属性；识别达标时自动确认，可直接用于要素加工</span>
+            <span className="text-sm">上传即自动完成画像、解析、术语对齐、要素抽取、知识实例与关系构建；52 视图、语义网与智能问答即时反馈</span>
           </label>
           {/* 界面元素 button：承载页面结构与交互控件 */}
-          <button className="btn btn-primary" onClick={doImport} disabled={importing}>{importing ? '导入中…' : '导入'}</button>
+          <button className="btn btn-primary" onClick={doImport} disabled={importing}>{importing ? '导入并自动加工中…' : '导入并全链路加工'}</button>
         {/* 界面元素 div：承载页面结构与交互控件 */}
         </div>
 
@@ -538,6 +562,8 @@ export default function Documents() {
                         <td><span className="row" style={{ gap: 6 }}>
                           {/* 界面元素 button：承载页面结构与交互控件 */}
                           <button className="btn btn-sm" disabled={parsing} onClick={() => doParse(d)}><RefreshCw size={13} /> 解析</button>
+                          {/* 界面元素 button：一键全链路加工 */}
+                          <button className="btn btn-sm" disabled={pipelining} onClick={() => doRunPipeline(d)}><BookOpen size={13} /> {pipelining ? '加工中…' : '全链路'}</button>
                           {/* 界面元素 button：标题 */}
                           <button className="btn btn-sm btn-danger" title="删除文档" onClick={() => askDelete(d)}><Trash2 size={13} /></button>
                         {/* 界面元素 span：承载页面结构与交互控件 */}

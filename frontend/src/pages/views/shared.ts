@@ -11,6 +11,10 @@ export type Projection = {
   presentation: string; presentationLabel: string; presentationBasis: string;
   // 处理isDemo?: boolean;
   isDemo?: boolean;
+  // 真实关系条数、数据来源与空态原因
+  relationCount?: number;
+  dataSource?: string;
+  emptyReason?: string;
   // 处理display: { entityTypes: string[]; relCodes: string[]; mode: stri
   display: { entityTypes: string[]; relCodes: string[]; mode: string };
   // 处理instanceCount?: number;

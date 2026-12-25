@@ -76,7 +76,7 @@ def _deterministic_answer(question: str, tool: dict, intent: str) -> str: # 调�
     lines = [f"【{label}】依据检索事实，逐条列出："]  # 设定 lines：中文字段标签映射
     if not facts:  # 条件判定：not facts:，命中后进入对应处理分支
         lines.append(tool.get("text") or "未检索到相关信息。") # 调用 get：按键读取字段值
-    for f in facts[:5]:  # 遍历处理：f in facts[:5]:，逐项执行下方逻辑
+    for f in facts[:8]:  # 展示前 8 条真实事实，覆盖画像/规模/样本等复合问题
         meta = f["meta"] # 设定 meta：保存当前步骤处理结果
         head = meta.get("label") or "事实"  # 设定 head：中文字段标签映射
         tail = "".join( # 调用 join：执行对应业务步骤
