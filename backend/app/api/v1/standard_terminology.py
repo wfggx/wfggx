@@ -8,7 +8,10 @@ from sqlalchemy.orm import Session  # 引入 sqlalchemy.orm：提供本模块所
 from app.api.deps import CurrentUser, get_current_user, require_role_at_least  # 引入 app.api.deps：提供本模块所需的基础能力
 from app.core.errors import ok  # 引入 app.core.errors：提供本模块所需的基础能力
 from app.db.session import get_db  # 引入 app.db.session：提供本模块所需的基础能力
-from app.domain.services import standard_terminology_service as svc  # 引入 app.domain.services：标准术语主数据服务
+from app.domain.services import (  # 引入 app.domain.services：标准术语主数据服务、候选译名服务
+    standard_terminology_service as svc,  # 标准术语主数据服务
+    term_translation_service as tts,  # 中文候选译名复核服务
+)
 
 router = APIRouter(prefix="/standard-terminology", tags=["standard-terminology"])  # 设定 路由：API 路由、标准
 
@@ -65,3 +68,40 @@ def relations(db: Session = Depends(get_db), user: CurrentUser = Depends(get_cur
 def rebuild(db: Session = Depends(get_db),  # 定义 rebuild：依赖注入
             user: CurrentUser = Depends(require_role_at_least("engineer"))): # 接口入参 user，由调用方按契约传入
     return ok(svc.ensure_built(db, user_id=user.id, user_name=user.username))  # 返回操作人名称、操作人标识，作为本步骤输出
+
+
+@router.get("/translation-candidates")  # 候选中文译名列表（机器候选，不直接覆盖权威主名）
+def translation_candidates(  # 查询候选译名
+    status: str = "draft",  # 复核状态筛选，空串表示全部
+    page: int = Query(1, ge=1),  # 页码
+    limit: int = Query(50, ge=1, le=200),  # 分页上限
+    db: Session = Depends(get_db),  # 依赖注入
+    user: CurrentUser = Depends(get_current_user),  # 当前用户
+):
+    """返回模型生成的中文译名候选与复核状态统计。"""
+    return ok(tts.list_candidates(db, status=status, page=page, limit=limit))  # 返回结果
+
+
+@router.post("/translation-candidates/generate")  # 真实模型批量生成候选译名
+def generate_translation_candidates(  # 触发批量翻译入队
+    limit: int = Query(50, ge=1, le=500),  # 单次处理条数
+    db: Session = Depends(get_db),  # 依赖注入
+    user: CurrentUser = Depends(require_role_at_least("engineer")),  # 工程及以上角色
+):
+    """调用真实 Ollama 模型生成候选译名，仅入 draft 队列。"""
+    return ok(tts.generate_candidates(db, limit=limit, user_id=user.id,
+                                      user_name=user.username,
+                                      max_clearance=user.max_clearance))  # 返回结果
+
+
+@router.post("/translation-candidates/{candidate_id}/decide")  # 人工复核候选译名
+def decide_translation_candidate(  # 批准或拒绝候选译名
+    candidate_id: int,  # 候选编号
+    decision: str = Query(..., pattern="^(approved|rejected)$"),  # 复核决策
+    db: Session = Depends(get_db),  # 依赖注入
+    user: CurrentUser = Depends(require_role_at_least("engineer")),  # 工程及以上角色
+):
+    """批准才回写权威中文主名并回填实例；拒绝仅留痕。"""
+    return ok(tts.decide(db, candidate_id=candidate_id, decision=decision,
+                         user_id=user.id, user_name=user.username,
+                         max_clearance=user.max_clearance))  # 返回结果

@@ -129,14 +129,19 @@ def answer(db: Session, *, user_id: int, message: str,  # 定义 answer：操作
     intent = chat_tools.detect_intent(message, context) # 调用 detect_intent：执行对应业务步骤
     tool = chat_tools.run_tool(intent, db, message, session.get("maxClearance", 3), context)  # 设定 tool：会话
 
-    # 4) 模型语言组织（失败自动降级）
-    channel = "rule"
-    try:  # 进入异常保护块，捕获下游依赖或数据异常
-        text, channel = _organize_with_model(message, tool, history[:-1]) # 调用 _organize_with_model：执行对应业务步骤
-    except Exception as exc:  # noqa: BLE001 - 任何模型异常都降级
-        logger.warning("对话助手模型组织失败，降级确定性文本: %s", exc) # 调用 warning：执行对应业务步骤
-        text = _deterministic_answer(message, tool, intent) # 调用 _deterministic_answer：执行对应业务步骤
-        channel = "rule"  # 设定 channel：规则通道
+    # 4) 事实锚定型问题固定走确定性事实回显，避免模型改写数字或做错误加总；
+    #    开放式综合问答才交给模型组织语言（失败自动降级）
+    deterministic_intents = {"stats", "document", "view", "link", "term", "evidence"}  # 结构化事实意图
+    channel = "rule"  # 默认规则通道
+    if intent in deterministic_intents:  # 精准事实类直接回显检索事实
+        text = _deterministic_answer(message, tool, intent)  # 确定性事实文本
+    else:  # 开放式问题尝试模型组织
+        try:  # 进入异常保护块，捕获下游依赖或数据异常
+            text, channel = _organize_with_model(message, tool, history[:-1]) # 调用 _organize_with_model：执行对应业务步骤
+        except Exception as exc:  # noqa: BLE001 - 任何模型异常都降级
+            logger.warning("对话助手模型组织失败，降级确定性文本: %s", exc) # 调用 warning：执行对应业务步骤
+            text = _deterministic_answer(message, tool, intent) # 调用 _deterministic_answer：执行对应业务步骤
+            channel = "rule"  # 设定 channel：规则通道
 
     # 5) M20 事实保真：逐句锚定到原文；低保真度自动降级为原文回显
     grounding = chat_grounding.ground_answer(text, tool, intent)

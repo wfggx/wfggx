@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session  # 引入 sqlalchemy.orm：提供本模块所
 
 from app.core.config import get_settings  # 引入 app.core.config：提供本模块所需的基础能力
 from app.core.errors import BadRequestError, NotFoundError  # 引入 app.core.errors：提供本模块所需的基础能力
-from app.domain.services import audit_service  # 引入 app.domain.services：审计服务
+from app.domain.services import audit_service, reading_text_service  # 引入 app.domain.services：审计服务、阅读文本服务
 from app.domain.services.term_match import (  # 引入 app.domain.services.term_match：提供本模块所需的基础能力
     build_pattern, is_stopword_surface, normalize_key, # 按业务契约完成当前步骤处理
 )
@@ -129,7 +129,7 @@ def _extract_surfaces(text: str, canonical_map: dict[str, int], # 调用 _extrac
 
 
 def analyze(db: Session, *, document_id: int, idempotency_key: str | None,  # 定义 analyze：幂等键、文档归属
-            user_id: int, user_name: str) -> dict:  # 处理操作人名称、操作人标识
+            user_id: int, user_name: str, prefer_zh: bool = False) -> dict:  # 处理操作人名称、操作人标识、译文先行
     """段4：生成术语对齐候选（幂等）。前置：画像 confirmed。"""
     ver = alignment_repo.get_latest_confirmed_version(db, document_id)  # 设定 ver：文档归属
     if not ver:  # 条件判定：not ver:，命中后进入对应处理分支
@@ -146,7 +146,7 @@ def analyze(db: Session, *, document_id: int, idempotency_key: str | None,  # �
     if not doc:  # 条件判定：not doc:，命中后进入对应处理分支
         raise NotFoundError("文档不存在")  # 抛出异常：NotFoundError("文档不存在")，中止当前流程并向上层传播
 
-    paragraphs, _ = document_repo.list_paragraphs(db, ver["id"], None, 10000, 0)  # 设定 paragraphs, _：文档仓储
+    paragraphs = reading_text_service.effective_paragraphs(db, ver["id"], prefer_zh=prefer_zh)  # 按译文先行策略取语义扫描段落
     terms, alias_map, canonical_map = alignment_repo.load_term_dict(db, _settings.max_clearance_level) # 调用 load_term_dict：执行对应业务步骤
 
     candidates: list[dict] = [] # 接口入参 candidates，由调用方按契约传入
@@ -172,7 +172,7 @@ def analyze(db: Session, *, document_id: int, idempotency_key: str | None,  # �
         "document_id": document_id, "version_id": ver["id"],  # 处理文档归属、版本归属
         "total": len(candidates), "inserted": inserted,  # 处理总条数
         "distribution": dict(distribution), # 映射 distribution → dict(distribution)，用于筛选与中文展示
-        "term_dict_size": len(terms), "idempotent": False, # 映射 term_dict_size → len(terms), "idempotent": False，用于筛选与中文展示
+        "term_dict_size": len(terms), "idempotent": False, "preferZh": prefer_zh, # 映射 term_dict_size → len(terms), "idempotent": False，用于筛选与中文展示
     }
     if idempotency_key:  # 条件判定：幂等键，命中后进入对应处理分支
         document_repo.save_idempotency(db, idempotency_key, result)  # 执行调用：幂等键、文档仓储、结果

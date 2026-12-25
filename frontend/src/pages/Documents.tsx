@@ -75,6 +75,8 @@ export default function Documents() {
   const [file, setFile] = useState<File | null>(null)
   // 组件状态：上传后自动确认达标画像
   const [autoConfirmProfile, setAutoConfirmProfile] = useState(true)
+  // 组件状态：英文条令是否先译成中文再对齐抽取
+  const [translateFirst, setTranslateFirst] = useState(false)
   // 组件状态：状态变化触发界面重绘
   const [importing, setImporting] = useState(false)
   // 组件状态：画像重抽中
@@ -206,7 +208,7 @@ export default function Documents() {
     // 异常保护：try {，避免界面崩溃
     try {
       // 声明 res：导入与全链路自动加工结果
-      const res = await documentsApi.importFile(file, title || file.name, classification, undefined, autoConfirmProfile)
+      const res = await documentsApi.importFile(file, title || file.name, classification, undefined, autoConfirmProfile, true, translateFirst)
       // 处理版本标识、轻提示
       const p = res.profile
       const docNo = p?.docNo ? String(p.docNo) : '未识别文号'
@@ -217,7 +219,8 @@ export default function Documents() {
         const aligns = Number(pl.alignment?.candidates ?? 0)
         const inst = Number(pl.instances?.promoted ?? 0)
         const rels = Number(pl.relations?.total ?? 0)
-        toast(`导入并自动加工完成 · ${docNo} · ${status} · ${paras} 段 · ${aligns} 术语对齐 · ${inst} 知识实例 · ${rels} 真实关系`, 'success')
+        const tr = pl.translation?.channel ? ` · ${pl.translation.channel} 译文先行` : ''
+        toast(`导入并自动加工完成 · ${docNo} · ${status} · ${paras} 段 · ${aligns} 术语对齐 · ${inst} 知识实例 · ${rels} 真实关系${tr}`, 'success')
       } else {
         toast(`导入成功，版本 #${res.versionId} · ${docNo} · ${status}`)
       }
@@ -500,6 +503,11 @@ export default function Documents() {
             <input type="checkbox" checked={autoConfirmProfile} onChange={e => setAutoConfirmProfile(e.target.checked)} />
             {/* 界面元素 span：策略说明 */}
             <span className="text-sm">上传即自动完成画像、解析、术语对齐、要素抽取、知识实例与关系构建；52 视图、语义网与智能问答即时反馈</span>
+          </label>
+          {/* 界面元素 label：英文条令先译后抽开关 */}
+          <label className="row" style={{ gap: 8, alignItems: 'center', cursor: 'pointer', margin: '6px 0' }}>
+            <input type="checkbox" checked={translateFirst} onChange={e => setTranslateFirst(e.target.checked)} />
+            <span className="text-sm">英文条令先由真实翻译模型译成中文，再从中文对齐抽取（耗时较长，原文证据锚点不变）</span>
           </label>
           {/* 界面元素 button：承载页面结构与交互控件 */}
           <button className="btn btn-primary" onClick={doImport} disabled={importing}>{importing ? '导入并自动加工中…' : '导入并全链路加工'}</button>

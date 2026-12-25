@@ -1,0 +1,5123 @@
+{
+ "unit": {
+  "translations": [
+   "单位"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "stack": {
+  "translations": [
+   "堆叠"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "marker": {
+  "translations": [
+   "标记"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "counter": {
+  "translations": [
+   "算子"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "player": {
+  "translations": [
+   "玩家"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "hex": {
+  "translations": [
+   "格（六边格）"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "ezoc": {
+  "translations": [
+   "敌方控制区"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "ma": {
+  "translations": [
+   "移动限制"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "mp": {
+  "translations": [
+   "移动点数",
+   "宪兵"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md",
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "step": {
+  "translations": [
+   "血"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "step loss": {
+  "translations": [
+   "失血"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "enemy": {
+  "translations": [
+   "敌方"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "friendly": {
+  "translations": [
+   "友方"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "turn": {
+  "translations": [
+   "回合"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "action phase": {
+  "translations": [
+   "行动阶段"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "command phase": {
+  "translations": [
+   "指挥阶段"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "aircraft & artillery phase": {
+  "translations": [
+   "飞机火炮阶段"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "clean up phase": {
+  "translations": [
+   "清理阶段"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "initiative": {
+  "translations": [
+   "主动权"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "los": {
+  "translations": [
+   "视线"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "spotting": {
+  "translations": [
+   "识别"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "fog of war": {
+  "translations": [
+   "战争迷雾"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "dice roll": {
+  "translations": [
+   "掷骰"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "op sheet": {
+  "translations": [
+   "作战计划表"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "implemented op sheet": {
+  "translations": [
+   "执行的作战计划表"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "unimplemented op sheet": {
+  "translations": [
+   "未执行的作战计划表"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "assigned": {
+  "translations": [
+   "指派"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "unassigned": {
+  "translations": [
+   "未指派"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "task organization": {
+  "translations": [
+   "参战部队"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "command prep rating": {
+  "translations": [
+   "指挥准备等级"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "weighted turns": {
+  "translations": [
+   "加权轮次"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "prepared defense": {
+  "translations": [
+   "预设防御"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "hasty defense": {
+  "translations": [
+   "紧急防御"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "attack op sheet": {
+  "translations": [
+   "攻击作战计划表"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "movement op sheet": {
+  "translations": [
+   "移动作战计划表"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "higher intent": {
+  "translations": [
+   "上级指挥官意图"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "rally point": {
+  "translations": [
+   "集结点"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "failure instructions": {
+  "translations": [
+   "任务失败指令"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "preliminary instructions": {
+  "translations": [
+   "预备指令"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "alternates": {
+  "translations": [
+   "替代方案"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "reserves": {
+  "translations": [
+   "预备队"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "staff modifier": {
+  "translations": [
+   "人员修正"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "size modifier": {
+  "translations": [
+   "规模修正"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "infantry unit": {
+  "translations": [
+   "步兵单位"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "weapons unit": {
+  "translations": [
+   "武器单位"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "vehicle unit": {
+  "translations": [
+   "作战车辆"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "carrier unit": {
+  "translations": [
+   "运输车辆"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "integrated carrier": {
+  "translations": [
+   "自行运输单位"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "mg": {
+  "translations": [
+   "机枪"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "mtr": {
+  "translations": [
+   "迫击炮"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "at": {
+  "translations": [
+   "反坦克"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "aa": {
+  "translations": [
+   "高射炮"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "ig": {
+  "translations": [
+   "步兵炮"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "artillery": {
+  "translations": [
+   "火炮"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "smg": {
+  "translations": [
+   "冲锋枪"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "platoon": {
+  "translations": [
+   "排"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "company": {
+  "translations": [
+   "连"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "battalion": {
+  "translations": [
+   "营"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "regiment": {
+  "translations": [
+   "团"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "brigade": {
+  "translations": [
+   "旅"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md",
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "division": {
+  "translations": [
+   "师"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md",
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "corps": {
+  "translations": [
+   "军"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md",
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "af": {
+  "translations": [
+   "面积射击"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "pf": {
+  "translations": [
+   "点射击"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "sfa": {
+  "translations": [
+   "压制性射击"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "pfa": {
+  "translations": [
+   "进行点射击"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "overwatch": {
+  "translations": [
+   "掩护射击"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "overwatch trigger": {
+  "translations": [
+   "触发（掩护射击的）事件"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "a-firer": {
+  "translations": [
+   "A类射击者"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "p-firer": {
+  "translations": [
+   "P类射击者"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "area target": {
+  "translations": [
+   "面目标"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "point target": {
+  "translations": [
+   "点目标"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "b target": {
+  "translations": [
+   "B类目标"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "low-trajectory": {
+  "translations": [
+   "低弹道"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "high-trajectory": {
+  "translations": [
+   "高弹道"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "fire mode": {
+  "translations": [
+   "开火模式"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "move mode": {
+  "translations": [
+   "移动模式"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "fired marker": {
+  "translations": [
+   "已开火标记"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "fire strength / fire factor": {
+  "translations": [
+   "火力值"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "defense strength": {
+  "translations": [
+   "防御值"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "range": {
+  "translations": [
+   "射程"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "nominal range": {
+  "translations": [
+   "名义射程"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "artillery adjustment table": {
+  "translations": [
+   "火炮调整表"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "artillery point fire table": {
+  "translations": [
+   "火炮点射表"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "pre-planned barrage": {
+  "translations": [
+   "预设弹幕"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "battalion fire mission": {
+  "translations": [
+   "营级火力任务"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "continuous fire": {
+  "translations": [
+   "连续射击"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "fast fire": {
+  "translations": [
+   "快速射击"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "trp": {
+  "translations": [
+   "目标参考点"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "spotter": {
+  "translations": [
+   "观察员"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "mission": {
+  "translations": [
+   "任务"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "barrage": {
+  "translations": [
+   "弹幕"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "he": {
+  "translations": [
+   "高爆弹"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "smoke": {
+  "translations": [
+   "烟雾"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "illum": {
+  "translations": [
+   "照明弹"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "good shoot": {
+  "translations": [
+   "精准射击"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "bad shoot": {
+  "translations": [
+   "失准射击"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "scatter": {
+  "translations": [
+   "散布"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "ammo": {
+  "translations": [
+   "弹药"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "battery": {
+  "translations": [
+   "炮兵连"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "howitzer": {
+  "translations": [
+   "榴弹炮"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "rocket artillery": {
+  "translations": [
+   "火箭炮"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "katyusha": {
+  "translations": [
+   "喀秋莎"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "terrain effects chart": {
+  "translations": [
+   "地形效果表"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "movement cost": {
+  "translations": [
+   "移动消耗"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "vehicle impulse": {
+  "translations": [
+   "作战车辆推进"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "movement impulse": {
+  "translations": [
+   "移动推进"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "fire impulse": {
+  "translations": [
+   "射击推进"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "steep slope": {
+  "translations": [
+   "陡坡"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "contour line": {
+  "translations": [
+   "等高线"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "intermediate contour": {
+  "translations": [
+   "中间等高线（虚线）"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "bridge": {
+  "translations": [
+   "桥梁"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "ford": {
+  "translations": [
+   "浅滩"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "building": {
+  "translations": [
+   "建筑"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "village": {
+  "translations": [
+   "村落"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "protective terrain": {
+  "translations": [
+   "防护地形"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "road": {
+  "translations": [
+   "道路（主路"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "bottleneck": {
+  "translations": [
+   "隘路"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "entry area": {
+  "translations": [
+   "入场区域"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "map edge": {
+  "translations": [
+   "地图边缘"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "off-map": {
+  "translations": [
+   "场外"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "on-map": {
+  "translations": [
+   "场内"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "clear terrain": {
+  "translations": [
+   "开阔地"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "forest": {
+  "translations": [
+   "森林"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "morale": {
+  "translations": [
+   "士气"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "morale check": {
+  "translations": [
+   "士气检定"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "battalion morale": {
+  "translations": [
+   "营士气"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "vehicle morale": {
+  "translations": [
+   "作战车辆士气"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "suppressed": {
+  "translations": [
+   "被压制的"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "paralyzed": {
+  "translations": [
+   "惊恐"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "dug in": {
+  "translations": [
+   "修筑工事"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "syr": {
+  "translations": [
+   "保存实力撤退"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "loss number": {
+  "translations": [
+   "损失数值"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "dead pile": {
+  "translations": [
+   "消灭堆"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "assault": {
+  "translations": [
+   "突击"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "assault combat": {
+  "translations": [
+   "突击战斗"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "overrun / overrun combat": {
+  "translations": [
+   "强行突击"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "minefield": {
+  "translations": [
+   "雷区"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "minefield breach": {
+  "translations": [
+   "扫雷"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "at roll": {
+  "translations": [
+   "AT掷骰"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "fire table": {
+  "translations": [
+   "火力表"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "column shift": {
+  "translations": [
+   "列修正"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "suppression result": {
+  "translations": [
+   "压制结果"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "consolidation": {
+  "translations": [
+   "合并"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "scenario": {
+  "translations": [
+   "想定"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "campaign game": {
+  "translations": [
+   "战役游戏"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "victory point": {
+  "translations": [
+   "胜利点"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "victory level": {
+  "translations": [
+   "胜利等级"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "major victory": {
+  "translations": [
+   "大胜"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "minor victory": {
+  "translations": [
+   "小胜"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "draw": {
+  "translations": [
+   "平局"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "victory shift": {
+  "translations": [
+   "胜利偏移"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "set up": {
+  "translations": [
+   "设置"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "reinforcement": {
+  "translations": [
+   "增援"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "replacement": {
+  "translations": [
+   "补充兵"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "order of battle": {
+  "translations": [
+   "战斗序列"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "order of arrival": {
+  "translations": [
+   "到场次序表"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "day record track": {
+  "translations": [
+   "日期记录轨"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "turn record chart": {
+  "translations": [
+   "回合记录表"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "morale chart": {
+  "translations": [
+   "士气表"
+  ],
+  "sources": [
+   "https://raw.githubusercontent.com/Pig9013/wargame-translation/main/glossary/TCS_Terminology_DB.md"
+  ]
+ },
+ "absolute weapon": {
+  "translations": [
+   "终极武器"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "acoustic intelligence": {
+  "translations": [
+   "声学情报"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "active countermeasures": {
+  "translations": [
+   "主动反措施"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "active defense": {
+  "translations": [
+   "积极防御"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "advanced airborne digital computer": {
+  "translations": [
+   "先进机载数字计算 机"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "advanced conventional munitions": {
+  "translations": [
+   "先进常规武器"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "advanced missile system": {
+  "translations": [
+   "先进导弹系统"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "advanced mono-pulse seeker": {
+  "translations": [
+   "先进单脉冲导引头"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "advanced point defense system": {
+  "translations": [
+   "先进点防御系统"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "advanced power management system": {
+  "translations": [
+   "先进电力管理系统"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "advanced range instrumentation aircraft": {
+  "translations": [
+   "高 级靶场仪器飞机"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "advanced range instrumentation ship": {
+  "translations": [
+   "高级靶场仪器船"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "advanced short-range air-to-air missile": {
+  "translations": [
+   "先进近程空对空导弹"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "aerial refueling": {
+  "translations": [
+   "空中加油(飞机)"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "aerodynamic methods of uranium enrichment": {
+  "translations": [
+   "铀浓缩的空气动力法"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "air defense alerting device": {
+  "translations": [
+   "防空预警装置"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "air defense anti-missile system": {
+  "translations": [
+   "防空反导弹系统"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "air defense artillery": {
+  "translations": [
+   "高射炮"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "air defense identification zone": {
+  "translations": [
+   "防空识别区"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "airborne alert": {
+  "translations": [
+   "空中警戒"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "airborne moving target indicator": {
+  "translations": [
+   "机载活动目标指示器"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "airborne task forces": {
+  "translations": [
+   "空降兵特遣部队"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "airborne warning and control system": {
+  "translations": [
+   "机载警报和控制系统"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "air-breathing missile": {
+  "translations": [
+   "空气喷气式导弹"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "aircraft prepared for service": {
+  "translations": [
+   "待命飞行器"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "aircraft weapon delivery system": {
+  "translations": [
+   "机载武器运载系统"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "air defense antitank system": {
+  "translations": [
+   "防空访坦克系统"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "air-launched ballistic missile": {
+  "translations": [
+   "空中发射的弹道导弹"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "air-launched cruise missile": {
+  "translations": [
+   "空中发射的巡航导弹"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "airspace coordination area": {
+  "translations": [
+   "空域协调区"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "air-to-surface aerodynamic missile": {
+  "translations": [
+   "空对地飞航式导弹"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "altitude marking radar": {
+  "translations": [
+   "高度指示雷达"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "amphibious tank": {
+  "translations": [
+   "水路两栖 (坦克 )"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "analytical photogrammetric positioning system": {
+  "translations": [
+   "摄影测量分析定位 系统"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "angle of attack": {
+  "translations": [
+   "攻击角"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "angle position indicator": {
+  "translations": [
+   "空中位置指示器"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "angular position sensor": {
+  "translations": [
+   "角度位置传感器"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "anti-armor cluster munitions": {
+  "translations": [
+   "反装甲集束弹"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "anti-ballistic missile": {
+  "translations": [
+   "反弹道导弹"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "anti-landing": {
+  "translations": [
+   "反登陆"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "anti-personnel bomb": {
+  "translations": [
+   "杀伤炸弹"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "anti-personnel grenade": {
+  "translations": [
+   "杀伤榴弹"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "anti-satellite weapons": {
+  "translations": [
+   "反卫星武器"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "anti-submarine warfare": {
+  "translations": [
+   "反潜战"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "anti-tactical ballistic missile": {
+  "translations": [
+   "反战术弹道导弹"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "approach control radar": {
+  "translations": [
+   "进场控制雷达"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "ardeer cordite tubular": {
+  "translations": [
+   "阿迪尔柯达型管状发射药"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "area denial artillery munition": {
+  "translations": [
+   "区域封锁炮弹"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "arming device": {
+  "translations": [
+   "解脱保险装置"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "armor piercing discarding sabot": {
+  "translations": [
+   "脱壳穿甲弹"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "artillery saturation rocket system": {
+  "translations": [
+   "炮兵压制火箭系 统"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "atomic demolition munitions": {
+  "translations": [
+   "原子爆破弹药"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "atomic energy detection system": {
+  "translations": [
+   "原子能探测系统"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "augmented proportional navigation": {
+  "translations": [
+   "扩充比例导航"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "auto-igniting propellant": {
+  "translations": [
+   "自动点燃推进剂"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "automatic bomb sight": {
+  "translations": [
+   "自动投弹瞄准器"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "automatic control module": {
+  "translations": [
+   "自动控制模块"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "automatic data acquisition": {
+  "translations": [
+   "自动数据采集"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "automatic inspection of data": {
+  "translations": [
+   "自动数据检测"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "autonomous marine system": {
+  "translations": [
+   "自主式海军系统"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "autonomous navigation installation": {
+  "translations": [
+   "自主式导航装置"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "autopilot flight director": {
+  "translations": [
+   "自动驾驶飞行指挥仪"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "auxiliary detonating": {
+  "translations": [
+   "辅助起炮"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "ballistic missile defense": {
+  "translations": [
+   "弹道导弹防御"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "ballistic missile early warning system": {
+  "translations": [
+   "弹道导弹预警系统"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "ballistic missile interceptor": {
+  "translations": [
+   "弹道导弹截击机"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "blast weapon": {
+  "translations": [
+   "冲击波武器"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "blue water training": {
+  "translations": [
+   "远海训练"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "boiling water reactor": {
+  "translations": [
+   "沸水反应堆"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "bomber": {
+  "translations": [
+   "轰炸机 (轻"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "command-fire mine": {
+  "translations": [
+   "遥控水雷"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "command module": {
+  "translations": [
+   "指令舱"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "electronic missile attack simulator": {
+  "translations": [
+   "导弹攻击电子模拟器"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "communications intelligence": {
+  "translations": [
+   "通讯情报"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "communications satellite": {
+  "translations": [
+   "通讯卫星"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "electronic ocean reconnaissance satellite": {
+  "translations": [
+   "电子海洋侦察卫星"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "exocet guided missile": {
+  "translations": [
+   "飞鱼导弹"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "explosive reactive armor": {
+  "translations": [
+   "爆炸反应装甲"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "f/a-18 hornet warplane fa-18": {
+  "translations": [
+   "大黄蜂战斗机"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "high-speed anti-radar missile": {
+  "translations": [
+   "高速反雷达导弹"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "hypervelocity guided missile system": {
+  "translations": [
+   "超高速导弹系统"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "maritime rights": {
+  "translations": [
+   "海洋权"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "medium-range ballistic missile": {
+  "translations": [
+   "中程弹道导弹"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "multiple independently targeted re-entry vehicle": {
+  "translations": [
+   "多弹头分导再入飞行器"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "multiple protective shelter": {
+  "translations": [
+   "多重保护壳"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "multiple reentry vehicle": {
+  "translations": [
+   "多弹头返航运载工具"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "multiple rocket launcher": {
+  "translations": [
+   "多管火箭炮"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "multiple-launcher rocket system": {
+  "translations": [
+   "多管火箭系统"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "multiple-warhead missile": {
+  "translations": [
+   "多弹头导弹"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "isolation drill": {
+  "translations": [
+   "隔离作战演练"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "anti-submarine vessel": {
+  "translations": [
+   "反潜舰"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "anti-sub torpedoe": {
+  "translations": [
+   "反潜鱼雷"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "depth charge": {
+  "translations": [
+   "深水炸弹"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "marine corp": {
+  "translations": [
+   "海军陆战队"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "special taskforce": {
+  "translations": [
+   "特种部队"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "homing torpado": {
+  "translations": [
+   "自导鱼雷"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "five principles of peaceful co-existence": {
+  "translations": [
+   "和平共处五项原则"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "general and complete disarmament": {
+  "translations": [
+   "全面彻底裁军"
+  ],
+  "sources": [
+   "http://termbox.lingosail.com/share/detail?shareId=243"
+  ]
+ },
+ "energetic materials": {
+  "translations": [
+   "含能材料",
+   "高能材料"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "military information support operations": {
+  "translations": [
+   "军事信息支援行动"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "mission-essential task": {
+  "translations": [
+   "使命基本任务"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "near-peer adversary": {
+  "translations": [
+   "近乎旗鼓相当的对手"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "organic": {
+  "translations": [
+   "有机构成",
+   "建制的"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "precision munition": {
+  "translations": [
+   "精确制导弹药"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "space domain": {
+  "translations": [
+   "太空作战领域"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "special operations joint task force": {
+  "translations": [
+   "特种作战联合特遣部队"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "brigade combat teams bct": {
+  "translations": [
+   "旅级战斗队"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "lines of communications": {
+  "translations": [
+   "通讯线"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "reconnaissance and security": {
+  "translations": [
+   "侦察与安全"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "cross-domain maneuver": {
+  "translations": [
+   "跨域机动"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "supporting units": {
+  "translations": [
+   "支持单位"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "movement corridors": {
+  "translations": [
+   "行动走廊"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "supporting areas": {
+  "translations": [
+   "支助领域"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "area security": {
+  "translations": [
+   "地区安保"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "layered protection": {
+  "translations": [
+   "分层保护"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "mobility support": {
+  "translations": [
+   "流动支助"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "physical security": {
+  "translations": [
+   "实体安全"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "supported commander": {
+  "translations": [
+   "主管指挥官"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "sustainment forces": {
+  "translations": [
+   "维持部队"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "unmanned aircraft systems": {
+  "translations": [
+   "无人驾驶飞机系统"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "area of operations": {
+  "translations": [
+   "行动区"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "command and control": {
+  "translations": [
+   "指挥与控制"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "army aviation": {
+  "translations": [
+   "陆军航空兵"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "lowest practical level": {
+  "translations": [
+   "最低特别水平"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "probe light": {
+  "translations": [
+   "探测光"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "multi-spectral sensing": {
+  "translations": [
+   "多频谱传感"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "electromagnetic response": {
+  "translations": [
+   "电磁响应"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "low form factor platform": {
+  "translations": [
+   "小型化平台"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "obscurants": {
+  "translations": [
+   "遮蔽物"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "distributed quantum sensing": {
+  "translations": [
+   "分布式量子传感"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "clock synchronization": {
+  "translations": [
+   "时钟同步"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "situational awareness": {
+  "translations": [
+   "态势感知"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "atom interferometry": {
+  "translations": [
+   "原子干涉仪"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "spin squeezing": {
+  "translations": [
+   "自旋压缩"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "decisive space": {
+  "translations": [
+   "决定性空间"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "gun-target line": {
+  "translations": [
+   "炮目线"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "extreme energy density materials": {
+  "translations": [
+   "高能量密度材料"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "advanced energetic materials": {
+  "translations": [
+   "新型含能材料"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "propellant": {
+  "translations": [
+   "推进剂"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "muzzle energy": {
+  "translations": [
+   "炮口动能"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "geometry optimization": {
+  "translations": [
+   "几何优化"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "high-rate penetration": {
+  "translations": [
+   "高速侵彻"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "projectile jump": {
+  "translations": [
+   "跳角"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "multi-domain operations": {
+  "translations": [
+   "多域作战"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "human-in-the-loop": {
+  "translations": [
+   "人在回路"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "actionable information": {
+  "translations": [
+   "可采取行动的信息"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "active flow control methodology": {
+  "translations": [
+   "主动流动控制方法"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "kalman filtering": {
+  "translations": [
+   "卡尔曼滤波"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "m&s": {
+  "translations": [
+   "建模与仿真"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "piezoelectric effect": {
+  "translations": [
+   "压电效应"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "long-rod penetrator": {
+  "translations": [
+   "长杆穿甲弹"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "human-machine interface technology": {
+  "translations": [
+   "人机界面技术"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "kill chain": {
+  "translations": [
+   "杀伤链"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "mission command": {
+  "translations": [
+   "任务指挥"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "disciplined initiative": {
+  "translations": [
+   "有纪律的主动性"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "maneuver short-range air defense": {
+  "translations": [
+   "机动近程防空"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "anti-access": {
+  "translations": [
+   "反介入"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "area denial": {
+  "translations": [
+   "区域阻绝"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "adp": {
+  "translations": [
+   "陆军条令出版物"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "army futures command": {
+  "translations": [
+   "陆军未来司令部"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "brigade combat team": {
+  "translations": [
+   "旅级战斗队"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "command post": {
+  "translations": [
+   "指挥所"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "eab": {
+  "translations": [
+   "旅战斗队以上部队",
+   "旅以上梯队"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "fm": {
+  "translations": [
+   "野战手册"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "mcdp": {
+  "translations": [
+   "海军陆战队准则出版物"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "mdo": {
+  "translations": [
+   "多域作战",
+   "多域行动"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "nco": {
+  "translations": [
+   "军士"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "stryker brigade combat team": {
+  "translations": [
+   "史崔克战斗旅"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "joint operational access concept": {
+  "translations": [
+   "联合介入作战概念"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "decentralized execution": {
+  "translations": [
+   "分散执行"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "military engagement": {
+  "translations": [
+   "军事接触"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "special operations": {
+  "translations": [
+   "特种作战"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "geographic combatant commander": {
+  "translations": [
+   "地理战斗指挥官"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "joint force commander": {
+  "translations": [
+   "联合部队指挥官"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "lsco": {
+  "translations": [
+   "大规模作战行动"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "opcon": {
+  "translations": [
+   "作战控制权"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "theater special operations command": {
+  "translations": [
+   "战区特种作战司令部"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "deep maneuver areas": {
+  "translations": [
+   "深入机动动区域"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "jim": {
+  "translations": [
+   "联合、组织间、跨国"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "bct": {
+  "translations": [
+   "旅级战斗队"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "oa": {
+  "translations": [
+   "作战区域"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "corp": {
+  "translations": [
+   "军"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "ada": {
+  "translations": [
+   "综合 ADA 系统"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "integrated fires complex": {
+  "translations": [
+   "综合火力综合体"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "deep-penetration raids": {
+  "translations": [
+   "纵深突袭"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "miso": {
+  "translations": [
+   "军事情报支援行动"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "counter-mobility": {
+  "translations": [
+   "反机动"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "military police": {
+  "translations": [
+   "宪兵"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "cbrn": {
+  "translations": [
+   "化生放核防御部队",
+   "化生放核"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "deep maneuver and deep fires area": {
+  "translations": [
+   "纵深机动和射击区域"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "pnt": {
+  "translations": [
+   "定位、导航与授时"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "satcom": {
+  "translations": [
+   "卫星通信"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "space situational awareness": {
+  "translations": [
+   "太空态势感知"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "army space forces": {
+  "translations": [
+   "太空陆战队"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "r&s": {
+  "translations": [
+   "侦察及安全",
+   "侦察监视"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "isr": {
+  "translations": [
+   "侦察、情报与监视"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "navwar": {
+  "translations": [
+   "导航战"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "compensatory control": {
+  "translations": [
+   "补偿控制"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "electronic warfare": {
+  "translations": [
+   "电子战"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "common operating environment": {
+  "translations": [
+   "通用作战环境"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "c2": {
+  "translations": [
+   "网络化和软件指挥控制"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "ems": {
+  "translations": [
+   "电磁频谱",
+   "电磁波谱"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "virtual route": {
+  "translations": [
+   "虚拟路由"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "army airspace": {
+  "translations": [
+   "陆军空域"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "wpn system": {
+  "translations": [
+   "武器系统"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "motorized rifle": {
+  "translations": [
+   "摩托化步兵"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "kornet": {
+  "translations": [
+   "“短号”"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "atgm": {
+  "translations": [
+   "反坦克制导导弹"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "saxhorn": {
+  "translations": [
+   "“萨克斯号”"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "ags-17": {
+  "translations": [
+   "AGS-17榴弹发射器"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "bmp3": {
+  "translations": [
+   "BMP3步兵战车"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "kurgan": {
+  "translations": [
+   "库尔干-25步兵战车"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "pkm": {
+  "translations": [
+   "PKM轻机枪"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "rpk": {
+  "translations": [
+   "RPK机枪"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "ak-47": {
+  "translations": [
+   "AK-47自动步枪"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "rpg": {
+  "translations": [
+   "火箭推进榴弹"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "small arms": {
+  "translations": [
+   "轻武器"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "pkt": {
+  "translations": [
+   "PKT坦克机枪"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "ags-17 plamya grenade launcher": {
+  "translations": [
+   "AGS-17榴弹发射器"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "zhitel": {
+  "translations": [
+   "（居民）自动干扰站"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "borisoglebsk-2": {
+  "translations": [
+   "鲍里索格列布斯克-2"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "infauna": {
+  "translations": [
+   "海底动物"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "rifleman radio": {
+  "translations": [
+   "单兵手持电台"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "jbc-p": {
+  "translations": [
+   "联合作战指挥平台"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "plaa": {
+  "translations": [
+   "中国人民解放军陆军"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "zbl-09 apc family": {
+  "translations": [
+   "ZBL-09步兵战车"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "qsw-06": {
+  "translations": [
+   "06式微声手枪"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "cab": {
+  "translations": [
+   "合成旅"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "tradoc": {
+  "translations": [
+   "美国陆军训练与准则司令部"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "cross-domain maneuver capability": {
+  "translations": [
+   "跨域机动能力"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "oe": {
+  "translations": [
+   "操作环境"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "ie": {
+  "translations": [
+   "信息环境"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "close combat": {
+  "translations": [
+   "近距离作战"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "a2": {
+  "translations": [
+   "反接近"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "ad": {
+  "translations": [
+   "区域封锁"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "air movement": {
+  "translations": [
+   "空运"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "air medical evacuation": {
+  "translations": [
+   "空中医疗后送"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "combat power": {
+  "translations": [
+   "作战能力"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "turbocharger": {
+  "translations": [
+   "涡轮增压机"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "ras": {
+  "translations": [
+   "机器人自主系统"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "propeller": {
+  "translations": [
+   "螺旋桨"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "gearbox": {
+  "translations": [
+   "变速箱"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "thermophotovoltaic": {
+  "translations": [
+   "热光伏"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "thermionic": {
+  "translations": [
+   "热离子"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "recuperative burner": {
+  "translations": [
+   "换热式烧嘴"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "uas": {
+  "translations": [
+   "无人机系统"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "track tension": {
+  "translations": [
+   "履带张力"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "exoskeleton": {
+  "translations": [
+   "外骨骼"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "electronic steering": {
+  "translations": [
+   "电子转向系统"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "electrolyte": {
+  "translations": [
+   "电解质"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "anode": {
+  "translations": [
+   "阳极"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "cathode": {
+  "translations": [
+   "阴极"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "aqueous electrolyte": {
+  "translations": [
+   "含水电解质"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "terramechanics": {
+  "translations": [
+   "地面力学"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "evapotranspiration": {
+  "translations": [
+   "蒸散量"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "variable gear": {
+  "translations": [
+   "变速齿轮"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "man-on-the-loop": {
+  "translations": [
+   "人在回路上"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "radio frequency": {
+  "translations": [
+   "射频"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "g-force": {
+  "translations": [
+   "重力"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "cp": {
+  "translations": [
+   "指挥所"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "fid": {
+  "translations": [
+   "外国内部防卫"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "p.o. box": {
+  "translations": [
+   "信箱"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "ramped heating": {
+  "translations": [
+   "坡形加热"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "experimental artifacts": {
+  "translations": [
+   "实验假象"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "residence time": {
+  "translations": [
+   "停留时间"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "enthalpy": {
+  "translations": [
+   "热含量",
+   "焓"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "species": {
+  "translations": [
+   "核素"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "apparent activation energy": {
+  "translations": [
+   "表观活化能"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "energetic material": {
+  "translations": [
+   "含能材料"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "cylinder test": {
+  "translations": [
+   "圆筒实验",
+   "圆筒试验"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "detonation": {
+  "translations": [
+   "爆轰"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "c-j": {
+  "translations": [
+   "查普曼-朱格特理论"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "air gap": {
+  "translations": [
+   "空气隙"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "shock initiation": {
+  "translations": [
+   "冲击起爆",
+   "冲击引爆"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "heterogeneous solid explosive": {
+  "translations": [
+   "非均质固体炸药"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "additive manufacturing": {
+  "translations": [
+   "增材制造"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "shock sensitivity": {
+  "translations": [
+   "冲击波感度",
+   "冲击感度"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "hmx": {
+  "translations": [
+   "奥克托今"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "pore collapse simulation": {
+  "translations": [
+   "孔隙塌缩模拟"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "arbitrary lagrangian eulerian finite element": {
+  "translations": [
+   "任意拉格朗日-欧拉有限元法"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "multi-physics": {
+  "translations": [
+   "多物理场"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "specific heat": {
+  "translations": [
+   "比热"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "viscosity": {
+  "translations": [
+   "粘度"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "lindemann law": {
+  "translations": [
+   "林德曼定律"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "grain": {
+  "translations": [
+   "火药柱"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "loading conditions": {
+  "translations": [
+   "装药条件"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "reaction fraction": {
+  "translations": [
+   "反应度"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "localized pressure": {
+  "translations": [
+   "局部压力"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "microstructure-aware model": {
+  "translations": [
+   "微观结构模型"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "x-ray powder diffraction": {
+  "translations": [
+   "X射线粉末衍射"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "angle dispersive": {
+  "translations": [
+   "角散"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "diamond anvil cell": {
+  "translations": [
+   "金刚石压砧"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "density functional theory": {
+  "translations": [
+   "密度泛函理论"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "phase": {
+  "translations": [
+   "相"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "structural modification": {
+  "translations": [
+   "结构修饰"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "stress relaxation": {
+  "translations": [
+   "应力松弛"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "stress-strain response": {
+  "translations": [
+   "应力应变响应"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "bragg peak": {
+  "translations": [
+   "布拉格峰"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "long-range order": {
+  "translations": [
+   "长程有序"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "lattice dynamics": {
+  "translations": [
+   "点阵动力学"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "furazan ring": {
+  "translations": [
+   "呋咱环"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "ethyl 2-chloro-2- -acetate": {
+  "translations": [
+   "氯代肟基乙酸乙酯"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "hydroximidoyl chloride": {
+  "translations": [
+   "羟亚氨酰氯"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "thf": {
+  "translations": [
+   "四氢呋喃"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "oligomer": {
+  "translations": [
+   "低聚体"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "explosophores": {
+  "translations": [
+   "爆炸官能团"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "stacking ability": {
+  "translations": [
+   "堆积能力"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "bis-isoxazole": {
+  "translations": [
+   "二异噁唑"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "substituent": {
+  "translations": [
+   "取代基"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "heat of formation": {
+  "translations": [
+   "生成热"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "impact sensitivity": {
+  "translations": [
+   "冲击感度",
+   "撞击感度"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "cook-off": {
+  "translations": [
+   "热烤"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "reactive molecular dynamics simulation": {
+  "translations": [
+   "反应分子动力学模拟"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "front": {
+  "translations": [
+   "阵面"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "photonic doppler velocimetry probe": {
+  "translations": [
+   "光子多普勒测速仪探头"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "van der waals correction": {
+  "translations": [
+   "范德华校正"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "pressure-dependence": {
+  "translations": [
+   "压力效应"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "bulk explosive": {
+  "translations": [
+   "散装炸药"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "uniform distribution": {
+  "translations": [
+   "均匀分布"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "impulse": {
+  "translations": [
+   "比冲量"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "improvised explosives": {
+  "translations": [
+   "简易炸药"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "thermal testing": {
+  "translations": [
+   "热测试"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "military explosive": {
+  "translations": [
+   "军用炸药"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "electrostatic discharge": {
+  "translations": [
+   "静电放电"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "liquid suspension": {
+  "translations": [
+   "液体悬浮液"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "immiscible liquids": {
+  "translations": [
+   "不混溶液体"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "reactive materials": {
+  "translations": [
+   "活性材料"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "precursor": {
+  "translations": [
+   "前驱体"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "round robin study": {
+  "translations": [
+   "循环研究"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "drop hammer": {
+  "translations": [
+   "落锤"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "nitrate ester explosives": {
+  "translations": [
+   "硝酸酯炸药"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "sensitivity": {
+  "translations": [
+   "感度"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "energetic molecules": {
+  "translations": [
+   "含能分子"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "petn": {
+  "translations": [
+   "季戊四醇四硝酸酯"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "substituents": {
+  "translations": [
+   "取代基"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "central atom": {
+  "translations": [
+   "中心原子"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "oxygen balance": {
+  "translations": [
+   "氧平衡"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "thermal stability": {
+  "translations": [
+   "热稳定性"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "heat capacity": {
+  "translations": [
+   "热容量"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "crystal structure": {
+  "translations": [
+   "晶体结构"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "molecular dynamics": {
+  "translations": [
+   "分子动力学"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "in-situ pressure": {
+  "translations": [
+   "原位压力"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "shock-to-detonation transitions": {
+  "translations": [
+   "冲击到引爆过渡"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "shock compression microscope": {
+  "translations": [
+   "冲击压缩显微镜"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "planar input shocks": {
+  "translations": [
+   "平面冲击"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "laser-launched flyer plates": {
+  "translations": [
+   "激光驱动飞片"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "photon doppler velocimetry": {
+  "translations": [
+   "光子多普勒测速仪"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "optical pyrometry": {
+  "translations": [
+   "光学高温测量仪"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "high-speed videography": {
+  "translations": [
+   "高速摄像仪"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "mi-crostructure": {
+  "translations": [
+   "微观结构"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "plastic-bonded explosives": {
+  "translations": [
+   "高聚物黏结炸药"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "high-throughput": {
+  "translations": [
+   "高通量"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "single-crystal explosives": {
+  "translations": [
+   "单晶体炸药"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "tri-aminotrinitrobenzene": {
+  "translations": [
+   "三氨基三硝基苯"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "blue absorption": {
+  "translations": [
+   "蓝吸附"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "octahydro": {
+  "translations": [
+   "八氢"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "von neumann spike": {
+  "translations": [
+   "冯纽曼尖锋脉冲"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "superdetonation": {
+  "translations": [
+   "超轰爆"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "kel-f": {
+  "translations": [
+   "聚三氟氯乙烯"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "2-stage light gas gun": {
+  "translations": [
+   "两阶段式轻气枪"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "polymethylmethacrylate": {
+  "translations": [
+   "聚甲基丙烯酸甲酯"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "entropy": {
+  "translations": [
+   "熵(物质系统的不能用于作功的能量的度量)"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "synchrotron radiation": {
+  "translations": [
+   "同步辐射"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "detonation front": {
+  "translations": [
+   "爆轰波阵面"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "strongly scattering material": {
+  "translations": [
+   "强散射材料"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "field of view": {
+  "translations": [
+   "视场"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "time-resolved observation": {
+  "translations": [
+   "时间分辨观察"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "transient phenomena": {
+  "translations": [
+   "瞬变现象"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "small-angle x-ray scattering": {
+  "translations": [
+   "小角X射线散射"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "glassy carbon": {
+  "translations": [
+   "玻璃碳"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "ammonium nitrate": {
+  "translations": [
+   "硝酸铵"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "drop hammer apparatus": {
+  "translations": [
+   "落锤仪"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "probability of reaction": {
+  "translations": [
+   "反应概率"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "statistical values": {
+  "translations": [
+   "统计量值"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "rdx": {
+  "translations": [
+   "黑索金炸药"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "differential scanning calorimetry": {
+  "translations": [
+   "差示扫描量热法"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "kclo3": {
+  "translations": [
+   "氯酸钾"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "kclo4": {
+  "translations": [
+   "高氯酸钾"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "dodecane": {
+  "translations": [
+   "十二烷"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "endothermic transitions": {
+  "translations": [
+   "吸热转化"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "exothermic transitions": {
+  "translations": [
+   "放热转化"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "air gaps": {
+  "translations": [
+   "气隙"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "aniline": {
+  "translations": [
+   "苯胺"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "crystal engineering": {
+  "translations": [
+   "晶体工程"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "supramolecular chemistry": {
+  "translations": [
+   "超分子化学"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "cocrystallization": {
+  "translations": [
+   "共结晶"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "x-ray diffraction studies": {
+  "translations": [
+   "X射线衍射研究"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "charge-transfer": {
+  "translations": [
+   "电荷转移"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "aromatic rings": {
+  "translations": [
+   "芳香环"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "broad absorbance peak": {
+  "translations": [
+   "宽吸收峰"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "nitrofurazan": {
+  "translations": [
+   "硝基呋喃"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "single crystal densities": {
+  "translations": [
+   "单精密度"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "heterocycles": {
+  "translations": [
+   "杂环"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "pore morphology": {
+  "translations": [
+   "孔隙形貌"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "hot spot temperature": {
+  "translations": [
+   "热点温度"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "microscale simulation": {
+  "translations": [
+   "微尺度模拟"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "eos": {
+  "translations": [
+   "状态方程"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "primitive crystal cell": {
+  "translations": [
+   "原始晶胞"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "twining features": {
+  "translations": [
+   "孪晶特征"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "lattice constant": {
+  "translations": [
+   "晶格常数"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "structural phase transitions": {
+  "translations": [
+   "结构相变"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "isobaric-isothermal atomistic molecular dynamics simulations": {
+  "translations": [
+   "等压-等温原子分子动力学模拟"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "bulk moduli": {
+  "translations": [
+   "体积模量"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "pressure derivative": {
+  "translations": [
+   "压力导数"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "ampule": {
+  "translations": [
+   "安瓿"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "turbulent combustion": {
+  "translations": [
+   "湍流燃烧"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "first order reaction": {
+  "translations": [
+   "一级反应"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "ultrafast compression": {
+  "translations": [
+   "超快压缩"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "picosecond": {
+  "translations": [
+   "皮秒"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "ultrafast time domain interferometry": {
+  "translations": [
+   "超快时域干涉测量"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "polymer": {
+  "translations": [
+   "聚合物"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "time-of-flight measurement": {
+  "translations": [
+   "飞行时间测量"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "pentaerythritol tetranitrate": {
+  "translations": [
+   "季戊四醇四硝酸酯"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "high explosives": {
+  "translations": [
+   "高能炸药"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "shear band": {
+  "translations": [
+   "剪切带"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "nanoscale": {
+  "translations": [
+   "纳米尺度"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "plastic failure": {
+  "translations": [
+   "塑性破坏"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "hydrogen bonding": {
+  "translations": [
+   "氢键"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "high-pressure equation of state": {
+  "translations": [
+   "高压状态方程"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "first-principles calculations": {
+  "translations": [
+   "第一性原理计算"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "anharmonic effect": {
+  "translations": [
+   "非谐效应"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "polymeric binder": {
+  "translations": [
+   "聚合物粘合剂"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "pentazolate salt": {
+  "translations": [
+   "五唑阴离子盐"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "octane sensitivity": {
+  "translations": [
+   "辛烷值敏感度"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "reference fuel": {
+  "translations": [
+   "标准燃料"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "gasoline surrogate": {
+  "translations": [
+   "汽油替代物"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "spark-ignition engine": {
+  "translations": [
+   "火花点火式发动机"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "knock resistance": {
+  "translations": [
+   "抗爆震性能"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "research octane number": {
+  "translations": [
+   "研究法辛烷值"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "motored octane number": {
+  "translations": [
+   "马达法辛烷值"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "primary reference fuels": {
+  "translations": [
+   "基础燃料"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "two-stage ignition behavior": {
+  "translations": [
+   "两级点火行为"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "aromatic content": {
+  "translations": [
+   "芳烃含量"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "negative temperature coefficient": {
+  "translations": [
+   "负温度系数"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "uncertainty quantification": {
+  "translations": [
+   "不确定性量化"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "fuel model": {
+  "translations": [
+   "可燃物模型"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "monte carlo simulations": {
+  "translations": [
+   "蒙特卡洛模拟"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "forward propagation": {
+  "translations": [
+   "前向传播"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "combustion regime": {
+  "translations": [
+   "燃烧状态"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "rate constants": {
+  "translations": [
+   "速率常数"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "turbomachinery": {
+  "translations": [
+   "涡轮机械"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "laminar burning velocity": {
+  "translations": [
+   "层流燃烧速度"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "flame dynamics": {
+  "translations": [
+   "火焰动力学"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "cooperative fuel research": {
+  "translations": [
+   "合作燃料研究"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "flow reactors": {
+  "translations": [
+   "流动反应器"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "feed forward neural network": {
+  "translations": [
+   "前馈神经网络"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "gas chromatography": {
+  "translations": [
+   "气相色谱法(GC)"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "mole fraction profiles": {
+  "translations": [
+   "摩尔分数"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "ab initio": {
+  "translations": [
+   "从头开始"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "potential energy surfaces": {
+  "translations": [
+   "势能面"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "negative temperature coefficient behavior": {
+  "translations": [
+   "负温度系数特性"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "h-abstraction": {
+  "translations": [
+   "攫氢反应"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "diffusion flames": {
+  "translations": [
+   "扩散火焰"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "thermal structure": {
+  "translations": [
+   "热结构"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "oh": {
+  "translations": [
+   "烃基"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "water carrying capacity": {
+  "translations": [
+   "水资源承载力"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "combustion engine": {
+  "translations": [
+   "燃烧机"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "shock tubes": {
+  "translations": [
+   "激波管"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "constant-volume": {
+  "translations": [
+   "恒容"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "lean fuel": {
+  "translations": [
+   "贫油"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "naturally aspirated": {
+  "translations": [
+   "自然吸气"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "bottom dead center": {
+  "translations": [
+   "下死点"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "top dead center": {
+  "translations": [
+   "上死点"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "crank angle degrees": {
+  "translations": [
+   "曲轴转角"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "antagonistic effect": {
+  "translations": [
+   "拮抗效应"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "radical initiator": {
+  "translations": [
+   "自由基引发剂"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "abstraction reaction": {
+  "translations": [
+   "夺取反应"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "equivalence ratio": {
+  "translations": [
+   "当量比"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "boundary layers": {
+  "translations": [
+   "边界层"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "cfd simulations": {
+  "translations": [
+   "计算流体力学模拟"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "engine pressures": {
+  "translations": [
+   "发动机爆燃压力"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "repetitive extinction and ignition": {
+  "translations": [
+   "反复熄燃火焰"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "temperature gradient": {
+  "translations": [
+   "温度梯度"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "elevated pressure": {
+  "translations": [
+   "加压"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "molecular dissociation": {
+  "translations": [
+   "分子分解"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "turbulent buoyant": {
+  "translations": [
+   "湍流力"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "spectral radiant intensity": {
+  "translations": [
+   "光谱辐照强度(Iλ)"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ },
+ "radiation heat transfer": {
+  "translations": [
+   "辐射换热"
+  ],
+  "sources": [
+   "http://www.rfanyi.com/index.php?a=show&c=index&catid=166&id=1318&m=content"
+  ]
+ }
+}

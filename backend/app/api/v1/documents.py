@@ -77,6 +77,8 @@ async def import_document( # 调用 import_document：执行对应业务步骤
     title: str | None = Form(default=None),  # 设定 标题：标题
     auto_confirm_profile: bool = Form(default=True),  # 上传后是否自动确认达标画像
     auto_pipeline: bool = Form(default=True),  # 上传后是否自动执行全链路加工（默认开启）
+    translate_first: bool = Form(default=False),  # 是否先用真实模型译成中文再对齐抽取
+    translate_limit: int = Form(default=200),  # 译文先行段落上限
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),  # 设定 幂等键：别名
     db: Session = Depends(get_db),  # 设定 db: Session：依赖注入
     user: CurrentUser = Depends(require_role_at_least("engineer")), # 接口入参 user，由调用方按契约传入
@@ -94,6 +96,7 @@ async def import_document( # 调用 import_document：执行对应业务步骤
         result["pipeline"] = ingest_pipeline_service.run_for_document(  # 执行全链路编排
             db, document_id=result["document_id"], version_id=result["version_id"],  # 文档与版本
             user_id=user.id, user_name=user.username, max_clearance=user.max_clearance,  # 操作人与权限
+            translate_first=translate_first, translate_limit=translate_limit,  # 译文先行策略
         )  # 写入加工结果
     return ok(ImportResult(**result).model_dump(by_alias=True))  # 返回结果，作为本步骤输出
 
@@ -261,6 +264,8 @@ def extract_profile(  # 从原文补抽画像并回填管理属性
 def run_ingest_pipeline(  # 对已导入文档补做或重做全链路加工
     document_id: int,  # 处理文档归属
     version_id: int | None = None,  # 可选指定版本，默认最新版本
+    translate_first: bool = False,  # 是否先用真实翻译模型生成段落译文再加工
+    translate_limit: int = 200,  # 译文先行时的段落上限，控制导入耗时
     db: Session = Depends(get_db),  # 依赖注入数据库会话
     user: CurrentUser = Depends(require_role_at_least("engineer")),  # 工程及以上角色
 ):
@@ -268,6 +273,7 @@ def run_ingest_pipeline(  # 对已导入文档补做或重做全链路加工
     return ok(ingest_pipeline_service.run_for_document(  # 执行全链路编排
         db, document_id=document_id, version_id=version_id,  # 文档与版本
         user_id=user.id, user_name=user.username, max_clearance=user.max_clearance,  # 操作人与权限
+        translate_first=translate_first, translate_limit=translate_limit,  # 译文先行策略
     ))  # 返回结果
 
 

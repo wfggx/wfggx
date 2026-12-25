@@ -56,7 +56,7 @@ class Settings(BaseSettings):  # 定义类 Settings：承载领域数据结构�
     llm_base_url: str = "" # 接口入参 llm_base_url，由调用方按契约传入
     llm_api_key: str = "" # 接口入参 llm_api_key，由调用方按契约传入
     llm_model: str = "" # 接口入参 llm_model，由调用方按契约传入
-    ollama_base_url: str = "http://127.0.0.1:11434" # 接口入参 ollama_base_url，由调用方按契约传入
+    ollama_base_url: str = "http://127.0.0.1:11434/v1" # 接口入参 ollama_base_url，默认指向 OpenAI 兼容端点
     ollama_model: str = "qwen2.5:1.5b" # 接口入参 ollama_model，由调用方按契约传入
     circuit_failure_threshold: int = 3 # 接口入参 circuit_failure_threshold，由调用方按契约传入
     circuit_cooldown_seconds: int = 600 # 接口入参 circuit_cooldown_seconds，由调用方按契约传入

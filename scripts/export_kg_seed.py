@@ -28,7 +28,7 @@ TABLES = [
     "paragraph", "evidence",  # 段落与证据（仅保留被证据引用的段落定位）
     "ontology_node", "ontology_edge",  # 本体
     "domain_ontology_task", "domain_task_element",  # 领域本体任务
-    "standard_term", "standard_term_alias",  # 标准术语集
+    "standard_term", "standard_term_alias", "term_translation_candidate",  # 标准术语集与译名候选
     "term", "term_alt_label", "term_see_also", "term_ontology_link", "term_alignment_candidate",  # 运行术语库
     "extraction_job", "review_decision",  # 抽取任务与复核结论
     "instance", "instance_evidence", "instance_node_link", "instance_view",  # 实例与归属

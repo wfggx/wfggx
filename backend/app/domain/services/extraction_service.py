@@ -16,7 +16,9 @@ from sqlalchemy import text  # 引入 sqlalchemy：提供本模块所需的基�
 from sqlalchemy.orm import Session  # 引入 sqlalchemy.orm：提供本模块所需的基础能力
 
 from app.core.errors import BadRequestError  # 引入 app.core.errors：提供本模块所需的基础能力
-from app.domain.services import audit_service, domain_ontology_service, standard_terminology_service  # 引入 app.domain.services：标准术语主数据服务、领域本体服务、审计服务
+from app.domain.services import (  # 引入 app.domain.services：标准术语主数据服务、领域本体服务、审计服务
+    audit_service, domain_ontology_service, reading_text_service, standard_terminology_service,  # 阅读文本服务支撑译文先行
+)
 from app.domain.services.validator import ValidationContext, validate_candidate  # 引入 app.domain.services.validator：提供本模块所需的基础能力
 from app.infrastructure.ai.provider import DegradedProvider  # 引入 app.infrastructure.ai.provider：提供本模块所需的基础能力
 from app.infrastructure.ai.prompts import CANDIDATE_SCHEMA, render_extraction_system  # 引入 app.infrastructure.ai.prompts：提供本模块所需的基础能力
@@ -61,7 +63,8 @@ def _build_context(db: Session) -> ValidationContext: # 调用 _build_context：
 
 
 def create_job(db: Session, *, document_id: int, version_id: int, idempotency_key: str,  # 定义 create_job：幂等键、文档归属、版本归属
-               user_id: int, user_name: str, ontology_scope: dict | None = None) -> dict:  # 设定 操作人名称、操作人标识：操作人名称、操作人标识
+               user_id: int, user_name: str, ontology_scope: dict | None = None,  # 设定 操作人名称、操作人标识、本体范围
+               prefer_zh: bool = False) -> dict:  # 译文先行：中文译文参与语义扫描
     """段5-6：创建并执行抽取任务（幂等）。"""
     # 画像确认门禁
     profile = document_repo.get_profile(db, version_id)
@@ -76,7 +79,7 @@ def create_job(db: Session, *, document_id: int, version_id: int, idempotency_ke
     if existing:  # 条件判定：existing:，命中后进入对应处理分支
         return existing # 返回当前计算或渲染结果
 
-    paragraphs, _ = document_repo.list_paragraphs(db, version_id, None, 10000, 0)  # 设定 paragraphs, _：文档仓储、版本归属
+    paragraphs = reading_text_service.effective_paragraphs(db, version_id, prefer_zh=prefer_zh)  # 按译文先行策略取语义扫描段落
     if not paragraphs:  # 条件判定：not paragraphs:，命中后进入对应处理分支
         raise BadRequestError("无可抽取段落，请先解析分段")  # 抛出异常：BadRequestError("无可抽取段落，请先解析分段")，中止当前流程并向上层传播
 
@@ -175,7 +178,8 @@ def create_job(db: Session, *, document_id: int, version_id: int, idempotency_ke
             failed += 1 # 传入 failed + 参数
             logging.getLogger(__name__).warning("段落 %s 抽取失败: %s", p["id"], exc) # 调用 warning：执行对应业务步骤
 
-    progress = {"total": len(paragraphs), "done": done, "failed": failed, "conforms": conform_count}  # 设定 progress：七要素合规校验、总条数
+    progress = {"total": len(paragraphs), "done": done, "failed": failed, "conforms": conform_count,
+                "preferZh": prefer_zh}  # 设定 progress：七要素合规校验、总条数、译文先行标记
     channel_used = sorted(channels)[0] if channels else "rule"  # 设定 channel_used：规则通道
     extraction_repo.update_job(  # 处理抽取仓储
         db, job["id"], status="done", channel_used=channel_used,  # 设定 状态：状态

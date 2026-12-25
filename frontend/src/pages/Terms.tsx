@@ -32,7 +32,11 @@ export default function Terms() {
   // 组件状态：状态变化触发界面重绘
   const [selected, setSelected] = useState<Set<number>>(new Set())
   // 组件状态：标准、组件状态，状态变化触发界面重绘
-  const [tab, setTab] = useState<'foundation' | 'terms' | 'candidates' | 'ontology' | 'standard'>('foundation')
+  const [tab, setTab] = useState<'foundation' | 'terms' | 'candidates' | 'ontology' | 'standard' | 'translations'>('foundation')
+  // 组件状态：候选译名复核状态与分页
+  const [trStatus, setTrStatus] = useState('draft')
+  const [trPage, setTrPage] = useState(1)
+  const [trBusy, setTrBusy] = useState(false)
   // 组件状态：状态变化触发界面重绘
   const [relFilter, setRelFilter] = useState('')
   // 组件状态：状态变化触发界面重绘
@@ -116,6 +120,37 @@ export default function Terms() {
     // 处理[tab, stdPage, stdLimit, stdType, search]
     [tab, stdPage, stdLimit, stdType, search]
   )
+
+  // 异步加载数据：中文候选译名复核队列
+  const translations = useAsync(
+    () => tab === 'translations'
+      ? standardTermApi.translationCandidates({ status: trStatus, page: trPage, limit: 30 })
+      : Promise.resolve({ items: [] as Record<string, unknown>[], total: 0, page: 1, limit: 30, counts: {} as Record<string, number> }),
+    [tab, trStatus, trPage]
+  )
+
+  // 定义处理逻辑：人工复核候选译名，批准后回写标准术语并回填实例
+  async function decideTranslation(id: number, decision: 'approved' | 'rejected') {
+    try {
+      setTrBusy(true)
+      const r = await standardTermApi.decideTranslation(id, decision)
+      toast(`${decision === 'approved' ? '已批准并同步' : '已拒绝'}：${r.candidateZh || ''}${r.instanceLabelsBackfilled ? `，回填实例 ${r.instanceLabelsBackfilled} 条` : ''}`, 'success')
+      translations.reload()
+      stdTerms.reload()
+    } catch (e: any) { toast(e?.message || '复核失败', 'error') }
+    finally { setTrBusy(false) }
+  }
+
+  // 定义处理逻辑：调用真实 Ollama 模型批量生成候选译名
+  async function generateTranslations() {
+    try {
+      setTrBusy(true)
+      const r = await standardTermApi.generateTranslations(50)
+      toast(`真实模型翻译完成：处理 ${r.scanned ?? 0} 条，入队 ${r.inserted ?? 0} 条`, 'success')
+      translations.reload()
+    } catch (e: any) { toast(e?.message || '译名生成失败', 'error') }
+    finally { setTrBusy(false) }
+  }
 
   // 声明 数据条目：数据条目
   const items = terms.data?.items || []
@@ -238,6 +273,8 @@ export default function Terms() {
           <button className={`tab ${tab === 'foundation' ? 'active' : ''}`} onClick={() => setTab('foundation')}><Orbit size={14} /> 基础本体图谱</button>
           {/* 定义处理逻辑：标准，封装可复用行为 */}
           <button className={`tab ${tab === 'standard' ? 'active' : ''}`} onClick={() => { setTab('standard'); setStdPage(1) }}><BookMarked size={14} /> 标准术语集</button>
+          {/* 界面元素 button：中文译名候选复核入口 */}
+          <button className={`tab ${tab === 'translations' ? 'active' : ''}`} onClick={() => { setTab('translations'); setTrPage(1) }}><ShieldCheck size={14} /> 译名复核</button>
           {/* 界面元素 button：承载页面结构与交互控件 */}
           <button className={`tab ${tab === 'terms' ? 'active' : ''}`} onClick={() => setTab('terms')}><BookMarked size={14} /> 术语库</button>
           {/* 界面元素 button：承载页面结构与交互控件 */}
@@ -502,7 +539,51 @@ export default function Terms() {
           </div>
         {/* 处理</> */}
         </>
-      // 处理) : tab !== 'ontology' ? (
+      ) : tab === 'translations' ? (
+        // 真实模型候选译名复核：机器译名不直接覆盖权威主名
+        <div className="card">
+          <div className="card-title spread">
+            <span><ShieldCheck size={14} style={{ verticalAlign: 'middle' }} /> 中文译名复核（待复核 {Number(translations.data?.counts?.draft || 0)} / 已批准 {Number(translations.data?.counts?.approved || 0)} / 已拒绝 {Number(translations.data?.counts?.rejected || 0)}）</span>
+            <div className="row" style={{ gap: 8 }}>
+              <select className="input" style={{ width: 130 }} value={trStatus} onChange={e => { setTrStatus(e.target.value); setTrPage(1) }}>
+                <option value="draft">待复核</option>
+                <option value="approved">已批准</option>
+                <option value="rejected">已拒绝</option>
+                <option value="">全部</option>
+              </select>
+              <button className="btn btn-sm" disabled={trBusy} onClick={generateTranslations}><RefreshCw size={13} /> 生成 50 条候选</button>
+            </div>
+          </div>
+          <div className="text-sm text-muted" style={{ marginBottom: 10 }}>
+            真实 Ollama 模型逐批生成候选译名，保留模型与来源留痕；<span className="mono">批准</span> 后才回写标准术语中文主名、同步运行术语库并回填实例中文标签，原文与证据锚点始终不变。
+          </div>
+          {translations.loading ? <Loading /> : translations.error ? <ErrorBox message={translations.error} onRetry={translations.reload} /> :
+            (translations.data?.items || []).length === 0 ? <Empty text="当前状态无候选译名，可点击「生成 50 条候选」" /> : (
+              <>
+                <div style={{ maxHeight: 560, overflow: 'auto' }}>
+                  <table className="data-table">
+                    <thead><tr><th>编码</th><th>英文标准名</th><th>候选中文译名</th><th>通道 / 模型</th><th>状态</th><th>复核</th></tr></thead>
+                    <tbody>{(translations.data?.items || []).map(c => (
+                      <tr key={String(c.id)}>
+                        <td className="mono text-xs">{String(c.term_code)}</td>
+                        <td>{String(c.canonical_en)}</td>
+                        <td><b>{String(c.candidate_zh)}</b></td>
+                        <td className="text-xs text-muted">{String(c.channel)} / {String(c.model || '—')}</td>
+                        <td><span className={`badge ${c.status === 'approved' ? 'badge-ok' : c.status === 'rejected' ? 'badge-info' : 'badge-warn'}`}>{String(c.status)}</span></td>
+                        <td>{c.status === 'draft' ? (
+                          <div className="row" style={{ gap: 6 }}>
+                            <button className="btn btn-sm btn-primary" disabled={trBusy} onClick={() => decideTranslation(Number(c.id), 'approved')}>批准</button>
+                            <button className="btn btn-sm" disabled={trBusy} onClick={() => decideTranslation(Number(c.id), 'rejected')}>拒绝</button>
+                          </div>
+                        ) : <span className="text-xs text-muted">{String(c.reviewed_at || '—')}</span>}</td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </div>
+                <Pagination total={translations.data?.total} page={trPage} limit={30} onPage={setTrPage} onLimit={() => undefined} />
+              </>
+            )}
+        </div>
       ) : tab !== 'ontology' ? (
         // 处理<>
         <>

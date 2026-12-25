@@ -45,7 +45,7 @@ def main() -> int:  # 执行环境初始化并返回进程退出码
         changed = True  # 标记配置已变更
     values.setdefault("ENV", "production")  # 默认生产环境
     values.setdefault("SERVE_FRONTEND", "1")  # 默认单端口同源托管
-    values.setdefault("LLM_MODE", "rule")  # 默认离线规则通道，保障零外部依赖
+    values.setdefault("LLM_MODE", "ollama")  # 默认优先本机 Ollama，不可用时自动降级到规则通道
     values.setdefault("MAX_CLEARANCE_LEVEL", "3")  # 默认密级上限
 
     if created or changed:  # 仅在必要时写盘

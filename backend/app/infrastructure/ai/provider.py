@@ -102,6 +102,8 @@ class _HttpProvider:  # 定义类 _HttpProvider：承载领域数据结构与行
     def __init__(self, channel: str, base_url: str, api_key: str, model: str) -> None:  # 定义 __init__：模型
         self.channel = channel # 传入 self.channel 参数
         self.base_url = base_url.rstrip("/") # 调用 rstrip：执行对应业务步骤
+        if channel == "ollama" and not self.base_url.endswith("/v1"):  # Ollama OpenAI 兼容端点需 /v1 前缀
+            self.base_url += "/v1"  # 自动补齐，避免 404 触发熔断
         self.api_key = api_key # 传入 self.api_key 参数
         self.model = model  # 接收模型入参，供本步骤按该维度处理
 

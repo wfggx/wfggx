@@ -77,7 +77,7 @@ export const documentsApi = {
     // 调用后端接口：请求参数、后端接口客户端，获取或写入真实数据
     api.get<Paged<Paragraph>>(`/documents/${id}/paragraphs`, params),
   // 定义处理逻辑：密级、标题，封装可复用行为
-  importFile: (file: File, title: string, classification: number, docNo?: string, autoConfirmProfile = true, autoPipeline = true) => {
+  importFile: (file: File, title: string, classification: number, docNo?: string, autoConfirmProfile = true, autoPipeline = true, translateFirst = false) => {
     // 声明 form：保存当前计算或界面状态
     const form = new FormData()
     // 处理form.append('file', file)
@@ -90,6 +90,8 @@ export const documentsApi = {
     form.append('auto_confirm_profile', String(autoConfirmProfile))
     // 上传后自动执行全链路加工（解析/对齐/抽取/实例/关系）
     form.append('auto_pipeline', String(autoPipeline))
+    // 是否先用真实翻译模型译成中文再做对齐与抽取
+    form.append('translate_first', String(translateFirst))
     // 条件分支：if (docNo) form.append('docNo', docNo)，按判定结果选择执行路径
     if (docNo) form.append('docNo', docNo)
     // 返回return upload<ImportResult>('/documents', form)，交付给调用方或渲染层
@@ -258,6 +260,15 @@ export const standardTermApi = {
   relations: () => api.get<{ items: Record<string, unknown>; total: number }>('/standard-terminology/relations'),
   // 处理标准、HTTP 请求封装、请求体
   rebuild: () => request<Record<string, unknown>>('/standard-terminology/rebuild', { method: 'POST', body: {} }),
+  // 查询中文候选译名复核队列
+  translationCandidates: (params?: Record<string, string | number>) =>
+    api.get<Paged<Record<string, unknown>> & { counts: Record<string, number> }>('/standard-terminology/translation-candidates', params),
+  // 调用真实翻译模型批量生成候选译名（仅入 draft 队列）
+  generateTranslations: (limit = 50) =>
+    request<Record<string, unknown>>(`/standard-terminology/translation-candidates/generate?limit=${limit}`, { method: 'POST', body: {} }),
+  // 人工批准或拒绝候选译名
+  decideTranslation: (id: number, decision: 'approved' | 'rejected') =>
+    request<Record<string, unknown>>(`/standard-terminology/translation-candidates/${id}/decide?decision=${decision}`, { method: 'POST', body: {} }),
 }
 
 /** 术语定向抽取（保存进知识实例） */

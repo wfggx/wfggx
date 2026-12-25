@@ -27,6 +27,7 @@ from app.domain.services import (  # 复用既有领域服务，避免重复实�
     document_service,  # 文档与画像服务
     extraction_service,  # 基于领域本体的要素抽取服务
     instance_relation_service,  # 真实实例关系服务
+    translation_service,  # 真实翻译通道服务（ollama/cloud/rule 三级降级）
     view_coverage_service,  # 视图真实关系挂接服务
 )
 from app.infrastructure.repositories import document_repo  # 文档仓储
@@ -69,7 +70,8 @@ def _ensure_confirmed_profile(db: Session, *, document_id: int, version_id: int,
 
 def run_for_document(db: Session, *, document_id: int, version_id: int | None = None,
                      user_id: int, user_name: str, max_clearance: int,
-                     ontology_scope: dict | None = None) -> dict:
+                     ontology_scope: dict | None = None,
+                     translate_first: bool = False, translate_limit: int = 30) -> dict:
     """一键执行导入后全链路加工，返回每步真实统计与最终状态。"""
     ver = _latest_version(db, document_id) if version_id is None else document_repo.get_version(db, version_id)
     if not ver or ver["document_id"] != document_id:  # 版本归属校验
@@ -100,21 +102,43 @@ def run_for_document(db: Session, *, document_id: int, version_id: int | None = 
     steps["parse"] = {"paragraphCount": parsed.get("paragraphCount", _paragraph_count(db, vid)),
                       "idempotent": parsed.get("idempotent", False)}  # 记录段落统计
 
+    # 步骤2.5：可选「先译后抽」——真实模型生成段落译文，原文证据锚点始终保留
+    prefer_zh = False  # 默认按原文证据扫描
+    if translate_first:  # 用户显式开启译文先行
+        cap = max(1, min(int(translate_limit), 300))  # 单文档译文上限，避免异常长文阻塞
+        tr = translation_service.generate(  # 调用三级降级翻译链
+            db, document_id=document_id, version_id=vid,  # 文档与版本
+            target_lang="zh", method="auto",  # 自动选择 ollama/cloud，规则仅兜底
+            limit=cap,  # 限量控制导入耗时
+            user_id=user_id, user_name=user_name,  # 操作人
+        )  # 取得真实翻译通道统计
+        prefer_zh = str(tr.get("channel") or "") in ("ollama", "cloud")  # 仅真实模型译文用于中文对齐
+        steps["translation"] = {k: tr.get(k) for k in ("generated", "channel", "avgConfidence", "model")}
+        steps["translation"]["preferZh"] = prefer_zh  # 明确是否真正按中文译文抽取
+        if not prefer_zh:  # 无真实模型时如实说明，不把规则伪译文当中文主链路
+            steps["translation"]["reason"] = "未接入真实翻译模型，维持原文证据链路"
+    else:  # 默认保留原文证据链路，不阻塞导入
+        steps["translation"] = {"enabled": False, "reason": "默认原文证据锚定；可在文档管理生成 AI 译文或在全链路开启先译后抽"}  # 明确说明
+
+    mode_tag = ":zh" if prefer_zh else ""  # 译文先行使用独立幂等键，避免复用原文结果
     # 步骤3：术语对齐（严格基于标准术语集与运行术语库）
     aligned = alignment_service.analyze(  # 调用术语对齐
         db, document_id=document_id,  # 文档编号
-        idempotency_key=f"pipeline:align:v{vid}",  # 确定性幂等键
+        idempotency_key=f"pipeline:align:v{vid}{mode_tag}",  # 确定性幂等键
         user_id=user_id, user_name=user_name,  # 操作人
+        prefer_zh=prefer_zh,  # 采用可信中文译文扫描
     )  # 取得对齐统计
     steps["alignment"] = {"candidates": aligned.get("total", 0),
-                          "termDictSize": aligned.get("term_dict_size", 0)}  # 记录对齐统计
+                          "termDictSize": aligned.get("term_dict_size", 0),
+                          "preferZh": prefer_zh}  # 记录对齐统计
 
     # 步骤4：依据领域本体执行通用要素抽取
     job = extraction_service.create_job(  # 创建并执行抽取任务
         db, document_id=document_id, version_id=vid,  # 文档与版本
-        idempotency_key=f"pipeline:extract:v{vid}",  # 确定性幂等键
+        idempotency_key=f"pipeline:extract:v{vid}{mode_tag}",  # 确定性幂等键
         user_id=user_id, user_name=user_name,  # 操作人
         ontology_scope=ontology_scope,  # 可选的本体范围过滤
+        prefer_zh=prefer_zh,  # 采用可信中文译文扫描
     )  # 取得抽取任务
     progress = json.loads(job.get("progress_json") or "{}")  # 解析抽取任务真实进度
     steps["extraction"] = {"jobId": job["id"], "channel": job.get("channel_used"),
