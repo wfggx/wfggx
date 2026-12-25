@@ -1,5 +1,7 @@
 // 模块依赖：副作用钩子、组件状态、记忆化计算、可变引用，供本文件使用
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+// 模块依赖：M41 支持从条令知识条目按实例编号跳转定位
+import { useSearchParams } from 'react-router-dom'
 // 模块依赖：import { Network, Filter, Maximize2, RotateCcw, Pencil } fro，供本文件使用
 import { Network, Filter, Maximize2, RotateCcw, Pencil } from 'lucide-react'
 // 模块依赖：异步提交按钮、异步数据加载、消息提示、页面标题栏、错误提示框，供本文件使用
@@ -27,6 +29,9 @@ import NodeEditPanel from '@/components/graphNode/NodeEditPanel'
 export default function Graph({ embedded = false }: { embedded?: boolean }) {
   // 声明 轻提示：消息提示、轻提示
   const toast = useToast()
+  // M41：读取条令知识页面传入的实例编号，自动定位对应节点
+  const [searchParams] = useSearchParams()
+  const queryInstance = searchParams.get('instance')
   // 观察口径：默认实例聚焦，避免全量 9000+ 节点一次加载导致无法阅读
   const [focus, setFocus] = useState<'instance' | 'ontology' | 'term' | 'full'>('instance')
   // 组件状态：领域来源，状态变化触发界面重绘
@@ -170,6 +175,12 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
   }, [nodes])
   // 声明 selectedNode：保存当前计算或界面状态
   const selectedNode = selected ? nodeById[selected] : null
+
+  // M41：从条令规定下钻到语义网实例节点时，自动选中并展开链路
+  useEffect(() => {
+    // 条件分支：存在实例编号且节点已加载，按判定结果选择执行路径
+    if (queryInstance && nodeById[`i:${queryInstance}`]) setSelected(`i:${queryInstance}`)
+  }, [queryInstance, nodeById])
 
   // 定义处理逻辑：副作用钩子，封装可复用行为
   useEffect(() => {

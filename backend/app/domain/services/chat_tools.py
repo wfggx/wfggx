@@ -15,6 +15,7 @@ from sqlalchemy import text as sql  # 引入 sqlalchemy：提供本模块所需�
 from sqlalchemy.orm import Session  # 引入 sqlalchemy.orm：提供本模块所需的基础能力
 
 from app.domain.services import chat_precision as cp  # 精准检索增强
+from app.domain.services import doctrine_statement_service as dss  # M41：规定级条令知识条目检索
 from app.infrastructure.repositories import graph_repo, instance_repo, term_repo, view_repo  # 引入 app.infrastructure.repositories：知识实例仓储
 
 # 意图 → 中文名
@@ -22,6 +23,7 @@ INTENT_LABELS = {
     "term": "术语查询", "instance": "知识实例", "link": "链路关系",  # 处理知识实例、运行术语库
     "evidence": "证据溯源", "view": "视图模型", "recommend": "场景推荐",  # 处理证据锚点、视图
     "stats": "数据统计", "general": "知识问答", "document": "条令档案",  # 意图中文名
+    "statement": "条令规定",  # M41：规定级知识条目
 }
 
 # 场景上下文：页面 → 相关工具
@@ -38,6 +40,11 @@ PAGE_HINTS = {
 def detect_intent(message: str, context: dict | None = None) -> str: # 调用 detect_intent：执行对应业务步骤
     """规则优先的意图识别（确定性、零延迟、可测试）。"""
     m = (message or "").strip() # 调用 strip：执行对应业务步骤
+    # M41：规定级条令知识优先——"装备执行什么任务、遵循什么规则、在什么环境下达成什么效果"
+    if re.search(r"(遵循|遵守|执行什么任务|遂行什么任务|什么规则|什么原则|什么约束|"
+                 r"什么环境|什么条件|达成什么效果|达到什么效果|实现什么效果|"
+                 r"条令规定|规定.*如何|如何执行|应当如何|必须如何|需要遵循)", m):
+        return "statement"  # 规定级条目检索
     # 指定条令或视图优先路由到对应精准工具，避免被全局统计抢先拦截
     if cp.find_doc_no(m) and re.search(r"(画像|文号|生效|发布|多少|统计|覆盖|实例|关系|有哪些|档案|内容)", m):  # 条令维度
         return "document"  # 条令档案工具
@@ -230,7 +237,33 @@ def query_recommend(db: Session, q: str, mc: int, context: dict | None = None) -
             "citations": cites[:6], "text": text, "detail": results} # 映射 citations → cites[:6], "text": text, "detail": results，用于筛选与中文展示
 
 
+def query_statements(db: Session, message: str, mc: int,  # M41：规定级条令知识检索工具
+                     context: dict | None = None) -> dict:
+    """把条令知识条目转换为对话助手可用的统一事实结构。"""
+    res = dss.query_from_question(db, message, max_clearance=mc, limit=6)  # 五槽解析与检索
+    items, citations, lines = [], [], []  # 初始化事实、引用与确定性文本
+    for s in res["items"]:  # 遍历真实规定条目
+        doc = s.get("docNo") or s.get("documentTitle") or "条令"  # 文号或标题
+        page = s.get("pageNo")  # 页码
+        head = f"{doc} P{page}" if page else str(doc)  # 出处标签
+        slots = [f"{k}={s[k]}" for k in ("subject", "task", "rule", "condition", "effect") if s.get(k)]  # 非空槽位
+        text = "；".join(f"{dss.SLOT_LABELS[k]}：{s[k]}" for k in ("subject", "task", "rule", "condition", "effect") if s.get(k))  # 五槽中文表述
+        items.append({"id": s["id"], "label": head, "text": text,  # 事实项
+                      "meta": {"doc": head, "page": page, "label": head},  # 出处元数据
+                      "statement": s})  # 完整条目 DTO
+        citations.append(_cite("statement", s["id"], f"{head} 条令规定", "/statements"))  # 可跳转引用
+        lines.append(f"· {head}：{text}（原文：{s['statementText'][:120]}）")  # 确定性回显
+    prefix = "【条令规定】按五槽解析，逐条列出真实条令规定："  # 前缀
+    if not items:  # 空态诚实告知
+        prefix = "【条令规定】未在真实条令条目中检索到匹配的规定，可以换用装备、任务或文号再查。"  # 明确空态
+    return {"type": "statement", "title": "条令规定", "items": items,  # 统一工具结构
+            "total": res["total"], "citations": citations[:6],  # 总数与引用
+            "text": "\n".join([prefix, *lines]), "parsed": res["parsed"],  # 确定性文本与解析条件
+            "relaxed": res["relaxed"]}  # 是否放宽检索
+
+
 TOOL_DISPATCH = { # 定义模块级常量 TOOL_DISPATCH，约束处理边界
+    "statement": lambda db, q, mc, ctx: query_statements(db, q, mc, ctx),  # M41：规定级条目
     "term": lambda db, q, mc, ctx: query_terms(db, re.sub(r"^(术语|概念|词条|简称|缩写)\s*", "", extract_query(q)), mc),  # 清洗术语问句前缀
     "instance": lambda db, q, mc, ctx: query_instances(db, extract_query(q), mc, ctx),  # 处理知识实例
     "link": lambda db, q, mc, ctx: query_link(db, q, mc, ctx), # 映射 link → lambda db, q, mc, ctx: query_link(db, q, mc, ctx)，用于筛选与中文展示

@@ -58,7 +58,8 @@ def _doc_row(db: Session, doc_no: str, mc: int) -> dict | None:  # 查询条令�
         "  WHERE document_id=d.id ORDER BY version_no DESC, id DESC LIMIT 1) "  # 版本排序
         "LEFT JOIN doctrine_profile p ON p.version_id=v.id "  # 画像表
         "WHERE UPPER(d.doc_no)=:dn AND d.deleted_at IS NULL AND d.classification<=:mc "  # 文号与权限过滤
-        "ORDER BY d.id DESC LIMIT 1"  # 同文号时优先最近导入的真实文档
+        "ORDER BY (SELECT COUNT(*) FROM instance i JOIN document_version iv ON iv.id=i.version_id "  # 同文号时优先已有真实实例的正式文档
+        "  WHERE iv.document_id=d.id AND i.deleted_at IS NULL) DESC, d.id DESC LIMIT 1"
     ), {"dn": doc_no, "mc": mc}).mappings().first()  # 单行
     return dict(row) if row else None  # 返回字典
 

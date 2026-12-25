@@ -24,6 +24,7 @@ from app.domain.services import (  # 复用既有领域服务，避免重复实�
     alignment_service,  # 术语对齐服务
     audit_service,  # 审计留痕服务
     bilingual_label_service,  # 权威中文标准名回填服务
+    doctrine_statement_service,  # 规定级条令知识条目构建服务
     document_service,  # 文档与画像服务
     extraction_service,  # 基于领域本体的要素抽取服务
     instance_relation_service,  # 真实实例关系服务
@@ -156,12 +157,18 @@ def run_for_document(db: Session, *, document_id: int, version_id: int | None = 
     steps["relations"] = rels  # 记录关系统计
     steps["viewCoverage"] = view_coverage_service.ensure(db)  # 按真实关系补齐视图归属
     steps["bilingualLabels"] = bilingual_label_service.ensure(db)  # 回填权威中文标准名
+    # 步骤7：规定级条令知识条目自动构建（五槽 + 原文证据锚点 + 实例挂接）
+    steps["statements"] = doctrine_statement_service.build_for_document(
+        db, document_id=document_id, version_id=vid,  # 限定当前文档版本
+        user_id=user_id, user_name=user_name, max_clearance=max_clearance,  # 操作人与密级
+        audit=False,  # 全链路统一审计，避免重复日志
+    )
 
     result = {  # 汇总全链路结果
         "documentId": document_id, "versionId": vid,  # 文档与版本
         "status": "ready",  # 真实数据已就绪
         "steps": steps,  # 各步骤统计
-        "feedback": "52 视图、语义网与智能问答已同步真实数据",  # 反馈说明
+        "feedback": "52 视图、语义网、条令知识条目与智能问答已同步真实数据",  # 反馈说明
     }  # 结束汇总
     audit_service.record(  # 记录全链路加工审计
         db, user_id, user_name, "ingest_pipeline_run", "document",  # 操作与对象

@@ -12,6 +12,8 @@ import {
   BookMarked, ListTree, Radar,
   // M40：52 视图矩阵与全要素语义网菜单图标
   Grid3x3, Network,
+  // M41：条令知识条目菜单图标
+  BookOpen,
 // 处理} from 'lucide-react'
 } from 'lucide-react'
 // 模块依赖：import { useAuth } from '@/context/AuthContext'，供本文件使用
@@ -40,6 +42,8 @@ const navGroups: NavGroup[] = [
       // M40：52 视图与语义网作为一级核心展示入口
       { to: '/views', label: '视图矩阵', icon: Grid3x3 },
       { to: '/graph', label: '语义网', icon: Network },
+      // M41：规定级条令知识作为一级展示入口
+      { to: '/statements', label: '条令知识', icon: BookOpen },
     ],
   },
   {
@@ -83,7 +87,7 @@ const titles: Record<string, string> = {
   // 处理要素抽取、术语对齐、复核、任务要素
   '/terms': '本体管理', '/task-ontology': '领域本体', '/alignment': '术语对齐', '/extraction': '要素加工', '/review': '复核队列',
   // 处理影响分析、图谱
-  '/instances': '知识实例', '/views': '视图矩阵', '/graph': '全要素语义网', '/impact': '影响分析与交付',
+  '/instances': '知识实例', '/views': '视图矩阵', '/graph': '全要素语义网', '/statements': '条令知识', '/impact': '影响分析与交付',
   // 处理运行指标
   '/ops': '运维中心',
 }

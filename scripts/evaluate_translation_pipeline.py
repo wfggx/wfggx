@@ -85,8 +85,16 @@ def main() -> None:  # 先译后抽真实验收入口
         hit = next((x for x in std["items"] if x["canonical_en"] == "Air Mobility Command"), None)  # 定位术语
         check("标准术语中文主名已同步", bool(hit and hit["canonical_zh"] == "空中机动司令部"),
               str(hit and hit["canonical_zh"]))  # 断言同步
-    else:  # 未找到
-        check("定位待复核高质量候选", False, "Air Mobility Command 未出现在候选队列")  # 失败
+    else:  # 草稿队列中不存在——可能已在历史验收中批准，改为核验已批准结果与幂等性
+        approved = c.call("GET", "/api/v1/standard-terminology/translation-candidates?status=approved&limit=100")["data"]  # 查已批准
+        hit = next((x for x in approved["items"] if x["canonical_en"] == "Air Mobility Command"), None)  # 定位
+        check("定位待复核高质量候选", bool(hit and (hit.get("candidate_zh") or hit.get("candidateZh")) == "空中机动司令部"),
+              "历史已批准" if hit else "Air Mobility Command 未出现在候选队列")  # 幂等断言
+        if hit:  # 已批准时同步核验权威主名
+            std = c.call("GET", "/api/v1/standard-terminology/terms?search=Air%20Mobility%20Command")["data"]  # 查标准术语
+            term = next((x for x in std["items"] if x["canonical_en"] == "Air Mobility Command"), None)  # 定位术语
+            check("标准术语中文主名已同步", bool(term and term["canonical_zh"] == "空中机动司令部"),
+                  str(term and term["canonical_zh"]))  # 断言同步
 
     # 上传一份 3 段英文条令并开启「先译后抽」
     text = (
@@ -95,6 +103,11 @@ def main() -> None:  # 先译后抽真实验收入口
         "The joint force commander uses force projection to conduct decisive operations. "
         "Air Mobility Command provides strategic lift and logistics support for the joint force."
     )  # 英文测试文本
+    # 幂等清理：删除历史同名探针文档，释放文件哈希，保证验收脚本可重复执行
+    docs = (c.call("GET", "/api/v1/documents?limit=100").get("data") or {}).get("items") or []  # 查询在用文档
+    for d in docs:  # 遍历文档
+        if d.get("title") == "M39 先译后抽验证":  # 命中历史探针
+            c.call("DELETE", f"/api/v1/documents/{d['id']}")  # 软删并释放唯一哈希
     boundary = "----KG" + uuid.uuid4().hex  # 表单边界
     body = (  # multipart 表单
         f'--{boundary}\r\nContent-Disposition: form-data; name="title"\r\n\r\nM39 先译后抽验证\r\n'

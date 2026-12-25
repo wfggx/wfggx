@@ -5,7 +5,7 @@ from fastapi import APIRouter  # 引入 fastapi：API 路由
 
 from app.api.v1 import (acceptance, alignment, auth, capabilities, chat, documents, domain_ontology,  # 引入 app.api.v1：上线验收、术语对齐
                         extraction, impact, instances, lifecycle, ontology_graph, ops, provenance,  # 处理本体图谱结构、九维来源契约、要素抽取、影响分析、运行指标
-                        review, standard_terminology, subsets, system, views)  # 处理复核
+                        review, standard_terminology, statements, subsets, system, views)  # 处理复核与条令知识条目
 
 api_router = APIRouter()  # 设定 api_router：API 路由
 api_router.include_router(auth.router)  # 执行调用：路由
@@ -29,5 +29,6 @@ api_router.include_router(subsets.router)  # 执行调用：路由
 api_router.include_router(impact.router)  # 执行调用：路由、影响分析
 api_router.include_router(ops.router)  # 执行调用：路由、运行指标
 api_router.include_router(acceptance.router)  # 执行调用：上线验收、路由
+api_router.include_router(statements.router)  # M41：条令知识条目（规定级检索与修订）
 api_router.include_router(chat.router)  # 执行调用：路由
 api_router.include_router(system.router)  # 执行调用：路由

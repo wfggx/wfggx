@@ -131,7 +131,7 @@ def answer(db: Session, *, user_id: int, message: str,  # 定义 answer：操作
 
     # 4) 事实锚定型问题固定走确定性事实回显，避免模型改写数字或做错误加总；
     #    开放式综合问答才交给模型组织语言（失败自动降级）
-    deterministic_intents = {"stats", "document", "view", "link", "term", "evidence"}  # 结构化事实意图
+    deterministic_intents = {"stats", "document", "view", "link", "term", "evidence", "statement"}  # 结构化事实意图（含规定级条令条目）
     channel = "rule"  # 默认规则通道
     if intent in deterministic_intents:  # 精准事实类直接回显检索事实
         text = _deterministic_answer(message, tool, intent)  # 确定性事实文本

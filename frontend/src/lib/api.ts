@@ -664,6 +664,58 @@ export const chatApi = {
     api.post<ChatMessage>('/chat/ask', { message, sessionId, context }),
 }
 
+/** M41：条令知识条目（规定级知识：五槽 + 原文证据 + 实例挂接） */
+export interface StatementSlot {
+  label: string
+  value: string
+  charStart: number
+  charEnd: number | null
+  instanceIds: number[]
+}
+export interface StatementItem {
+  id: number
+  documentId: number
+  versionId: number
+  statementText: string
+  subject: string | null
+  task: string | null
+  rule: string | null
+  condition: string | null
+  effect: string | null
+  slots: Record<string, StatementSlot>
+  evidence: { paragraphId: number; pageNo: number; endParagraphId: number; endPageNo: number; quote: string }[]
+  instanceIds: number[]
+  ontologyNodeIds: number[]
+  docNo: string | null
+  documentTitle: string | null
+  pageNo: number | null
+  paragraphId: number | null
+  grade: 'A' | 'B' | 'C'
+  confidence: number
+  status: string
+  sourceChannel: string
+  createdAt: string
+  updatedAt: string
+}
+export interface StatementQueryResult {
+  total: number
+  page: number
+  limit: number
+  gradeSummary: Record<string, number>
+  items: StatementItem[]
+}
+export const statementsApi = {
+  stats: () => api.get<Record<string, unknown>>('/statements/stats'),
+  query: (params: Record<string, string | number | undefined>) => api.get<StatementQueryResult>('/statements', params),
+  ask: (question: string, limit = 12) =>
+    api.post<{ parsed: Record<string, string | null>; total: number; items: StatementItem[]; relaxed: boolean }>(
+      '/statements/query', { question, limit }),
+  get: (id: number) => api.get<StatementItem>(`/statements/${id}`),
+  patch: (id: number, body: Record<string, string | null>) =>
+    api.patch<StatementItem>(`/statements/${id}`, body),
+  build: (documentId?: number) => api.post<Record<string, unknown>>('/statements/build', { documentId }),
+}
+
 /** 验收 */
 export const acceptanceApi = {
   // 调用后端接口：上线验收、后端接口客户端，获取或写入真实数据
