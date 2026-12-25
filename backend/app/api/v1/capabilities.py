@@ -501,7 +501,7 @@ def graph_data( # 调用 graph_data：执行对应业务步骤
 ):
     return ok(repo.graph_data( # 调用 graph_data：执行对应业务步骤
         db, max_clearance=user.max_clearance, domain=domain, view_code=viewCode,  # 设定 最高密级权限：最高密级权限、DoDAF 视图码、领域来源
-        layer=layer, keyword=keyword, max_nodes=min(max(1, maxNodes), 1000),  # 接收本体层级入参，供本步骤按该维度处理
+        layer=layer, keyword=keyword, max_nodes=min(max(1, maxNodes), 10000),  # M40：解除 1000 硬上限，支持全量实例展示
         task_code=taskCode, max_tasks=min(max(1, maxTasks), 500),  # 设定 ART 任务码：ART 任务码
         include_weak=showWeak, document_id=documentId,  # 设定 include_weak：文档归属、文档标识
         focus=focus if focus in ("instance", "ontology", "term", "full") else "instance",  # 限定合法口径

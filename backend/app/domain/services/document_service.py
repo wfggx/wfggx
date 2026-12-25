@@ -180,22 +180,28 @@ def parse_structure( # 调用 parse_structure：执行对应业务步骤
         if cached:  # 条件判定：cached:，命中后进入对应处理分支
             return json.loads(cached["result_json"]) # 调用 loads：解析 JSON 文本为对象
 
-    # 下游数据守卫：该版本已有证据/对齐候选时禁止重解析（重解析会删除段落导致证据悬空/外键失败）。
-    # 若以相同幂等键请求，上面已返回缓存；此处仅拦截"不同键的重复解析"。
+    # 下游数据守卫：该版本已有段落或任何引用段落的下游数据时禁止重解析，
+    # 重解析会 DELETE FROM paragraph 导致证据悬空与外键失败。
+    # M40 修复：原守卫只检查 evidence/term_alignment_candidate，遗漏了
+    # translation 与 extraction_result，导致已有译文的存量文档全链路 500。
     downstream = db.execute(
-        text(  # 处理text(
-            "SELECT (SELECT COUNT(*) FROM evidence e JOIN paragraph p ON p.id=e.paragraph_id "  # 设定 证据锚点：证据锚点
-            "WHERE p.version_id=:v) + (SELECT COUNT(*) FROM term_alignment_candidate "  # 设定 版本归属：版本归属
-            "WHERE version_id=:v) AS n"  # 设定 版本归属：版本归属
+        text(  # 统计已有段落与全部引用段落的真实下游行
+            "SELECT (SELECT COUNT(*) FROM paragraph WHERE version_id=:v) "  # 已有段落本身
+            "+ (SELECT COUNT(*) FROM evidence e JOIN paragraph p ON p.id=e.paragraph_id "  # 证据锚点
+            "WHERE p.version_id=:v) + (SELECT COUNT(*) FROM term_alignment_candidate "  # 术语对齐候选
+            "WHERE version_id=:v) + (SELECT COUNT(*) FROM translation t "  # 段落译文
+            "JOIN paragraph p ON p.id=t.para_id WHERE p.version_id=:v) "  # 限定版本归属
+            "+ (SELECT COUNT(*) FROM extraction_result er "  # 抽取候选结果
+            "JOIN paragraph p ON p.id=er.para_id WHERE p.version_id=:v) AS n"  # 限定版本归属
         ),
-        {"v": version_id},  # 处理版本归属
-    ).scalar_one() # 调用 scalar_one：执行对应业务步骤
-    if downstream:  # 条件判定：downstream:，命中后进入对应处理分支
+        {"v": version_id},  # 绑定版本编号
+    ).scalar_one()  # 取得下游数据总数
+    if downstream:  # 条件判定：已有段落或下游数据，幂等返回
         pc, _ = document_repo.count_paragraphs(db, version_id)  # 设定 pc, _：文档仓储、版本归属
         return { # 返回当前计算或渲染结果
             "version_id": version_id, "paragraph_count": pc,  # 处理版本归属
             "structure_node_count": 0, "pages_covered": doc.get("page_count") or 0, # 映射 structure_node_count → 0, "pages_covered": doc.get("page_count") or 0，用于筛选与中文展示
-            "warnings": ["该版本已有下游证据/对齐数据，跳过重解析以保护证据锚点（幂等返回）"], # 映射 warnings → ["该版本已有下游证据/对齐数据，跳过重解析以保护证据锚点（幂等返回）"]，用于筛选与中文展示
+            "warnings": ["该版本已有段落/译文/证据/对齐数据，跳过重解析以保护段落锚点（幂等返回）"], # 明确幂等保护原因
             "idempotent": True, # 映射 idempotent → True，用于筛选与中文展示
         }
 

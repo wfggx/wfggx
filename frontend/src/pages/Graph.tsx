@@ -9,7 +9,7 @@ import { documentsApi, graphApi } from '@/lib/api'
 // 模块依赖：中文字段标签映射，供本文件使用
 import { label } from '@/lib/labels'
 // 模块依赖：import { layout, bubbleRadius, KIND_COLOR, KIND_LABEL, SKELE，供本文件使用
-import { layout, bubbleRadius, KIND_COLOR, KIND_LABEL, SKELETON_EDGES, TASK_EDGES,
+import { layoutWithRegions, bubbleRadius, KIND_COLOR, KIND_LABEL, SKELETON_EDGES, TASK_EDGES,
   // 处理图谱
   RELATION_OPTIONS, STYLE_OPTIONS, type GNode, type GEdge, type GraphData } from './graph/graphLayout'
 // 模块依赖：import { useNodeDrag } from '@/components/graphNode/useNodeD，供本文件使用
@@ -88,6 +88,8 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
   const [presentation, setPresentation] = useState(false)
   // 组件状态：状态变化触发界面重绘
   const [autoGuard, setAutoGuard] = useState(false)
+  // 组件状态：实例量大时默认限流展示，按需一键展开全量真实实例
+  const [expandAll, setExpandAll] = useState(false)
 
   // 异步加载数据：异步数据加载、分页上限、页码，依赖变化时重新请求后端
   const docs = useAsync(() => documentsApi.list({ page: 1, limit: 100 }), [])
@@ -95,8 +97,8 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
   const data = useAsync(
     // 处理() => graphApi.data({
     () => graphApi.data({
-      // 处理maxNodes: 400,
-      maxNodes: 400,
+      // M40：有筛选或主动展开时加载全量实例（10000 上限），默认限流保证流畅
+      maxNodes: expandAll || applied.domain || applied.layer || applied.taskCode || applied.keyword || applied.documentId ? 10000 : 1500,
       // 观察口径随请求下发，后端按真实邻域裁剪
       focus,
       // 处理showWeak,
@@ -114,7 +116,7 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
     // 处理异步承诺
     }) as Promise<GraphData>,
     // 处理文档标识、领域来源、本体层级
-    [applied.domain, applied.layer, applied.taskCode, applied.keyword, applied.documentId, showWeak, focus]
+    [applied.domain, applied.layer, applied.taskCode, applied.keyword, applied.documentId, showWeak, focus, expandAll]
   )
 
   // 声明 W：保存当前计算或界面状态
@@ -126,7 +128,7 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
     // 处理本体层级、中文字段标签映射
     id: n.id, label: n.label, kind: n.kind, layer: n.layer,
     // 处理DM2 数据组、领域来源
-    dataGroup: n.dataGroup, domain: n.domain, refId: n.refId,
+    dataGroup: n.dataGroup, domain: n.domain, refId: n.refId, documentTitle: n.documentTitle,
     // 处理密级
     lifecycleState: n.lifecycleState, classification: n.classification,
   // 处理})), [active])
@@ -134,10 +136,8 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
   // 声明 baseEdges：记忆化计算
   const baseEdges = useMemo<GEdge[]>(() => active?.edges || [], [active])
   // 布局只依赖样式/数据，不依赖 selected——避免选中节点时重算布局并清空人工编辑
-  const layoutPositions = useMemo(
-    // 处理() => layout(baseNodes as GNode[], baseEdges, W, H, style, subgr
-    () => layout(baseNodes as GNode[], baseEdges, W, H, style, subgraph?.root as string || undefined),
-    // 处理[baseNodes, baseEdges, style, subgraph]
+  const { pos: layoutPositions, regions: layoutRegions } = useMemo(
+    () => layoutWithRegions(baseNodes as GNode[], baseEdges, W, H, style, subgraph?.root as string || undefined),
     [baseNodes, baseEdges, style, subgraph]
   )
 
@@ -247,8 +247,8 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
     svgRef, viewBox: view, positions,
     // 处理setPositions: edits.setPositions,
     setPositions: edits.setPositions,
-    // 处理enabled: editMode,
-    enabled: editMode,
+    // M40：默认模式即可拖动节点调整布局查看链路；是否写库仍由编辑模式控制
+    enabled: true,
     // 处理bounds: { w: W, h: H, pad: 14 },
     bounds: { w: W, h: H, pad: 14 },
     // 定义处理逻辑：onNodePointerDown: id => { setSelected(id) },，封装可复用行为
@@ -388,9 +388,8 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
     const id = nodeDrag.nodeIdFrom(e)
     // 条件分支：if (id) {，按判定结果选择执行路径
     if (id) {
-      nodeDrag.handlers.onPointerDown(e) // 记录 tap（编辑模式还会进入拖动）
-      // 条件分支：if (editMode) return，按判定结果选择执行路径
-      if (editMode) return
+      nodeDrag.handlers.onPointerDown(e) // 记录 tap，并允许拖动节点调整布局
+      return // 节点交互优先于画布平移
     }
     // 处理视图
     pan.current = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, vw: view.w, vh: view.h, moved: false }
@@ -435,19 +434,21 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
     setPanning(false)
   }
 
-  // 任务边/实例边默认抽样，放大展开，选中时只看一跳
+  // 任务边/实例边按关系码轮转抽样，放大展开，选中时完整呈现直接链路
   const visibleEdgeIndexes = useMemo(() => {
     // 声明 ids：保存当前计算或界面状态
     const ids = new Set<number>()
     // 声明 zoomed：视图
     const zoomed = view.w <= W * 0.55
+    // 声明 large：大规模图谱放大默认抽样额度，避免只见节点不见链路
+    const large = edges.length > 600
     // 声明 taskBudget：保存当前计算或界面状态
-    const taskBudget = zoomed ? 90 : 14
+    const taskBudget = zoomed ? 260 : large ? 40 : 90
     // 声明 instBudget：保存当前计算或界面状态
-    const instBudget = zoomed ? 40 : 8
-    // 声明 taskCount：保存当前计算或界面状态
-    let taskCount = 0, instCount = 0
-    // 定义处理逻辑：edges.forEach((e, i) => {，封装可复用行为
+    const instBudget = zoomed ? 320 : large ? 120 : 240
+    // 按关系码分桶，轮转抽样防止单一关系淹没视图
+    const taskByCode: Record<string, number[]> = {}
+    const instByCode: Record<string, number[]> = {}
     edges.forEach((e, i) => {
       // 条件分支：if (SKELETON_EDGES.has(e.type || '')) return，按判定结果选择执行路径
       if (SKELETON_EDGES.has(e.type || '')) return
@@ -455,22 +456,38 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
       const touching = !!selected && (e.source === selected || e.target === selected)
       // 声明 isTask：保存当前计算或界面状态
       const isTask = TASK_EDGES.has(e.type || '')
-      // 条件分支：if (selected) {，按判定结果选择执行路径
+      // 选中节点时完整展示其直接链路（含实例关系与任务挂接）
       if (selected) {
-        // 条件分支：知识实例、运行术语库，按判定结果选择执行路径
-        if (touching && (isTask || nodeById[e.source]?.kind === 'instance' || nodeById[e.source]?.kind === 'term' || nodeById[e.target]?.kind === 'instance') && ids.size < 16) ids.add(i)
-        // 处理return
+        if (touching && ids.size < 48) ids.add(i)
         return
       }
-      // 条件分支：if (isTask) { if (taskCount < taskBudget) { ids.add(i); task，按判定结果选择执行路径
-      if (isTask) { if (taskCount < taskBudget) { ids.add(i); taskCount++ } }
-      // 条件分支：else if (instCount < instBudget) { ids.add(i); instCount++ }，按判定结果选择执行路径
-      else if (instCount < instBudget) { ids.add(i); instCount++ }
+      // 归入对应关系码桶
+      const bucket = isTask ? taskByCode : instByCode
+      const key = e.relation || e.type || 'other'
+      ;(bucket[key] || (bucket[key] = [])).push(i)
     })
+    // 轮转取遍各关系码，直至达到预算
+    const roundRobin = (bucket: Record<string, number[]>, budget: number) => {
+      const keys = Object.keys(bucket)
+      let taken = 0
+      for (let round = 0; taken < budget; round++) {
+        let progressed = false
+        for (const k of keys) {
+          const arr = bucket[k]
+          if (round < arr.length) {
+            ids.add(arr[round]); taken++; progressed = true
+            if (taken >= budget) break
+          }
+        }
+        if (!progressed) break
+      }
+    }
+    roundRobin(taskByCode, taskBudget)
+    roundRobin(instByCode, instBudget)
     // 返回return ids，交付给调用方或渲染层
     return ids
   // 处理视图
-  }, [edges, selected, view.w, W, nodeById])
+  }, [edges, selected, view.w, W])
 
   // 定义处理逻辑：函数要素，封装可复用行为
   async function saveEdits() {
@@ -713,7 +730,14 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
       {/* 界面元素 div：承载页面结构与交互控件 */}
       <div className="card">
         {/* 界面元素 div：标题 */}
-        <div className="card-title"><Network size={14} style={{ verticalAlign: 'middle' }} /> 展示样式与链路裁剪</div>
+        <div className="card-title"><Network size={14} style={{ verticalAlign: 'middle' }} /> 展示样式与链路裁剪
+          {/* M40：大规模实例下提供按筛选/全量展开的便捷操作与规模口径 */}
+          <span className="row" style={{ marginLeft: 'auto', gap: 8 }}>
+            <span className="text-xs text-muted">当前 {(active?.nodes || []).length} 节点 / {(active?.edges || []).length} 边</span>
+            <button className={`btn btn-sm ${expandAll ? 'btn-primary' : ''}`}
+              onClick={() => setExpandAll(v => !v)}>{expandAll ? '恢复流畅视图' : '展开全部实例'}</button>
+          </span>
+        </div>
         {/* 界面元素 div：承载页面结构与交互控件 */}
         <div className="form-row">
           {/* 界面元素 div：承载页面结构与交互控件 */}
@@ -836,7 +860,7 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
                   {/* 界面元素 span：承载页面结构与交互控件 */}
                   </span>
                   {/* 界面元素 span：承载页面结构与交互控件 */}
-                  <span className="text-xs text-muted">滚轮缩放 · {editMode ? '拖动节点改位置 · 双击改名' : '拖拽平移 · 点击节点看详情'}</span>
+                  <span className="text-xs text-muted">滚轮缩放 · 拖动节点调布局 · 点击节点看实体详情与证据 · 拖空白处平移 · 选节点后可裁剪 N 跳链路{editMode ? ' · 编辑模式双击改名并保存' : ''}</span>
                 {/* 界面元素 div：承载页面结构与交互控件 */}
                 </div>
                 {/* 界面元素 svg：视图 */}
@@ -903,6 +927,16 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
                   <rect className="kg-scanline" x={view.x} y={view.y} width={view.w} height={view.h * 0.16}
                     fill="url(#kg-scan)" pointerEvents="none"
                     style={{ ['--scan-dist' as string]: `${view.h}px` }} />
+                  {/* 大规模分区区块：按 DM2 数据组划分带留白的岛，并标注分组名称与真实节点数 */}
+                  {layoutRegions.map(r => (
+                    <g key={r.name} pointerEvents="none">
+                      <rect x={r.x} y={r.y} width={r.w} height={r.h} rx={8}
+                        fill="var(--color-surface)" fillOpacity={0.42}
+                        stroke="var(--color-border-strong)" strokeWidth={0.8} strokeOpacity={0.7} />
+                      <text x={r.x + 12} y={r.y + 17} fill="var(--color-fg-2)"
+                        fontSize={10} fontWeight={600}>{r.name.length > 22 ? r.name.slice(0, 22) + '…' : r.name} · {r.count}</text>
+                    </g>
+                  ))}
                   {/* 定义处理逻辑：｛displayEdges.map(e => ｛，封装可复用行为 */}
                   {displayEdges.map(e => {
                     // 声明 s：保存当前计算或界面状态
@@ -957,11 +991,10 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
                     if (!p || !isVisible(n as GNode)) return null
                     // 声明 r：保存当前计算或界面状态
                     const r = edits.sizes[n.id] ?? baseRadius(n as GNode)
-                    // 声明 showLabel：保存当前计算或界面状态
+                    // 声明 showLabel：大规模分区仅显示 L0 骨架与选中节点标签，放大后再展开全部标签
                     const showLabel = style === 'bubble' || style === 'org'
-                      // 处理任务要素
-                      || (n as GNode).kind === 'ontology' || (n as GNode).kind === 'task'
-                      // 处理视图
+                      || (nodes.length <= 300 && ((n as GNode).kind === 'ontology' || (n as GNode).kind === 'task'))
+                      || (nodes.length > 300 && (n as GNode).kind === 'ontology' && (n as GNode).layer === 'L0')
                       || selected === n.id || view.w < W * 0.5
                     // 声明 svgColor：保存当前计算或界面状态
                     const svgColor = edits.colors[n.id]

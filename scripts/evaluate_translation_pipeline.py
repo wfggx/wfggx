@@ -64,7 +64,7 @@ class Client:
             return json.loads(exc.read().decode("utf-8"))  # 返回错误体
 
 
-def main() -> None:
+def main() -> None:  # 先译后抽真实验收入口
     """执行全部验收项。"""
     ap = argparse.ArgumentParser()  # 参数解析器
     ap.add_argument("--base", default="http://127.0.0.1:8765")  # 服务地址

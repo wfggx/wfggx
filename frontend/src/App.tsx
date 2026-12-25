@@ -28,6 +28,9 @@ import Terms from '@/pages/Terms'
 import TaskOntology from '@/pages/TaskOntology'
 // 模块依赖：import Situation from '@/pages/Situation'，供本文件使用
 import Situation from '@/pages/Situation'
+// M40：注册 52 视图矩阵与全要素语义网页面，补齐上线演示的核心展示入口
+import Views from '@/pages/Views'
+import Graph from '@/pages/Graph'
 
 // 定义处理逻辑：函数要素，封装可复用行为
 function Protected({ children }: { children: React.ReactNode }) {
@@ -67,6 +70,9 @@ export default function App() {
         <Route path="extraction" element={<Extraction />} />
         {/* 界面元素 Route：承载页面结构与交互控件 */}
         <Route path="instances" element={<Instances />} />
+        {/* M40：52 视图矩阵与全要素语义网正式入口 */}
+        <Route path="views" element={<Views />} />
+        <Route path="graph" element={<Graph />} />
         {/* 界面元素 Route：影响分析 */}
         <Route path="impact" element={<Impact />} />
         {/* 界面元素 Route：运行指标 */}

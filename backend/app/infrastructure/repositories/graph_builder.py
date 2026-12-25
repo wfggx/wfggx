@@ -5,6 +5,7 @@
 from __future__ import annotations  # 引入 __future__：提供本模块所需的基础能力
 
 import json  # 引入 json：提供本模块所需的基础能力
+from collections import defaultdict  # 按关系码分组轮转，保证每类真实关系都能呈现
 from typing import Any  # 引入 typing：提供本模块所需的基础能力
 
 from sqlalchemy import text  # 引入 sqlalchemy：提供本模块所需的基础能力
@@ -88,6 +89,7 @@ def add_instance_nodes(nodes: dict[str, dict], inst_rows: list, visible_inst: se
         nodes[key] = { # 传入 nodes[key] 参数
             "id": key, "kind": "instance", "refId": d["id"], "label": d["label"],  # 处理知识实例、中文字段标签映射
             "layer": d.get("layer"), "sourceChannel": d["source_channel"],  # 处理抽取通道、本体层级
+            "dataGroup": d.get("data_group"), "semanticRole": d.get("semantic_role"),  # 真实 DM2 数据组与七要素语义角色
             "confidence": d.get("confidence"), "lifecycleState": d.get("lifecycle_state"),  # 处理置信度
             "classification": d["classification"], "ontologyNodeId": d.get("ontology_node_id"),  # 处理本体节点锚点、密级
             "documentId": d.get("document_id"), "documentTitle": d.get("document_title"),  # 处理文档归属、文档标识
@@ -96,7 +98,8 @@ def add_instance_nodes(nodes: dict[str, dict], inst_rows: list, visible_inst: se
 
 
 def add_instance_edges(db: Session, edges: list[dict], nodes: dict[str, dict], # 调用 add_instance_edges：执行对应业务步骤
-                       visible_inst: set[int], *, include_weak: bool = False) -> None: # 接口入参 visible_inst，由调用方按契约传入
+                       visible_inst: set[int], *, include_weak: bool = False,  # 是否展开全量真实关系
+                       max_instance_edges: int = 600) -> None:  # 默认按关系码轮转的边上限
     # 3) 实例 → 本体节点挂载边
     for r in db.execute(text("SELECT instance_id, ontology_node_id FROM instance_node_link")).all():
         iid, nid = r[0], r[1] # 传入 iid, nid 参数
@@ -122,23 +125,39 @@ def add_instance_edges(db: Session, edges: list[dict], nodes: dict[str, dict], #
                 "source": f"i:{iid}", "target": f"task:{code}",  # 处理编码、任务要素
                 "relation": "instance_of_task", "type": "instance_task",  # 处理关系
             })
-    # 4.2) 实例 ↔ 实例 共现语义边（精准度底座）
-    # 默认只展示强信号（CO_PARAGRAPH/SAME_TASK）；弱信号 SAME_ONTOLOGY 数量大，
-    # 仅在 include_weak=True 时展示，避免默认视图过密（精准度≠堆边数）。
-    strong = ("CO_PARAGRAPH", "SAME_TASK")
+    # 4.2) 实例 ↔ 实例 真实语义边（CO_OCCUR 同段共现 + DM2 R01~R37 本体派生）
+    # M40 修复：旧版按 CO_PARAGRAPH/SAME_TASK 过滤，而真实关系表中根本没有这两个码，
+    # 导致语义网默认一条实例间关系都不显示。现按真实关系码分组轮转抽样，
+    # 默认保证每类关系都呈现；include_weak=True 时展开全部真实关系。
     try:  # 进入异常保护块，捕获下游依赖或数据异常
-        for r in db.execute(text(  # 遍历处理：r in db.execute(text(，逐项执行下方逻辑
-            "SELECT source_id,target_id,relation_code,confidence FROM instance_relation"  # 处理实例关系表、置信度、关系起点、关系终点
-        )).all(): # 调用 all：执行对应业务步骤
-            sid, tid, rel, conf = r[0], r[1], r[2], r[3] # 传入或设定 对应字段：按业务契约赋值
-            if not include_weak and rel not in strong:  # 条件判定：not include_weak and rel not in strong:，命中后进入对应处理分支
-                continue # 按业务契约完成当前步骤处理
-            if sid in visible_inst and tid in visible_inst:  # 条件判定：sid in visible_inst and tid in visible_inst:，命中后进入对应处理分支
-                edges.append({ # 调用 append：追加条目到集合
-                    "source": f"i:{sid}", "target": f"i:{tid}", # 映射 source → f"i:{sid}", "target": f"i:{tid}，用于筛选与中文展示
-                    "relation": rel, "type": "instance_instance",  # 处理关系
-                    "confidence": conf,  # 处理置信度
+        buckets: dict[str, list[dict]] = defaultdict(list)  # 按真实关系码分组
+        for r in db.execute(text(  # 遍历处理真实实例关系
+            "SELECT source_id,target_id,relation_code,confidence FROM instance_relation"  # 关系字段
+        )).all():  # 执行查询
+            sid, tid, rel, conf = r[0], r[1], r[2], r[3]  # 读取单条关系
+            if sid in visible_inst and tid in visible_inst:  # 两端均在可见实例集合
+                buckets[str(rel)].append({  # 记录真实关系边
+                    "source": f"i:{sid}", "target": f"i:{tid}",  # 端点节点编号
+                    "relation": str(rel), "type": "instance_instance",  # 真实关系码与类型
+                    "confidence": conf,  # 真实置信度
                 })
+        if include_weak:  # 展开模式：展示全部真实关系
+            for bucket in buckets.values():  # 遍历各关系码
+                edges.extend(bucket)  # 全量追加
+        else:  # 默认模式：按关系码轮转，保证 36 类关系均 visible
+            codes = sorted(buckets)  # 稳定排序关系码
+            max_round = max((len(buckets[c]) for c in codes), default=0)  # 最大桶深度
+            picked = 0  # 已选真实实例边计数
+            for round_no in range(max_round):  # 逐轮抽样
+                for code in codes:  # 遍历每类关系码
+                    bucket = buckets[code]  # 当前关系码的关系列表
+                    if round_no < len(bucket):  # 尚有未选关系
+                        edges.append(bucket[round_no])  # 追加真实关系
+                        picked += 1  # 累计实例边
+                        if picked >= max_instance_edges:  # 达到展示上限
+                            break  # 达到展示上限
+                if picked >= max_instance_edges:  # 达到展示上限
+                    break  # 结束轮转
     except Exception:  # 捕获异常：执行降级或返回明确错误，保证故障可解释
         # 迁移未执行时降级：不阻断图谱
         pass

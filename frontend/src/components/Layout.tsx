@@ -10,6 +10,8 @@ import {
   Boxes, GitBranch, Activity, ShieldCheck, Moon, Sun, LogOut,
   // 处理BookMarked, ListTree, Radar,
   BookMarked, ListTree, Radar,
+  // M40：52 视图矩阵与全要素语义网菜单图标
+  Grid3x3, Network,
 // 处理} from 'lucide-react'
 } from 'lucide-react'
 // 模块依赖：import { useAuth } from '@/context/AuthContext'，供本文件使用
@@ -35,6 +37,9 @@ const navGroups: NavGroup[] = [
     items: [
       // 表达式/配置：中文字段标签映射，绑定数据与事件
       { to: '/', label: '知识大脑', icon: Radar, end: true },
+      // M40：52 视图与语义网作为一级核心展示入口
+      { to: '/views', label: '视图矩阵', icon: Grid3x3 },
+      { to: '/graph', label: '语义网', icon: Network },
     ],
   },
   {

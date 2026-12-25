@@ -110,7 +110,8 @@ def projection(db: Session, code: str, max_clearance: int,  # 定义 projection�
     display = _get_display(db, code)  # 设定 display：编码
     mode = display.get("mode") or view.get("mode") or "table"  # 设定 mode：视图
     kind = view.get("kind") or "table"  # 设定 kind：视图
-    cap = int(view.get("cap") or 60)  # 设定 cap：视图
+    # 视图配置中的 cap（40/50/60）仅为旧版展示密度上限，不能截断真实实例反馈
+    cap = max(int(view.get("cap") or 60), 10000)  # 保证视图投影展示全部真实实例
 
     # 标准展示形式（依据 DoDAF 2.02 官方 View type 映射），覆盖旧的 mode 字段
     presentation = vp.presentation_of(code)
@@ -138,12 +139,29 @@ def projection(db: Session, code: str, max_clearance: int,  # 定义 projection�
 
     instances = _instances_for_view(db, code, max_clearance, cap, domain, data_type, link)  # 设定 instances：最高密级权限、领域来源、编码
     task_dim = _task_dimension(db, instances) # 调用 _task_dimension：执行对应业务步骤
+    # 按关系码放宽配额，避免每码 8 条截断导致 52 视图只露出极少数真实关系
+    # 无筛选时视图归属已限定两端，无需再传 6600 个实例编号构造超长 IN 子句
+    clipped_ids = [int(i["id"]) for i in instances] if (domain or data_type or link) else None
     rels = rel_svc.relations_for_view(db, code, max_clearance,  # 查询该视图真实实例关系
-                                      [int(i["id"]) for i in instances], limit=400)  # 关系上限
+                                      clipped_ids,  # 仅在筛选时进一步收紧实例范围
+                                      limit=20000, per_code=3000)  # 全量展示真实关系，按码轮转防单一码淹没
+    # 视图真实关系总数与列表口径一致，展示条数另行标注，避免"计数与图形不一致"
+    total_rels = int(db.execute(text(  # 统计视图内两端均归属的真实关系总数
+        "SELECT COUNT(DISTINCT r.id) FROM instance_relation r "  # 真实关系表
+        "JOIN instance_view iv1 ON iv1.instance_id=r.source_id AND iv1.view_code=:c "  # 源端视图归属
+        "JOIN instance_view iv2 ON iv2.instance_id=r.target_id AND iv2.view_code=:c"  # 目标端视图归属
+    ), {"c": code}).scalar_one())  # 取得真实总数
+    total_instances = int(db.execute(text(  # 统计视图真实实例总数（不受展示密度限制）
+        "SELECT COUNT(DISTINCT iv.instance_id) FROM instance_view iv "  # 视图归属表
+        "JOIN instance i ON i.id=iv.instance_id "  # 关联有效实例
+        "WHERE iv.view_code=:c AND i.classification<=:mc AND i.deleted_at IS NULL"  # 视图与密级过滤
+    ), {"c": code, "mc": max_clearance}).scalar_one())  # 取得真实总数
     base["taskDimension"] = task_dim # 传入或设定 对应字段：按业务契约赋值
     base["clipping"] = {"domain": domain, "type": data_type, "link": link} # 传入或设定 对应字段：领域来源
-    base["instanceCount"] = len(instances) # 调用 len：获取集合长度
-    base["relationCount"] = len(rels)  # 真实关系条数
+    base["instanceCount"] = total_instances  # 视图真实实例总数，与列表口径统一
+    base["displayedInstanceCount"] = len(instances)  # 当前投影实际展示的实例数
+    base["relationCount"] = total_rels  # 视图真实关系总数，与列表口径统一
+    base["displayedRelationCount"] = len(rels)  # 当前投影实际展示的真实关系数
     base["dataSource"] = "real"  # 明确标记真实数据，不再提供演示数据
     gap_notice = {  # 缺口三件套，所有视图都可展示
         "whyGap": view.get("why_gap") or "",  # 无数据原因
@@ -158,11 +176,13 @@ def projection(db: Session, code: str, max_clearance: int,  # 定义 projection�
         return base  # 返回当前计算或渲染结果
 
     # 按 DoDAF 标准形式分发真实数据；无真实数据时返回明确空态
-    data = real_projection.build(db, code, presentation, instances, task_dim, max_clearance)  # 真实投影
+    data = real_projection.build(db, code, presentation, instances, task_dim, max_clearance, rels=rels)  # 真实投影
     if data is None:  # 无映射实例或可追溯关系
         base.update({"data": None, "gapNotice": gap_notice,  # 空数据 + 缺口说明
                      "emptyReason": "当前真实库中该视图无映射实例或可追溯关系，未生成演示数据"})  # 空态原因
         return base  # 返回空态投影
+    if isinstance(data, dict) and isinstance(data.get("links"), list):  # 图类投影按实际渲染边数标注展示口径
+        base["displayedRelationCount"] = len(data["links"])  # 避免展示口径与图中边数不一致
     base["data"] = data  # 传入真实投影数据
     edits = view_edit_repo.load(db, code)  # 设定 edits：编码
     if isinstance(base.get("data"), dict):  # 条件判定：isinstance(base.get("data"), dict):，命中后进入对应处理分支

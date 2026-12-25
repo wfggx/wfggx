@@ -249,7 +249,10 @@ def save_extraction_results_to_instances( # 调用 save_extraction_results_to_in
     existing = {int(r[0]) for r in db.execute( # 调用 execute：执行数据库语句
         text("SELECT result_id FROM instance WHERE result_id IS NOT NULL AND deleted_at IS NULL")  # 执行调用：软删除时间、知识实例
     ).all()} # 调用 all：执行对应业务步骤
-    promoted = skipped = already = 0  # 设定 已提升为正式知识实例：已提升为正式知识实例
+    promoted = skipped = already = merged = 0  # 设定提升、跳过、已存在与同义合并计数
+    # 同一文档内相同名称/要素类型的候选只提升一次，避免规则通道在大量段落重复命中
+    # 同一术语时产生数万重复实例；被合并候选仍保留在抽取结果与证据表中可逐条追溯。
+    seen_keys: set[tuple] = set()  # 同版本去重键集合：(版本, 名称, 要素类型, DM2 数据组)
     for row in rows:  # 遍历处理：row in rows:，逐项执行下方逻辑
         rid = int(row["id"]) # 调用 int：转换为整数
         if rid in existing:  # 条件判定：rid in existing:，命中后进入对应处理分支
@@ -259,6 +262,15 @@ def save_extraction_results_to_instances( # 调用 save_extraction_results_to_in
         if not ev:  # 条件判定：not ev:，命中后进入对应处理分支
             skipped += 1 # 传入 skipped + 参数
             continue # 按业务契约完成当前步骤处理
+        payload = json.loads(row["payload_json"] or "{}")  # 解析真实候选载荷用于去重
+        label = str(payload.get("label") or "").strip().lower()  # 规范化实例名称
+        dedup_key = (int(job["version_id"]), label,  # 同版本同名去重
+                     str(payload.get("elementType") or ""),  # 同要素类型
+                     str(payload.get("dm2Group") or ""))  # 同 DM2 数据组
+        if not label or dedup_key in seen_keys:  # 无名称或同版本重复概念
+            merged += 1  # 累计同义合并的候选数
+            continue  # 跳过重复实例，原始候选与证据仍完整保留
+        seen_keys.add(dedup_key)  # 记录已提升概念
         iid = review_service.promote_result(  # 设定 iid：候选复核提升服务
             db, dict(row), classification=doc_cls, version_id=job["version_id"])  # 设定 密级：版本归属
         db.execute(text("UPDATE extraction_result SET review_status='approved' WHERE id=:id"), {"id": rid})  # 写入数据库：抽取候选结果表、复核状态
@@ -267,7 +279,8 @@ def save_extraction_results_to_instances( # 调用 save_extraction_results_to_in
         existing.add(rid) # 调用 add：执行对应业务步骤
         promoted += 1  # 设定 已提升为正式知识实例：已提升为正式知识实例
     result = {"promoted": promoted, "skipped": skipped,  # 设定 结果：已提升为正式知识实例
-              "alreadyPromoted": already, "instanceCount": promoted}  # 处理已提升数量、已提升为正式知识实例
+              "alreadyPromoted": already, "merged": merged,  # 同义候选合并数（证据仍可追溯）
+              "instanceCount": promoted}  # 处理已提升数量、已提升为正式知识实例
     audit_service.record(  # 记录审计：审计服务
         db, user_id, user_name, "extraction_results_to_instances", "extraction_job",  # 处理抽取任务表、操作人名称、操作人标识
         resource_id=str(job_id), after=result, clearance=doc_cls,  # 设定 resource_id：密级权限、结果

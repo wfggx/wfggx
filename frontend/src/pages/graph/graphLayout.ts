@@ -93,6 +93,68 @@ export function bubbleRadius(nodes: GNode[], edges: GEdge[], w: number, h: numbe
   return map
 }
 
+/** 大规模分区区块：按类型/DM2 数据组划分带留白的岛，返回节点坐标与分区边框。 */
+export type LayoutRegion = { name: string; x: number; y: number; w: number; h: number; count: number }
+export function largeClusterLayout(nodes: GNode[], w: number, h: number): { pos: Record<string, { x: number; y: number }>; regions: LayoutRegion[] } {
+  // 按节点类型、DM2 数据组与所属条令归入可见分区，保证同类同文档实例相邻
+  const shortDoc = (title?: string) => {
+    if (!title) return '未标注来源'
+    const clean = title.replace(/\.pdf$/i, '').split(/[（(]/)[0].trim()
+    return clean.length > 20 ? clean.slice(0, 20) + '…' : clean
+  }
+  const groupOf = (n: GNode) => {
+    if (n.kind === 'ontology') return '基础本体'
+    if (n.kind === 'task') return '领域任务'
+    if (n.kind === 'term') return '术语锚点'
+    return `${n.dataGroup || '实例'} · ${shortDoc(n.documentTitle)}`
+  }
+  const buckets: Record<string, GNode[]> = {}
+  nodes.forEach(n => { (buckets[groupOf(n)] || (buckets[groupOf(n)] = [])).push(n) })
+  // 按规模降序取前 12 个主分区，其余并入“其他实例”，避免区块过碎
+  const keys = Object.keys(buckets).sort((a, b) => buckets[b].length - buckets[a].length)
+  const groups: [string, GNode[]][] = keys.slice(0, 11).map(k => [k, buckets[k]])
+  const tail = keys.slice(11).flatMap(k => buckets[k])
+  if (tail.length) groups.push(['其他实例', tail])
+  // 按画布宽高比确定分区网格，留足边框与区块间隙
+  const margin = 24, gap = 16
+  const cols = Math.max(2, Math.ceil(Math.sqrt(groups.length * (w / h))))
+  const rows = Math.max(1, Math.ceil(groups.length / cols))
+  const cellW = (w - margin * 2 - gap * (cols - 1)) / cols
+  const cellH = (h - margin * 2 - gap * (rows - 1)) / rows
+  const pos: Record<string, { x: number; y: number }> = {}
+  const regions: LayoutRegion[] = []
+  groups.forEach(([name, arr], gi) => {
+    const gx = margin + (gi % cols) * (cellW + gap)
+    const gy = margin + Math.floor(gi / cols) * (cellH + gap)
+    regions.push({ name, x: gx, y: gy, w: cellW, h: cellH, count: arr.length })
+    // 区块内部再按网格均匀铺开，留出标题行与内边距
+    const padX = 14, padTop = 28, padBottom = 12
+    const innerW = Math.max(20, cellW - padX * 2)
+    const innerH = Math.max(20, cellH - padTop - padBottom)
+    const nc = Math.max(1, Math.ceil(Math.sqrt(arr.length * (innerW / innerH))))
+    const nr = Math.max(1, Math.ceil(arr.length / nc))
+    const dx = innerW / nc, dy = innerH / nr
+    const sorted = [...arr].sort((a, b) => a.id.localeCompare(b.id))
+    sorted.forEach((n, i) => {
+      pos[n.id] = {
+        x: gx + padX + (i % nc + 0.5) * dx,
+        y: gy + padTop + (Math.floor(i / nc) + 0.5) * dy,
+      }
+    })
+  })
+  return { pos, regions }
+}
+
+/** 按样式计算节点坐标。cluster 分簇 / ring 同心环 / layer 分层 / radial 辐射 / force 力导向 / bubble 泡泡图 / org 组织架构。 */
+export function layoutWithRegions(nodes: GNode[], edges: GEdge[], w: number, h: number,
+                                  style = 'cluster', rootId?: string): { pos: Record<string, { x: number; y: number }>; regions: LayoutRegion[] } {
+  // 大规模分簇直接采用分区区块布局，避免同心圆团无法辨认结构
+  if (style === 'cluster' && nodes.length > 300) {
+    return largeClusterLayout(nodes, w, h)
+  }
+  return { pos: layout(nodes, edges, w, h, style, rootId), regions: [] }
+}
+
 /** 按样式计算节点坐标。cluster 分簇 / ring 同心环 / layer 分层 / radial 辐射 / force 力导向 / bubble 泡泡图 / org 组织架构。 */
 export function layout(nodes: GNode[], edges: GEdge[], w: number, h: number,
                        // 处理style = 'cluster', rootId?: string) {
@@ -474,6 +536,26 @@ export function layout(nodes: GNode[], edges: GEdge[], w: number, h: number,
   const realKeys = bucketKeys.filter(k => k !== orphanKey)
   // 声明 golden：数学计算
   const golden = Math.PI * (3 - Math.sqrt(5))
+  // M40：大规模实例时不再按单簇压成实心圆团，改用黄金角螺旋均匀铺开，
+  // 保证 1500+ 节点可点选、可拖拽、可看清直接链路
+  if (nodes.length > 300) {
+    // 按节点类型稳定排序，使同类相邻、分布可复现
+    const rank = (n: GNode) => n.kind === 'ontology' ? 0 : n.kind === 'task' ? 1 : n.kind === 'instance' ? 2 : 3
+    const sorted = [...nodes].sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id))
+    // 画布内均匀铺开，半径随节点数自适应
+    const spread = Math.min(w, h) * 0.47
+    // 逐节点计算螺旋坐标
+    sorted.forEach((n, i) => {
+      // 等面积密度半径
+      const rr = Math.sqrt((i + 0.5) / sorted.length) * spread
+      // 黄金角避免径向对齐
+      const a = i * golden
+      // 写入布局坐标
+      pos[n.id] = { x: cx + Math.cos(a) * rr, y: cy + Math.sin(a) * rr }
+    })
+    // 返回大规模均匀布局
+    return pos
+  }
   // 分簇中心环半径随分簇数自适应：簇越多环越大，避免簇间重叠
   const clusterRing = Math.min(w, h) * (0.30 + Math.min(0.12, realKeys.length * 0.006))
   // 定义处理逻辑：realKeys.forEach((key, ki) => {，封装可复用行为

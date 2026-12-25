@@ -7,7 +7,7 @@ import { Play, Pause, RotateCcw } from 'lucide-react'
 // 模块依赖：消息提示、空态占位，供本文件使用
 import { Empty, useToast } from '@/components/ui'
 // 模块依赖：后端接口客户端，供本文件使用
-import { viewsApi, type ViewEdits } from '@/lib/api'
+import { graphApi, viewsApi, type ViewEdits } from '@/lib/api'
 // 模块依赖：import { useNodeDrag } from '@/components/graphNode/useNodeD，供本文件使用
 import { useNodeDrag } from '@/components/graphNode/useNodeDrag'
 // 模块依赖：import { useGraphEdits } from '@/components/graphNode/useGra，供本文件使用
@@ -55,6 +55,10 @@ export function GraphView({ data, code, mode, editable, edits, reload }: {
   const pan = useRef<{ x: number; y: number; vx: number; vy: number; vw: number; vh: number; moved: boolean } | null>(null)
   // 组件状态：状态变化触发界面重绘
   const [panning, setPanning] = useState(false)
+  // 组件状态：点击节点后展示真实实体详情与直接链路
+  const [detail, setDetail] = useState<Record<string, unknown> | null>(null)
+  // 组件状态：实体详情加载中
+  const [detailLoading, setDetailLoading] = useState(false)
 
   // 声明 baseNodes：记忆化计算
   const baseNodes = useMemo(() => data.nodes.map(n => ({
@@ -76,8 +80,50 @@ export function GraphView({ data, code, mode, editable, edits, reload }: {
     fixed.forEach(n => { pos[n.id] = { x: n.x as number, y: n.y as number } })
     // 声明 rest：保存当前计算或界面状态
     const rest = data.nodes.filter(n => n.x == null || n.y == null)
+    // M40：大规模节点按分组网格铺开，避免树/环布局把上千节点压成一条线
+    // 分组标题集合：供大图渲染分区名称与真实节点数
+    const headers: { name: string; x: number; y: number; count: number }[] = []
+    // 按分组网格铺开节点，保证上千实例可读可点选
+    const gridLayout = (arr: typeof rest) => {
+      // 按真实分组（七要素类型）聚合节点
+      const byGroup: Record<string, typeof rest> = {}
+      // 逐节点归入所属分组
+      arr.forEach(n => { (byGroup[n.group || '未分类'] || (byGroup[n.group || '未分类'] = [])).push(n) })
+      // 分组名称稳定排序，保证布局可复现
+      const groups = Object.keys(byGroup).sort()
+      // 节点间距、区块间隔与标题行高度
+      const cell = 68, blockPad = 48, headerH = 34
+      // 当前区块起始横坐标
+      let gx = 40
+      // 记录最高区块行数以扩展画布
+      let maxRows = 1
+      // 逐分区排布节点
+      groups.forEach(g => {
+        // 当前分组节点列表
+        const list = byGroup[g]
+        // 列数按画布宽高比自适应，避免单组节点排成细长竖线
+        const cols = Math.max(1, Math.ceil(Math.sqrt(list.length * (BASE_W / BASE_H))))
+        // 当前分组占用行数
+        const rows = Math.ceil(list.length / cols)
+        // 更新全局最大行数
+        maxRows = Math.max(maxRows, rows)
+        // 记录分区标题与真实节点数
+        headers.push({ name: g, x: gx, y: 24, count: list.length })
+        // 网格坐标写入布局表
+        list.forEach((n, i) => { pos[n.id] = { x: gx + (i % cols) * cell, y: headerH + 40 + Math.floor(i / cols) * cell } })
+        // 推进到下一个分区起点
+        gx += cols * cell + blockPad
+      })
+      // 高度占位节点：供后续 contentH 自动扩展，不参与真实节点渲染
+      pos['__layout_h__'] = { x: 0, y: maxRows * cell + headerH + 90 }
+      // 宽度占位节点：供后续 contentW 自动扩展
+      pos['__layout_w__'] = { x: gx, y: 0 }
+    }
+    // 超过 60 个节点即启用分组网格布局
+    const large = rest.length > 60
     // 条件分支：if (mode === 'org' || mode === 'tree') {，按判定结果选择执行路径
     if (mode === 'org' || mode === 'tree') {
+      if (large) { gridLayout(rest) } else {
       // 处理const layers: Record<string, typeof rest> = {}
       const layers: Record<string, typeof rest> = {}
       // 定义处理逻辑：rest.forEach(n => {，封装可复用行为
@@ -105,32 +151,42 @@ export function GraphView({ data, code, mode, editable, edits, reload }: {
           pos[n.id] = { x, y }
         })
       })
+      }
     // 处理} else if (mode === 'flow') {
     } else if (mode === 'flow') {
-      // 声明 perRow：数学计算
-      const perRow = Math.max(3, Math.floor((BASE_W - 60) / 96))
-      // 定义处理逻辑：rest.forEach((n, i) => {，封装可复用行为
-      rest.forEach((n, i) => {
-        // 声明 row：数学计算
-        const row = Math.floor(i / perRow), col = i % perRow
-        // 声明 inRow：数学计算
-        const inRow = Math.min(perRow, rest.length - row * perRow)
-        // 处理pos[n.id] = { x: BASE_W / 2 + (col - (inRow - 1) / 2) * 92, y: 6
-        pos[n.id] = { x: BASE_W / 2 + (col - (inRow - 1) / 2) * 92, y: 60 + row * 96 }
-      })
+      if (large) {
+        gridLayout(rest) // 大规模流程节点同样按网格铺开
+      } else {
+        // 声明 perRow：数学计算
+        const perRow = Math.max(3, Math.floor((BASE_W - 60) / 96))
+        // 定义处理逻辑：rest.forEach((n, i) => {，封装可复用行为
+        rest.forEach((n, i) => {
+          // 声明 row：数学计算
+          const row = Math.floor(i / perRow), col = i % perRow
+          // 声明 inRow：数学计算
+          const inRow = Math.min(perRow, rest.length - row * perRow)
+          // 处理pos[n.id] = { x: BASE_W / 2 + (col - (inRow - 1) / 2) * 92, y: 6
+          pos[n.id] = { x: BASE_W / 2 + (col - (inRow - 1) / 2) * 92, y: 60 + row * 96 }
+        })
+      }
     // 处理} else {
     } else {
       // 声明 总条数：总条数
       const total = rest.length || 1
-      // 声明 r：数学计算
-      const r = Math.max(150, Math.min(BASE_W, BASE_H) * 0.42)
-      // 定义处理逻辑：rest.forEach((n, i) => {，封装可复用行为
-      rest.forEach((n, i) => {
-        // 声明 a：总条数、数学计算
-        const a = (i / total) * Math.PI * 2
-        // 处理数学计算
-        pos[n.id] = { x: BASE_W / 2 + Math.cos(a) * r, y: BASE_H / 2 + Math.sin(a) * r }
-      })
+      // M40：大规模节点按分组网格铺开，避免圆环挤成不可读的竖线/实心团
+      if (large) {
+        gridLayout(rest)
+      } else {
+        // 声明 r：数学计算
+        const r = Math.max(150, Math.min(BASE_W, BASE_H) * 0.42)
+        // 定义处理逻辑：rest.forEach((n, i) => {，封装可复用行为
+        rest.forEach((n, i) => {
+          // 声明 a：总条数、数学计算
+          const a = (i / total) * Math.PI * 2
+          // 处理数学计算
+          pos[n.id] = { x: BASE_W / 2 + Math.cos(a) * r, y: BASE_H / 2 + Math.sin(a) * r }
+        })
+      }
     }
     // 内容边界：覆盖所有节点 + 边距，作为 fit 与拖拽边界
     let contentW = BASE_W, contentH = BASE_H
@@ -141,14 +197,16 @@ export function GraphView({ data, code, mode, editable, edits, reload }: {
       // 处理数学计算
       contentH = Math.max(contentH, p.y + 90)
     })
-    // 返回return { pos, contentW, contentH }，交付给调用方或渲染层
-    return { pos, contentW, contentH }
+    // 返回return { pos, contentW, contentH, headers }，交付给调用方或渲染层
+    return { pos, contentW, contentH, headers }
   // 处理}, [data.nodes, mode])
   }, [data.nodes, mode])
   // 声明 layoutPos：保存当前计算或界面状态
   const layoutPos = layout.pos
   // 声明 contentW：保存当前计算或界面状态
   const contentW = layout.contentW, contentH = layout.contentH
+  // 声明 largeGraph：大规模图隐藏常驻标签并缩小节点，保证点选与链路可读
+  const largeGraph = data.nodes.length > 120
 
   // 声明 initialEdits：可变引用
   const initialEdits = useRef<ViewEdits>(edits || { nodes: [], edges: [] })
@@ -167,13 +225,28 @@ export function GraphView({ data, code, mode, editable, edits, reload }: {
   const nodeDrag = useNodeDrag({
     // 处理视图
     svgRef, viewBox: view, positions: g.positions,
-    // 处理setPositions: g.setPositions, enabled: editMode,
-    setPositions: g.setPositions, enabled: editMode,
+    // M40：默认可拖动节点调布局查看链路；写库仍由编辑模式控制
+    setPositions: g.setPositions, enabled: true,
     // 处理bounds: { w: contentW, h: contentH, pad: 10 },
     bounds: { w: contentW, h: contentH, pad: 10 },
     // 处理onNodePointerDown: id => setSelected(id),
     onNodePointerDown: id => setSelected(id),
   })
+
+  // 实体详情：点击实例节点后加载真实定义、来源与证据锚点
+  useEffect(() => {
+    setDetail(null)
+    const node = (data.nodes || []).find(n => n.id === selected)
+    const m = node ? /^i(\d+)$/.exec(node.id) : null
+    if (!m) return
+    let alive = true
+    setDetailLoading(true)
+    void (graphApi.node('instance', Number(m[1])) as Promise<Record<string, unknown>>)
+      .then(d => { if (alive) setDetail(d) })
+      .catch(() => { if (alive) setDetail(null) })
+      .finally(() => { if (alive) setDetailLoading(false) })
+    return () => { alive = false }
+  }, [selected, data.nodes])
 
   // ---- 缩放 / 平移 / 适应画布 ----
   function fitView() { setView({ x: 0, y: 0, w: contentW, h: contentH }) }
@@ -235,8 +308,7 @@ export function GraphView({ data, code, mode, editable, edits, reload }: {
     if (id) {
       // 处理nodeDrag.handlers.onPointerDown(e)
       nodeDrag.handlers.onPointerDown(e)
-      // 条件分支：if (editMode) return，按判定结果选择执行路径
-      if (editMode) return
+      return // 节点交互优先于画布平移，默认即可拖节点看链路
     }
     // 处理视图
     pan.current = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, vw: view.w, vh: view.h, moved: false }
@@ -472,6 +544,18 @@ export function GraphView({ data, code, mode, editable, edits, reload }: {
         {/* 界面元素 rect：承载页面结构与交互控件 */}
         <rect className="kg-scanline" x={0} y={0} width={contentW} height={contentH * 0.16}
           fill="url(#kg-scan)" pointerEvents="none" style={{ ['--scan-dist' as string]: `${contentH}px` }} />
+        {/* 大规模分组标题：清晰标出七要素类型与真实节点数 */}
+        {largeGraph && layout.headers.length > 0 && layout.headers.map((h, i) => ( // 逐分区渲染标题
+          <g key={`${h.name}-${i}`} pointerEvents="none"> {/* 标题不拦截节点拖拽 */}
+            {/* 标题底板与边框 */}
+            <rect x={h.x - 8} y={h.y - 16} width={Math.max(120, h.name.length * 12 + 76)} height={26} rx={6}
+              fill="var(--color-surface-raised)" stroke="var(--color-border-strong)" strokeWidth={0.8} />
+            {/* 分区名称与真实节点数 */}
+            <text x={h.x} y={h.y + 2} fill="var(--color-fg-2)" fontSize={12} fontWeight={600}>
+              {h.name} · {h.count}
+            </text>
+          </g>
+        ))}
         {/* 定义处理逻辑：｛g.edges.map((l, i) => ｛，封装可复用行为 */}
         {g.edges.map((l, i) => {
           // 声明 s：保存当前计算或界面状态
@@ -480,15 +564,18 @@ export function GraphView({ data, code, mode, editable, edits, reload }: {
           if (!s || !t || !g.nodeMap[l.source] || !g.nodeMap[l.target]) return null
           // 声明 active：保存当前计算或界面状态
           const active = current && (l.target === current || l.source === current)
+          // 声明 touching：选中节点的直接链路高亮，其余退为底图
+          const touching = !!selected && (l.target === selected || l.source === selected)
           // 声明 taskLink：关系
           const taskLink = l.relation === 'subtask_of' || l.relation === 'instance_of_task' || !!l.manual
           // 返回边，交付给调用方或渲染层
-          return <line key={i} className={`${taskLink ? 'kg-edge-flow' : ''}${active ? ' kg-edge-glow' : ''}`}
+          return <line key={i} className={`${taskLink || touching ? 'kg-edge-flow' : ''}${active || touching ? ' kg-edge-glow' : ''}`}
             x1={s.x} y1={s.y} x2={t.x} y2={t.y}
-            stroke={active || l.manual ? 'var(--color-signal)' : taskLink ? 'var(--color-signal)' : 'var(--color-border-strong)'}
-            strokeWidth={active ? 3 : taskLink ? 1.8 : 1.2}
-            opacity={active ? 1 : taskLink ? 0.75 : 0.5}
-            strokeDasharray={l.manual ? '4 3' : undefined} />
+            stroke={active || touching || l.manual ? 'var(--color-signal)' : taskLink ? 'var(--color-signal)' : 'var(--color-border-strong)'}
+            strokeWidth={active || touching ? 2.4 : taskLink ? 1.8 : 1}
+            opacity={selected && !touching ? 0.08 : active || touching ? 1 : taskLink ? 0.75 : largeGraph ? 0.28 : 0.5}
+            strokeDasharray={l.manual ? '4 3' : undefined}
+            pointerEvents={touching ? 'stroke' : 'none'} />
         })}
         {/* 定义处理逻辑：｛g.nodes.map(n => ｛，封装可复用行为 */}
         {g.nodes.map(n => {
@@ -500,17 +587,19 @@ export function GraphView({ data, code, mode, editable, edits, reload }: {
           const c = g.colors[n.id] || (n.kind === 'task' ? 'var(--color-signal)'
             // 处理: n.manual ? 'var(--color-accent)' : 'var(--color-data-primary)'
             : n.manual ? 'var(--color-accent)' : 'var(--color-data-primary)')
+          // 声明 showLabel：大图只在选中或放大到细节时显示标签，避免千余标签糊成一片
+          const showLabel = !largeGraph || selected === n.id || view.w < contentW * 0.35
           // 返回return (，交付给调用方或渲染层
           return (
             // 界面元素 GraphNode：承载页面结构与交互控件
             <GraphNode key={n.id}
               node={{
                 id: n.id, label: g.labels[n.id] ?? n.label, x: p.x, y: p.y,
-                r: g.sizes[n.id] ?? (n.manual ? 11 : 12), color: c,
+                r: g.sizes[n.id] ?? (largeGraph && selected !== n.id ? 6 : n.manual ? 11 : 12), color: c,
                 kind: n.kind, selected: selected === n.id, active: isCurrent,
-                dimmed: !!isFlow && done.has(n.id) && !isCurrent,
+                dimmed: (!!isFlow && done.has(n.id) && !isCurrent) || (!!selected && selected !== n.id),
                 manual: !!n.manual, labelPos: 'center',
-                showLabel: true, labelColor: 'var(--color-accent-on)',
+                showLabel, labelColor: 'var(--color-accent-on)',
               }}
               onDoubleClick={id => {
                 if (!editMode) return
@@ -534,6 +623,63 @@ export function GraphView({ data, code, mode, editable, edits, reload }: {
         </div>
       )}
 
+      {/* M40 实体信息卡：点击节点即可查看真实属性、来源与直接链路 */}
+      {selected && !editMode && (() => { // 非编辑态点击节点展示实体卡
+        // 查找选中节点与直接相连的真实链路
+        const node = (data.nodes || []).find(n => n.id === selected)
+        if (!node) return null // 节点不存在则不渲染
+        // 节点编号 → 中文标签索引
+        const byId = Object.fromEntries((data.nodes || []).map(n => [n.id, n.label]))
+        // 过滤出以当前节点为一端的真实关系
+        const links = (data.links || []).filter(l => l.source === selected || l.target === selected)
+        // 异步加载的定义与证据详情
+        const d = detail || {}
+        return ( // 返回实体信息卡
+          <div className="card mt-4"> {/* 卡片容器 */}
+            {/* 实体标题 */}
+            <div className="card-title">实体信息 · {node.label}</div>
+            <div className="stack text-sm"> {/* 属性与链路列表 */}
+              {/* 七要素分组 */}
+              <div className="spread"><span className="text-muted">分组</span><span>{node.group || '未分类'}</span></div>
+              {/* 本体层级（存在时显示） */}
+              {node.layer && <div className="spread"><span className="text-muted">本体层级</span><span>{node.layer}</span></div>}
+              {/* 详情加载提示 */}
+              {detailLoading && <span className="text-xs text-muted">正在加载实体详情…</span>}
+              {/* 权威定义（字符串时显示） */}
+              {typeof d.definition === 'string' && d.definition && <div className="spread" style={{ display: 'block' }}>
+                {/* 定义标签与正文 */}
+                <div className="text-muted">定义</div><div style={{ marginTop: 4 }}>{d.definition}</div>
+              </div>}
+              {/* 证据锚点列表 */}
+              {Array.isArray(d.evidence) && d.evidence.length > 0 && (
+                <div className="spread" style={{ display: 'block' }}> {/* 证据容器 */}
+                  {/* 证据条数 */}
+                  <div className="text-muted">证据锚点（{d.evidence.length}）</div>
+                  {/* 最多展示 5 条真实原文引用 */}
+                  {(d.evidence as { quote?: string; page_no?: number }[]).slice(0, 5).map((e, i) => (
+                    <div key={i} className="text-xs" style={{ marginTop: 4 }}> {/* 单条证据 */}
+                      {/* 页码与原文摘录 */}
+                      <span className="code">P{e.page_no ?? '—'}</span> {e.quote?.slice(0, 100)}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {/* 直接链路标题与真实条数 */}
+              <div className="card-title mt-4">直接链路（{links.length}）</div>
+              {/* 空态或链路明细 */}
+              {links.length === 0 ? <span className="text-xs text-muted">该节点在当前视图无直接关系</span> :
+                links.slice(0, 40).map((l, i) => ( // 最多展示 40 条直接关系
+                  <div key={i} className="spread text-xs"> {/* 单条关系 */}
+                    {/* 方向、对端标签与关系码 */}
+                    <span>{l.source === selected ? '→' : '←'} {byId[l.source === selected ? l.target : l.source] || (l.source === selected ? l.target : l.source)}</span>
+                    {/* 真实关系码 */}
+                    <span className="code">{l.relation}</span>
+                  </div>
+                ))}
+            </div>
+          </div>
+        )
+      })()}
       {/* 表达式/配置：｛editMode && editable && (，绑定数据与事件 */}
       {editMode && editable && (
         // 界面元素 NodeEditPanel：承载页面结构与交互控件

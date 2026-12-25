@@ -110,7 +110,7 @@ def main() -> int:  # 执行端到端验收
     before_views = c.call("GET", "/api/v1/views")["data"]  # 导入前视图覆盖
     before_instances = sum(int(v.get("instanceCount") or 0) for v in before_views)  # 导入前实例总数
     before_rels = sum(int(v.get("relationCount") or 0) for v in before_views)  # 导入前关系总数
-    before_graph = c.call("GET", "/api/v1/graph")["data"]  # 导入前语义网规模
+    before_graph = c.call("GET", "/api/v1/graph?maxNodes=10000")["data"]  # 导入前语义网全量规模
     before_nodes = len(before_graph.get("nodes") or [])  # 语义网节点数
 
     boundary = "----KGPipeline" + uuid.uuid4().hex  # 上传边界
@@ -152,9 +152,13 @@ def main() -> int:  # 执行端到端验收
     check("OV-5b 真实投影", proj.get("dataSource") == "real" and int(proj.get("relationCount") or 0) > 0,
           f"关系 {proj.get('relationCount')}")  # 真实关系
 
-    after_graph = c.call("GET", "/api/v1/graph")["data"]  # 导入后语义网
-    after_nodes = len(after_graph.get("nodes") or [])  # 语义网节点数
-    check("语义网实时反馈", after_nodes > before_nodes, f"节点 {before_nodes}→{after_nodes}")  # 语义网规模
+    after_graph = c.call("GET", "/api/v1/graph?maxNodes=10000")["data"]  # 导入后语义网全量
+    after_nodes = len(after_graph.get("nodes") or [])  # 语义网全量节点数
+    # 默认限流视图也应按文档均衡抽到新导入文档的实例
+    doc_graph = c.call("GET", f"/api/v1/graph?documentId={doc_id}&maxNodes=400")["data"]  # 新文档独立语义网
+    doc_inst = sum(1 for n in (doc_graph.get("nodes") or []) if n.get("kind") == "instance")  # 新文档实例节点数
+    check("语义网实时反馈", after_nodes > before_nodes and doc_inst > 0,
+          f"全量节点 {before_nodes}→{after_nodes} / 新文档实例 {doc_inst}")  # 语义网规模与单文档可见性
 
     doc_no = str((imported.get("profile") or {}).get("docNo") or "JP 3-0")  # 画像识别的真实文号
     answer = c.call("POST", "/api/v1/chat/ask", {"message": f"{doc_no} 有多少知识实例和关系？"})["data"]  # 新文档问答

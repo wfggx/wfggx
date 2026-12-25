@@ -13,6 +13,9 @@ export type Projection = {
   isDemo?: boolean;
   // 真实关系条数、数据来源与空态原因
   relationCount?: number;
+  // 当前投影实际展示的实例与关系数，与真实总数并列以明确口径
+  displayedInstanceCount?: number;
+  displayedRelationCount?: number;
   dataSource?: string;
   emptyReason?: string;
   // 处理display: { entityTypes: string[]; relCodes: string[]; mode: stri

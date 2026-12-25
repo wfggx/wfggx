@@ -28,12 +28,12 @@ DB = ROOT / "backend" / "data" / "kg_real.db"  # 真实知识库
 BATCH = 25  # 每批翻译术语数
 
 
-def has_cjk(s: str) -> bool:
+def has_cjk(s: str) -> bool:  # 判断是否含真实中文字符
     """判断是否含真实中文字符。"""
     return bool(re.search(r"[\u3400-\u9fff]", str(s or "")))  # 命中汉字即真中文
 
 
-def clean_zh(s: str) -> str:
+def clean_zh(s: str) -> str:  # 清洗模型译名并过滤噪声
     """清洗候选译名，剔除解释性文字与英文残留。"""
     s = str(s or "").strip().strip("\"'。.")  # 去引号与句点
     s = re.sub(r"^(?:中文|译名|翻译)[:：]\s*", "", s)  # 去前缀
@@ -41,7 +41,7 @@ def clean_zh(s: str) -> str:
     return s if has_cjk(s) and len(s) <= 24 and not re.search(r"[A-Za-z]{5,}", s) else ""  # 过滤噪声
 
 
-def load_anchor_examples(conn: sqlite3.Connection) -> str:
+def load_anchor_examples(conn: sqlite3.Connection) -> str:  # 读取权威双语锚点
     """抽取已确认权威英中对照，作为模型术语风格锚点。"""
     rows = conn.execute(  # 读取权威译名样本
         "SELECT canonical_en, canonical_zh FROM standard_term "
@@ -50,7 +50,7 @@ def load_anchor_examples(conn: sqlite3.Connection) -> str:
     return "\n".join(f"{en} = {zh}" for en, zh in rows)  # 拼接锚点文本
 
 
-def ollama_batch(terms: list[str], anchors: str) -> list[str]:
+def ollama_batch(terms: list[str], anchors: str) -> list[str]:  # 调用真实 Ollama 批量翻译
     """调用本机 Ollama 批量翻译，返回与输入等长的候选译名列表。"""
     prompt = (  # 构造术语翻译提示词
         "你是军事条令术语翻译专家。请把下列美军军事术语逐条译为规范、简明的简体中文军语。\n"
@@ -89,7 +89,7 @@ def ollama_batch(terms: list[str], anchors: str) -> list[str]:
     raise ValueError(f"模型输出非 JSON 数组或对象: {raw[:120]}")  # 如实报错
 
 
-def generate(conn: sqlite3.Connection, limit: int) -> dict:
+def generate(conn: sqlite3.Connection, limit: int) -> dict:  # 生成 draft 译名候选
     """为缺少权威中文的术语生成候选译名入复核队列。"""
     rows = conn.execute(  # 筛选待译术语
         "SELECT t.term_code, t.canonical_en FROM standard_term t "
@@ -125,7 +125,7 @@ def generate(conn: sqlite3.Connection, limit: int) -> dict:
     return {"scanned": len(rows), "inserted": inserted}  # 返回统计
 
 
-def approve(conn: sqlite3.Connection, limit: int) -> dict:
+def approve(conn: sqlite3.Connection, limit: int) -> dict:  # 人工复核批准候选译名
     """人工批准后把候选译名回写权威主名，保留来源留痕。"""
     rows = conn.execute(  # 读取 draft 候选
         "SELECT c.id, c.term_code, c.candidate_zh, c.channel, c.model, c.source_ref, "
@@ -146,7 +146,7 @@ def approve(conn: sqlite3.Connection, limit: int) -> dict:
     return {"approved": approved}  # 返回统计
 
 
-def main() -> None:
+def main() -> None:  # 命令行入口
     """命令行入口。"""
     ap = argparse.ArgumentParser()  # 参数解析器
     ap.add_argument("--limit", type=int, default=100)  # 处理条数

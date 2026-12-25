@@ -20,6 +20,10 @@ LIFECYCLE_ZH = {  # 生命周期状态中文映射，避免英文表名直出
     "candidate": "待复核", "approved": "已确认", "active": "在用",  # 状态映射
     "deprecated": "已废止", "draft": "草稿",  # 状态映射
 }
+ELEMENT_ZH = {  # 七要素类型中文映射，用于矩阵表头可读
+    "entity": "实体", "action": "行动", "rule": "规则",  # 要素类型
+    "function": "功能", "relation": "关系", "axiom": "公理",  # 要素类型
+}
 
 
 def _nodes(instances: list[dict]) -> tuple[list[dict], dict[str, dict]]:  # 实例转图节点
@@ -29,28 +33,36 @@ def _nodes(instances: list[dict]) -> tuple[list[dict], dict[str, dict]]:  # 实�
 
 
 def _graph(db: Session, code: str, presentation: str, instances: list[dict],  # 真实关系图
-           task_dim: dict, max_clearance: int) -> dict | None:  # 无实例返回空
+           task_dim: dict, max_clearance: int,  # 任务维度与密级
+           max_links: int = 600, rels: list[dict] | None = None) -> dict | None:  # 边展示上限与复用关系
     """network/org/tree/flow 统一使用真实实例关系 + 任务挂接关系。"""
     if not instances:  # 无实例不能构造图
         return None  # 返回空态信号
     nodes, _ = _nodes(instances)  # 构造实例节点
     nodes.extend(task_dim.get("taskNodes", []))  # 挂接真实任务节点
     links: list[dict] = []  # 关系边集合
-    rels = rel_svc.relations_for_view(db, code, max_clearance,  # 真实实例关系
-                                      [int(i["id"]) for i in instances], limit=400)  # 查询上限
+    if rels is None:  # 未复用上层关系时按需查询
+        # 视图归属已限定两端；仅筛选后实例较少时才用 IN 子句进一步收紧
+        scope = [int(i["id"]) for i in instances] if len(instances) < 1000 else None
+        rels = rel_svc.relations_for_view(db, code, max_clearance,  # 真实实例关系
+                                          scope,  # 视图实例范围
+                                          limit=max_links * 3, per_code=max_links)  # 放宽每码配额，避免截断
+    else:  # 上层已查全量关系，图渲染按真实规模取平衡抽样上限
+        max_links = min(len(rels), 1500)
     by_code: dict[str, list[dict]] = defaultdict(list)  # 按关系码分组，避免单一关系淹没图谱
     for r in rels:  # 逐条归类
         by_code[r["relation_code"]].append(r)  # 记录到对应关系码
     chosen: list[dict] = []  # 轮转抽样结果
     codes = sorted(by_code, key=lambda c: (c != "CO_OCCUR", c))  # 证据共现优先，其余按码排序
-    for round_no in range(8):  # 每类最多取 8 条，保证 37 类关系都能出现
+    max_round = max((len(b) for b in by_code.values()), default=0)  # 轮转轮数按真实最大桶决定
+    for round_no in range(max_round):  # 逐轮取遍全部真实关系，不再固定 8 轮
         for code_key in codes:  # 轮转每个关系码
             bucket = by_code[code_key]  # 当前关系码的关系列表
             if round_no < len(bucket):  # 尚有未选关系
                 chosen.append(bucket[round_no])  # 取一条
-                if len(chosen) >= 120:  # 控制图密度
+                if len(chosen) >= max_links:  # 达到展示上限
                     break  # 达到上限
-        if len(chosen) >= 120:  # 达到上限
+        if len(chosen) >= max_links:  # 达到上限
             break  # 结束轮转
     for r in chosen:  # 转换为前端图边结构
         links.append({  # 转换为前端图边结构
@@ -73,10 +85,14 @@ def _graph(db: Session, code: str, presentation: str, instances: list[dict],  # 
 
 
 def _matrix(db: Session, code: str, instances: list[dict],  # 真实关系矩阵
-            task_dim: dict, max_clearance: int) -> dict | None:  # 无数据返回空
-    """行=源 DM2 数据组，列=目标 DM2 数据组，单元格=真实关系条数与关系码。"""
-    rels = rel_svc.relations_for_view(db, code, max_clearance,  # 查询真实关系
-                                      [int(i["id"]) for i in instances], limit=400)  # 上限控制
+            task_dim: dict, max_clearance: int,  # 任务维度与密级
+            rels: list[dict] | None = None) -> dict | None:  # 复用关系与空态
+    """行=真实七要素类型，列=真实七要素类型，单元格=真实关系条数与关系码。"""
+    if rels is None:  # 未复用上层关系时按需查询
+        scope = [int(i["id"]) for i in instances] if len(instances) < 1000 else None
+        rels = rel_svc.relations_for_view(db, code, max_clearance,  # 查询真实关系
+                                          scope,  # 视图实例范围
+                                          limit=20000, per_code=3000)  # 完整统计真实关系矩阵
     if not rels:  # 无真实关系时尝试任务挂接矩阵
         by_inst = pr._instance_task_map(task_dim)  # 实例任务映射
         if not by_inst:  # 无任务挂接则返回空态
@@ -93,11 +109,24 @@ def _matrix(db: Session, code: str, instances: list[dict],  # 真实关系矩阵
                                   "value": "挂接", "level": 0})  # 真实挂接标记
         return {"rows": rows, "cols": cols, "cells": cells,  # 返回任务矩阵
                 "rowLabel": "知识实例", "colLabel": "ART 任务"}  # 表头说明
-    rows = sorted({r["source_group"] or "未分类" for r in rels})[:10]  # 源数据组
-    cols = sorted({r["target_group"] or "未分类" for r in rels})[:10]  # 目标数据组
+    # 主锚点大量落在 L0「目标」节点，仅按 DM2 数据组分组会让矩阵退化为 1×2；
+    # 改用实例真实的 element_type（实体/行动/规则/函数等）为主分组，缺失时回退 DM2 数据组。
+    id_set = {int(r["source_id"]) for r in rels} | {int(r["target_id"]) for r in rels}  # 关系两端实例
+    marks = ",".join(f":m{n}" for n in range(len(id_set)))  # 参数占位
+    et_rows = db.execute(text(  # 查询真实要素类型
+        "SELECT id, element_type FROM instance WHERE id IN (" + marks + ")"  # 限定两端实例
+    ), {f"m{n}": v for n, v in enumerate(id_set)}).mappings().all()  # 取得结果
+    etype = {int(r["id"]): str(r["element_type"] or "") for r in et_rows}  # 实例→要素类型
+
+    def _grp(r: dict, side: str) -> str:  # 端点分组名
+        raw = etype.get(int(r[f"{side}_id"])) or r[f"{side}_group"] or "未分类"  # 要素类型优先
+        return ELEMENT_ZH.get(raw, raw)  # 中文可读表头
+
+    rows = sorted({_grp(r, "source") for r in rels})[:12]  # 源要素分组
+    cols = sorted({_grp(r, "target") for r in rels})[:12]  # 目标要素分组
     pair: dict[tuple[str, str], list[str]] = defaultdict(list)  # 分组关系码
     for r in rels:  # 汇总每对分组的真实关系
-        key = (r["source_group"] or "未分类", r["target_group"] or "未分类")  # 定位单元格
+        key = (_grp(r, "source"), _grp(r, "target"))  # 定位单元格
         if key[0] in rows and key[1] in cols:  # 保留在展示范围内
             pair[key].append(r["relation_code"])  # 记录关系码
     cells = []  # 单元格集合
@@ -111,7 +140,7 @@ def _matrix(db: Session, code: str, instances: list[dict],  # 真实关系矩阵
             cells.append({"row": a, "col": b, "value": f"{top} ×{len(codes)}",  # 真实关系统计
                           "level": 0 if len(codes) >= 5 else 1 if len(codes) >= 2 else 2})  # 强度分级
     return {"rows": rows, "cols": cols, "cells": cells,  # 返回关系矩阵
-            "rowLabel": "源 DM2 数据组", "colLabel": "目标 DM2 数据组"}  # 表头说明
+            "rowLabel": "源七要素类型", "colLabel": "目标七要素类型"}  # 表头说明
 
 
 def _paragraph_page(db: Session, ref: str) -> int:  # 证据来源定位页码
@@ -131,12 +160,13 @@ def _sequence(db: Session, code: str, instances: list[dict],  # 真实事件序�
               max_clearance: int) -> dict | None:  # 无关系返回空
     """以真实实例关系的 evidence 段落顺序生成事件追踪消息。"""
     rels = rel_svc.relations_for_view(db, code, max_clearance,  # 真实关系
-                                      [int(i["id"]) for i in instances], limit=30)  # 序列上限
+                                      [int(i["id"]) for i in instances],  # 限定当前视图实例
+                                      limit=200, per_code=100)  # 放宽序列上限，按真实页序完整呈现
     rels = [r for r in rels if r["source_ref"].startswith("evidence:paragraph:")]  # 仅保留有段落证据的关系
     if not rels:  # 没有证据顺序关系
         return None  # 明确空态
     rels.sort(key=lambda r: (_paragraph_page(db, r["source_ref"]), r["id"]))  # 按真实页序排列
-    lanes = sorted({r["source_label"] for r in rels} | {r["target_label"] for r in rels})[:8]  # 生命线=真实实例
+    lanes = sorted({r["source_label"] for r in rels} | {r["target_label"] for r in rels})[:12]  # 生命线=真实实例
     messages = []  # 消息列表
     for idx, r in enumerate(rels, 1):  # 按真实顺序编号
         pg = _paragraph_page(db, r["source_ref"])  # 真实页码
@@ -163,9 +193,9 @@ def _timeline(db: Session, instances: list[dict]) -> dict | None:  # 真实时�
         "GROUP BY i.id"  # 每实例一行
     ), {f"i{n}": int(i["id"]) for n, i in enumerate(instances)}).mappings().all()  # 执行查询
     meta = {int(r["id"]): dict(r) for r in rows}  # 实例元数据索引
-    lanes = sorted({(meta.get(int(i["id"]), {}).get("doc_no") or "未标注文档") for i in instances})[:6]  # 泳道=真实文号
+    lanes = sorted({(meta.get(int(i["id"]), {}).get("doc_no") or "未标注文档") for i in instances})[:12]  # 泳道=真实文号
     items, milestones = [], []  # 时间条与真实里程碑
-    for i in instances[:24]:  # 控制展示密度
+    for i in instances[:60]:  # 展示更多真实实例时间条
         m = meta.get(int(i["id"]), {})  # 取元数据
         start = int(m.get("page_no") or 1)  # 起始=证据真实页码
         items.append({"lane": m.get("doc_no") or "未标注文档",  # 泳道
@@ -190,7 +220,7 @@ def _state(instances: list[dict]) -> dict | None:  # 真实生命周期状态
 
 
 def _er(db: Session, instances: list[dict], max_clearance: int,  # 真实实体关系图
-        limit: int = 60) -> dict | None:  # 无本体节点返回空
+        limit: int = 120) -> dict | None:  # 无本体节点返回空
     """用实例锚定的真实 ontology_node 与 ontology_edge 构建 ER 图。"""
     if not instances:  # 无实例
         return None  # 返回空态
@@ -219,14 +249,15 @@ def _er(db: Session, instances: list[dict], max_clearance: int,  # 真实实体�
         "SELECT source_id, target_id, relation_code, source_ref FROM ontology_edge "  # 边字段
         "WHERE source_id IN (" + marks + ") AND target_id IN (" + marks + ") "  # 两端都在范围内
         "ORDER BY relation_code LIMIT :lim"  # 稳定截断
-    ), {**{f"n{k}": v for k, v in enumerate(node_ids)}, "lim": 120}).all()  # 执行查询
+    ), {**{f"n{k}": v for k, v in enumerate(node_ids)}, "lim": 400}).all()  # 执行查询
     relations = [{"from": f"o{s}", "to": f"o{t}", "label": rc, "cardinality": "—"}  # 真实关系码
                  for s, t, rc, _ in edges]  # 聚合关系
     return {"entities": entities, "relations": relations, "layout": "er"}  # 返回 ER 数据
 
 
 def build(db: Session, code: str, presentation: str, instances: list[dict],  # 统一构建入口
-          task_dim: dict, max_clearance: int) -> dict | None:  # 无真实数据返回 None
+          task_dim: dict, max_clearance: int,  # 任务维度与密级
+          rels: list[dict] | None = None) -> dict | None:  # 复用上层已查真实关系
     """按标准展示形式生成真实数据；任何形式都不返回演示数据。"""
     if presentation == "stats":  # AV-1 统计概览：全库口径，不受视图映射限制
         from app.domain.services.projection_service import _stats_projection  # 局部导入避免循环依赖
@@ -234,7 +265,7 @@ def build(db: Session, code: str, presentation: str, instances: list[dict],  # �
             "SELECT i.id, i.label, i.layer, i.ontology_node_id, i.classification, i.lifecycle_state, "  # 实例字段
             "i.confidence, i.source_channel, ond.semantic_role, ond.data_group AS node_group "  # 本体锚点字段
             "FROM instance i LEFT JOIN ontology_node ond ON ond.id=i.ontology_node_id "  # 关联本体节点
-            "WHERE i.classification<=:mc AND i.deleted_at IS NULL ORDER BY i.id LIMIT 500"  # 密级与软删过滤
+            "WHERE i.classification<=:mc AND i.deleted_at IS NULL ORDER BY i.id"  # 密级与软删过滤，全库真实实例不截断
         ), {"mc": max_clearance}).mappings().all()  # 取得真实行
         all_instances = [dict(r) for r in all_rows]  # 转为字典列表
         data = _stats_projection(db, max_clearance, all_instances)  # 真实全库统计
@@ -244,9 +275,9 @@ def build(db: Session, code: str, presentation: str, instances: list[dict],  # �
     if presentation == "table":  # 集成字典表
         return pr._table_projection(instances, task_dim)  # 真实实例表
     if presentation in ("network", "org", "tree", "flow"):  # 关系图类
-        return _graph(db, code, presentation, instances, task_dim, max_clearance)  # 真实图
+        return _graph(db, code, presentation, instances, task_dim, max_clearance, rels=rels)  # 真实图
     if presentation == "matrix":  # 矩阵类
-        return _matrix(db, code, instances, task_dim, max_clearance)  # 真实矩阵
+        return _matrix(db, code, instances, task_dim, max_clearance, rels=rels)  # 真实矩阵
     if presentation == "sequence":  # 事件追踪
         return _sequence(db, code, instances, max_clearance)  # 真实序列
     if presentation == "timeline":  # 时序图

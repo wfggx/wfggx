@@ -46,6 +46,11 @@ def create_document(db: Session, *, title: str, doc_no: str | None, revision_no:
                     file_hash: str, source_path: str, fmt: str, page_count: int | None,  # 处理页数与落盘路径
                     effective_from: str | None = None, effective_to: str | None = None) -> dict: # 生效/失效日期，与画像同源
     now = _now() # 调用 _now：执行对应业务步骤
+    # 已软删文档保留审计记录但释放唯一文件哈希（改为墓碑值），允许用户重新导入同一份条令
+    db.execute(text(
+        "UPDATE document SET file_hash='deleted:' || CAST(id AS TEXT) || ':' || file_hash "
+        "WHERE file_hash=:h AND deleted_at IS NOT NULL AND file_hash NOT LIKE 'deleted:%'"
+    ), {"h": file_hash})
     r = db.execute( # 调用 execute：执行数据库语句
         text(  # 处理text(
             "INSERT INTO document(title,doc_no,revision_no,issuing_org,language,classification,"  # 处理密级、版本号、浏览器文档对象、标题

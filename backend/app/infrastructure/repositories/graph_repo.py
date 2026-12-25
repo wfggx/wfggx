@@ -4,7 +4,7 @@
 """
 from __future__ import annotations  # 引入 __future__：提供本模块所需的基础能力
 
-from collections import deque  # 引入 collections：提供本模块所需的基础能力
+from collections import defaultdict, deque  # 邻接索引与子图遍历，O(N+E) 裁剪支撑大规模实例
 from typing import Any  # 引入 typing：提供本模块所需的基础能力
 
 from sqlalchemy import text  # 引入 sqlalchemy：提供本模块所需的基础能力
@@ -24,40 +24,39 @@ def _build_domain_set(db: Session, domain: str | None) -> set[int] | None:  # �
 
 
 def _apply_focus(nodes: dict[str, dict], edges: list[dict], focus: str,  # 按观察口径裁剪语义网
-                 max_instances: int = 200, max_ontology: int = 120,  # 控制默认聚焦规模
-                 max_tasks: int = 30, max_terms: int = 60) -> tuple[dict[str, dict], list[dict]]:
-    """按真实边做一层邻域裁剪，只减少展示范围，不新增或伪造任何节点与边。"""
+                 max_instances: int = 10000, max_ontology: int = 1200,  # M40：覆盖全量实例，避免 1000 硬截断
+                 max_tasks: int = 120, max_terms: int = 120) -> tuple[dict[str, dict], list[dict]]:
+    """按真实边做一层邻域裁剪，只减少展示范围，不新增或伪造任何节点与边。
+
+    M40 性能修复：旧版对每个任务/术语节点全量扫描 edges（O(N×E)），
+    在 6600 实例 / 11708 边规模下耗时约 19 秒；改为一次构建无向邻接表 O(E)，
+    再用集合交集判定邻域，整体降至 O(N+E)。
+    """
     if focus == "full":  # 全量语义网：保持原始行为
         return nodes, edges  # 直接返回
-    keep: set[str] = set()  # 允许展示的节点键
-    inst_keys = sorted(k for k in nodes if k.startswith("i:"))  # 稳定排序实例节点
-    if focus in ("instance", "term"):  # 实例聚焦或术语锚点
-        keep.update(inst_keys[:max_instances] if focus == "instance" else [])  # 实例聚焦限流
-    # 与保留实例或术语直接相连的本体节点
-    seed = keep.copy()  # 保存种子集合
-    for e in edges:  # 遍历真实边
+    adj: dict[str, set[str]] = defaultdict(set)  # 无向邻接表：节点键 → 相邻节点键
+    for e in edges:  # 一次遍历构建邻接索引
         s, t = e.get("source"), e.get("target")  # 读取两端
-        if s in seed and isinstance(t, str) and t.startswith("o:"):  # 一端是种子、另一端是本体
-            keep.add(t)  # 纳入本体锚点
-        if t in seed and isinstance(s, str) and s.startswith("o:"):  # 反向同理
-            keep.add(s)  # 纳入本体锚点
-    onodes = sorted(k for k in keep if k.startswith("o:"))  # 稳定排序本体节点
-    keep = {k for k in keep if not k.startswith("o:")}  # 先清空本体集合
-    keep.update(onodes[:max_ontology])  # 应用本体上限
-    onode_set = set(onodes[:max_ontology])  # 有效本体锚点
+        if isinstance(s, str) and isinstance(t, str):  # 仅处理字符串节点键
+            adj[s].add(t)  # 正向邻接
+            adj[t].add(s)  # 反向邻接
+    keep: set[str] = set()  # 允许展示的节点键
+    if focus == "instance":  # 实例聚焦：按真实实例全集（受 max_instances 上限约束）
+        inst_keys = sorted(k for k in nodes if k.startswith("i:"))  # 稳定排序实例节点
+        keep.update(inst_keys[:max_instances])  # 应用实例上限
+    seed = keep.copy()  # 保存种子集合
+    onodes: set[str] = set()  # 与种子直接相连的本体节点
+    for k in seed:  # 遍历种子节点
+        onodes.update(n for n in adj.get(k, ()) if n.startswith("o:"))  # 收集本体锚点
+    onode_set = set(sorted(onodes)[:max_ontology])  # 稳定截断并转为集合
+    keep.update(onode_set)  # 纳入本体锚点
     if focus in ("instance", "ontology"):  # 实例聚焦/本体骨架带一层任务节点
         tkeys = [k for k, n in nodes.items()  # 任务节点
-                 if n.get("kind") == "task" and any(  # 与该本体锚点相连的任务
-                     (e.get("source") == k and e.get("target") in onode_set) or  # 正向
-                     (e.get("target") == k and e.get("source") in onode_set)  # 反向
-                     for e in edges)]  # 逐边判定
+                 if n.get("kind") == "task" and (adj.get(k, set()) & onode_set)]  # 集合交集判定邻域
         keep.update(sorted(tkeys)[:max_tasks])  # 任务节点限流
     if focus in ("instance", "term"):  # 术语锚点仅保留与有效本体直接相连的术语
         term_keys = [k for k, n in nodes.items()  # 术语节点
-                     if n.get("kind") == "term" and any(  # 与本体锚点存在 realize 边
-                         (e.get("source") == k and e.get("target") in onode_set) or  # 正向
-                         (e.get("target") == k and e.get("source") in onode_set)  # 反向
-                         for e in edges)]  # 逐边判定
+                     if n.get("kind") == "term" and (adj.get(k, set()) & onode_set)]  # 集合交集判定邻域
         keep.update(sorted(term_keys)[:max_terms])  # 术语节点限流
     kept_edges = [e for e in edges if e.get("source") in keep and e.get("target") in keep]  # 只保留两端可见的真实边
     return {k: v for k, v in nodes.items() if k in keep}, kept_edges  # 返回聚焦后的子图
@@ -107,7 +106,8 @@ def graph_data(db: Session, *, max_clearance: int, domain: str | None, view_code
         gb.add_task_foundation_edges(edges, tmap, task_ids, nodes) # 调用 add_task_foundation_edges：执行对应业务步骤
 
     # 2) 知识实例节点（密级过滤 + 领域/视图/关键词裁剪）
-    where = ["i.classification <= :mc", "i.deleted_at IS NULL"]
+    where = ["i.classification <= :mc", "i.deleted_at IS NULL",  # 密级与软删过滤
+             "(d.deleted_at IS NULL OR d.id IS NULL)"]  # 已删除文档的实例不进入实时语义网
     params: dict[str, Any] = {"mc": max_clearance}  # 设定 请求参数：最高密级权限
     if view_code:  # 条件判定：DoDAF 视图码，命中后进入对应处理分支
         where.append("i.id IN (SELECT instance_id FROM instance_view WHERE view_code=:vc)")  # 设定 DoDAF 视图码：DoDAF 视图码
@@ -122,13 +122,21 @@ def graph_data(db: Session, *, max_clearance: int, domain: str | None, view_code
     if task_code:  # 条件判定：ART 任务码，命中后进入对应处理分支
         where.append("i.id IN (SELECT instance_id FROM instance_task WHERE task_code LIKE :tc)")  # 执行调用：ART 任务码
         params["tc"] = f"{task_code}%"  # 设定 请求参数：ART 任务码
+    # 按文档均衡抽样：默认限流时每份条令都有代表实例进入语义网，
+    # 避免新导入文档因实例编号靠后被 ORDER BY id LIMIT 截断而“看不见”。
     inst_rows = db.execute( # 调用 execute：执行数据库语句
         text(  # 处理text(
+            "SELECT * FROM ("  # 子查询按文档编号轮转
             f"SELECT i.*, dv.document_id AS document_id, d.title AS document_title, "  # 处理文档归属、标题
-            f"dv.version_no AS version_no FROM instance i "  # 处理知识实例
+            f"dv.version_no AS version_no, ond.data_group AS data_group, "  # 处理版本与 DM2 数据组
+            f"ond.semantic_role AS semantic_role, "  # 处理语义角色
+            "ROW_NUMBER() OVER (PARTITION BY dv.document_id ORDER BY i.id) AS doc_rn "  # 文档内行号，供均衡轮转
+            f"FROM instance i "  # 处理语义角色与知识实例
             f"LEFT JOIN document_version dv ON dv.id=i.version_id "  # 设定 文档版本表：版本归属
             f"LEFT JOIN document d ON d.id=dv.document_id "  # 设定 浏览器文档对象：文档归属
-            f"WHERE {' AND '.join(where)} ORDER BY i.id LIMIT :lim" # 调用 join：执行对应业务步骤
+            f"LEFT JOIN ontology_node ond ON ond.id=i.ontology_node_id "  # 关联本体锚点取得真实数据组
+            f"WHERE {' AND '.join(where)}"  # 调用 join：执行对应业务步骤
+            ") t ORDER BY doc_rn, id LIMIT :lim"  # 逐文档轮转取实例，保证新文档即时可见
         ),
         {**params, "lim": max_nodes},  # 处理请求参数
     ).mappings().all() # 调用 all：执行对应业务步骤

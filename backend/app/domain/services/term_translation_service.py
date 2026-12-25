@@ -24,12 +24,12 @@ _BATCH = 25  # 单批翻译术语数
 _settings = get_settings()  # 全局配置单例
 
 
-def has_cjk(value: str | None) -> bool:
+def has_cjk(value: str | None) -> bool:  # 判断译名是否含真实中文字符
     """判断是否含真实中文字符。"""
     return bool(re.search(r"[\u3400-\u9fff]", str(value or "")))  # 命中汉字即真中文
 
 
-def clean_zh(value: str | None) -> str:
+def clean_zh(value: str | None) -> str:  # 清洗模型译名并拒绝英文残留
     """清洗模型译名，拒绝解释文字与英文残留。"""
     s = str(value or "").strip().strip("\"'。.")  # 去引号与句点
     s = re.sub(r"^(?:中文|译名|翻译)[:：]\s*", "", s)  # 去前缀
@@ -37,7 +37,7 @@ def clean_zh(value: str | None) -> str:
     return s if has_cjk(s) and len(s) <= 24 and not re.search(r"[A-Za-z]{5,}", s) else ""  # 过滤噪声
 
 
-def _anchors(db: Session) -> str:
+def _anchors(db: Session) -> str:  # 读取权威英中对照作为翻译风格锚点
     """取已确认权威英中对照作为翻译风格锚点。"""
     rows = db.execute(  # 读取已确认双语术语
         text("SELECT canonical_en, canonical_zh FROM standard_term "
@@ -46,7 +46,7 @@ def _anchors(db: Session) -> str:
     return "\n".join(f"{en} = {zh}" for en, zh in rows)  # 拼接锚点文本
 
 
-def _ollama_batch(terms: list[str], anchors: str) -> list[str]:
+def _ollama_batch(terms: list[str], anchors: str) -> list[str]:  # 调用真实 Ollama 批量翻译
     """调用 Ollama 原生批量接口，兼容数组与按术语键的对象返回。"""
     prompt = (  # 构造术语翻译提示词
         "你是军事条令术语翻译专家。请把下列美军军事术语逐条译为规范、简明的简体中文军语。\n"
@@ -85,7 +85,7 @@ def _ollama_batch(terms: list[str], anchors: str) -> list[str]:
 
 
 def list_candidates(db: Session, *, status: str = "draft", limit: int = 50,
-                    page: int = 1) -> dict:
+                    page: int = 1) -> dict:  # 分页查询候选译名队列
     """分页查询候选译名及状态统计。"""
     lim = max(1, min(int(limit), 200))  # 约束分页上限
     off = max(0, int(page) - 1) * lim  # 计算偏移
@@ -107,7 +107,7 @@ def list_candidates(db: Session, *, status: str = "draft", limit: int = 50,
 
 
 def generate_candidates(db: Session, *, limit: int, user_id: int, user_name: str,
-                        max_clearance: int) -> dict:
+                        max_clearance: int) -> dict:  # 真实模型批量生成译名候选
     """用真实 Ollama 模型为无中文主名的标准术语生成候选译名。"""
     cap = max(1, min(int(limit), 500))  # 单次上限
     rows = db.execute(  # 筛选待译术语

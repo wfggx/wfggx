@@ -110,7 +110,9 @@ def ensure(db: Session) -> dict:  # 空库首次自举
 
 
 def relations_for_view(db: Session, code: str, max_clearance: int,  # 视图真实关系
-                       instance_ids: list[int] | None = None, limit: int = 200) -> list[dict]:  # 关系上限
+                       instance_ids: list[int] | None = None,  # 可选实例范围
+                       limit: int = 200,  # 结果总上限
+                       per_code: int = 8) -> list[dict]:  # 关系码配额，可由投影放宽以展示全量
     """返回某视图内两端都合规的关系，带端点名称与证据来源。"""
     where = ["i1.classification<=:mc", "i2.classification<=:mc",  # 两端密级过滤
              "i1.deleted_at IS NULL", "i2.deleted_at IS NULL"]  # 排除软删实例
@@ -123,7 +125,7 @@ def relations_for_view(db: Session, code: str, max_clearance: int,  # 视图真�
         marks = ",".join(f":i{n}" for n in range(len(instance_ids)))  # 参数占位串
         where.append(f"r.source_id IN ({marks}) AND r.target_id IN ({marks})")  # 限定端点
         params.update({f"i{n}": v for n, v in enumerate(instance_ids)})  # 绑定实例编号
-    params["per_code"] = 8  # 每种关系码最多取 8 条，保证 37 类关系都能呈现
+    params["per_code"] = max(1, int(per_code))  # 每种关系码配额，投影可按真实规模放宽
     rows = db.execute(text(  # 查询真实实例关系（按关系码配额抽样，避免单一关系淹没视图）
         "WITH ranked AS ("  # 窗口排序 CTE
         "SELECT r.id, r.source_id, r.target_id, r.relation_code, r.source_ref, r.confidence, "  # 关系字段

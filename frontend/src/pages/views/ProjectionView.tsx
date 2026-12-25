@@ -34,8 +34,13 @@ export function ProjectionView({ p, code, reload }: {
         <span className="badge">{p.coverageLabel}</span>
         {/* 真实数据来源标识与关系条数，不再出现演示数据 */}
         {p.dataSource === 'real' && <span className="badge badge-ok">真实数据</span>}
-        {p.instanceCount != null && <span className="badge badge-info">投影实例 {p.instanceCount}</span>}
+        {p.instanceCount != null && <span className="badge badge-info">真实实例 {p.instanceCount}</span>}
         {p.relationCount != null && <span className="badge badge-info">真实关系 {p.relationCount}</span>}
+        {/* 展示密度与真实总数并列，避免把投影限流误读为数据缺失 */}
+        {p.displayedInstanceCount != null && p.displayedInstanceCount < (p.instanceCount || 0) &&
+          <span className="badge badge-warn" title="可按领域/类型/链路筛选以查看指定范围的完整实例">当前展示 {p.displayedInstanceCount} 实例</span>}
+        {p.displayedRelationCount != null && p.displayedRelationCount < (p.relationCount || 0) &&
+          <span className="badge badge-warn" title="按 DM2 关系码轮转展示，保证每类真实关系都可见">当前展示 {p.displayedRelationCount} 关系</span>}
         {/* 表达式/配置：｛(p.data as GraphData | null)?.edited && <span className="ba，绑定数据与事件 */}
         {(p.data as GraphData | null)?.edited && <span className="badge badge-warn">已人工修订</span>}
       {/* 界面元素 div：承载页面结构与交互控件 */}
