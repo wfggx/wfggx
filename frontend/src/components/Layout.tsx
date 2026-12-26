@@ -87,7 +87,7 @@ const titles: Record<string, string> = {
   // 处理要素抽取、术语对齐、复核、任务要素
   '/terms': '本体管理', '/task-ontology': '领域本体', '/alignment': '术语对齐', '/extraction': '要素加工', '/review': '复核队列',
   // 处理影响分析、图谱
-  '/instances': '知识实例', '/views': '视图矩阵', '/graph': '全要素语义网', '/statements': '条令知识', '/impact': '影响分析与交付',
+  '/instances': '知识实例', '/views': '视图矩阵', '/graph': '语义网', '/statements': '条令知识', '/impact': '影响分析与交付',
   // 处理运行指标
   '/ops': '运维中心',
 }
@@ -136,18 +136,16 @@ export default function Layout() {
         <div className="brand">
           {/* 界面元素 div：标题 */}
           <div className="brand-title">条令知识工程</div>
-          {/* 界面元素 div：承载页面结构与交互控件 */}
-          <div className="brand-sub">Doctrine KG Platform</div>
         {/* 界面元素 div：承载页面结构与交互控件 */}
         </div>
         {/* 界面元素 nav：承载页面结构与交互控件 */}
         <nav className="nav">
           {/* 遍历处理：｛navGroups.map(group => (，逐项生成或校验结果 */}
-          {navGroups.map(group => (
+          {navGroups.map((group, gi) => (
             // 界面元素 div：中文字段标签映射
             <div key={group.label}>
-              {/* 界面元素 div：中文字段标签映射 */}
-              <div className="nav-group-label">{group.label}</div>
+              {/* 组间细分隔线，菜单仅保留图标与功能名称 */}
+              {gi > 0 && <div className="nav-divider" />}
               {/* 遍历处理：数据条目，逐项生成或校验结果 */}
               {group.items.map(item => (
                 // 界面元素 NavLink：承载页面结构与交互控件

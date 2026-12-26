@@ -36,6 +36,7 @@ TABLES = [
     "knowledge_lifecycle", "view_node_binding", "view_node_edit", "view_edge_edit",  # 生命周期与修订
     "knowledge_subset",  # 知识子集
     "doctrine_statement",  # M41：规定级条令知识条目（五槽 + 原文证据 + 实例挂接）
+    "statement_relation",  # M42：规定级语义关系（证据门控，支持规定级语义网）
 ]
 
 # 原文脱敏规则：表 → 需要置空的列（保留结构用于演示，不携带条令全文与本地路径）
@@ -76,7 +77,7 @@ def export() -> dict:  # 导出真实快照
                 rows.append(d)  # 追加
         data[table] = rows  # 写入快照
     conn.close()  # 关闭连接
-    payload = {"version": "M41-real-snapshot", "tables": data}  # 封装版本信息
+    payload = {"version": "M42-real-snapshot", "tables": data}  # 封装版本信息
     OUT_JSON.parent.mkdir(parents=True, exist_ok=True)  # 确保目录存在
     OUT_JSON.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")  # 落盘
     return {k: len(v) for k, v in data.items()}  # 返回表行数统计

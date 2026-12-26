@@ -94,7 +94,11 @@ def _link(db: Session, view_code: str, instance_ids: set[int]) -> int:
 
 
 def _semantic_ids(db: Session, view_code: str, groups: tuple[str, ...]) -> set[int]:
-    """按视图语义数据组取真实实例编号；空元组表示该视图收录全量实例。"""
+    """按视图语义数据组取真实实例编号；空元组表示该视图收录全量实例。
+
+    M42：按实例主类锚点（instance.ontology_node_id）归属，不再把全部多维侧面
+    都纳入，否则所有视图因侧面交叉而饱和为同一集合（Jaccard=1.0）。
+    """
     if not groups:  # 空元组表示全量实例
         rows = db.execute(text(  # 查询全部有效实例
             "SELECT id FROM instance WHERE deleted_at IS NULL"  # 排除软删
@@ -102,15 +106,12 @@ def _semantic_ids(db: Session, view_code: str, groups: tuple[str, ...]) -> set[i
         return {int(r[0]) for r in rows}  # 返回编号集合
     marks = ",".join(f":g{n}" for n in range(len(groups)))  # 构造参数占位
     params = {f"g{n}": g for n, g in enumerate(groups)}  # 绑定数据组名称
-    rows = db.execute(text(  # 按主锚点或多本体锚点匹配数据组
+    rows = db.execute(text(  # 按主类锚点匹配数据组
         "SELECT DISTINCT i.id FROM instance i "  # 有效实例
-        "LEFT JOIN ontology_node ond ON ond.id=i.ontology_node_id "  # 主锚点
+        "JOIN ontology_node ond ON ond.id=i.ontology_node_id "  # 主类锚点
         "WHERE i.deleted_at IS NULL "  # 排除软删
-        f"AND (ond.data_group IN ({marks}) OR EXISTS ("  # 主锚点命中或任一锚点命中
-        "SELECT 1 FROM instance_node_link il "  # 多锚点关联
-        "JOIN ontology_node n ON n.id=il.ontology_node_id "  # 锚点本体节点
-        f"WHERE il.instance_id=i.id AND n.data_group IN ({marks})))"  # 锚点数据组命中
-    ), params).all()  # 绑定数据组参数，同名占位符自动复用
+        f"AND ond.data_group IN ({marks})"  # 主类数据组命中
+    ), params).all()  # 绑定数据组参数
     return {int(r[0]) for r in rows}  # 返回编号集合
 
 
@@ -167,6 +168,47 @@ def project_views(db: Session) -> dict:
             touched_views.append(code)  # 记录视图
     db.commit()  # 提交挂接变更
     return {"addedLinks": added, "views": touched_views}  # 返回统计
+
+
+def _target_for_view(db: Session, code: str, codes: list[str]) -> set[int]:
+    """计算单个视图应挂接的真实实例集合（关系码 + 主类语义 + 端点闭包）。"""
+    target: set[int] = set()  # 当前视图应挂接的真实实例
+    if codes:  # 视图定义了 DM2 关系码
+        marks = ",".join(f":c{i}" for i in range(len(codes)))  # 构造参数占位
+        params = {f"c{i}": c for i, c in enumerate(codes)}  # 绑定关系码参数
+        rows = db.execute(text(  # 读取同码真实关系两端实例
+            f"SELECT DISTINCT r.source_id, r.target_id FROM instance_relation r "
+            f"JOIN instance s ON s.id=r.source_id AND s.deleted_at IS NULL "
+            f"JOIN instance t ON t.id=r.target_id AND t.deleted_at IS NULL "
+            f"WHERE r.relation_code IN ({marks})"
+        ), params).all()  # 取得关系行
+        for src, dst in rows:  # 逐条关系挂接两端实例
+            target.add(int(src))  # 源实例
+            target.add(int(dst))  # 目标实例
+    if code in VIEW_DATA_GROUPS:  # 按 DoDAF 视图语义挂接对应 DM2 数据组实例
+        target.update(_semantic_ids(db, code, VIEW_DATA_GROUPS[code]))  # 合并语义归属实例
+    target.update(_closure_ids(db, code, target))  # 关系端点闭包，避免视图内关系被端点缺失丢弃
+    return target  # 返回应挂接集合
+
+
+def rebuild_views(db: Session) -> dict:
+    """按当前真实主类锚点与证据门控关系整体重算 52 视图挂接（清理 M40 历史饱和归属）。"""
+    all_views = db.execute(text("SELECT code, coverage FROM dodaf_view")).all()  # 读取全部视图
+    gap_codes = [str(code) for code, cov in all_views if str(cov) == "gap"]  # 权威缺口视图
+    if gap_codes:  # 清理缺口视图残留挂接
+        marks = ",".join(f":g{i}" for i in range(len(gap_codes)))  # 占位符
+        db.execute(text(f"DELETE FROM instance_view WHERE view_code IN ({marks})"),  # 删除残留
+                   {f"g{i}": c for i, c in enumerate(gap_codes)})  # 绑定参数
+    total = 0  # 累计挂接数
+    by_view: dict[str, int] = {}  # 分视图统计
+    for code, codes, _coverage in _view_rel_codes(db):  # 遍历非缺口视图
+        target = _target_for_view(db, code, codes)  # 计算真实归属集合
+        db.execute(text("DELETE FROM instance_view WHERE view_code=:vc"), {"vc": code})  # 清理旧投影
+        added = _link(db, code, target)  # 幂等写入新归属
+        total += len(target)  # 累计真实归属
+        by_view[code] = len(target)  # 记录分视图规模
+    db.commit()  # 原子提交
+    return {"totalLinks": total, "views": by_view}  # 返回真实统计
 
 
 def ensure(db: Session) -> dict:

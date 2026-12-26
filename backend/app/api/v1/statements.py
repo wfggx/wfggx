@@ -19,6 +19,16 @@ class StatementPatch(BaseModel):  # 条目修订请求体
     rule: str | None = None  # 遵循规则槽位
     condition: str | None = None  # 环境条件槽位
     effect: str | None = None  # 预期效果槽位
+    normativeStrength: str | None = None  # 规范强度
+    polarity: str | None = None  # 极性
+    basis: str | None = None  # 依据出处
+    timing: str | None = None  # 时机阶段
+    location: str | None = None  # 空间地域
+    target: str | None = None  # 作用对象
+    means: str | None = None  # 手段资源
+    exceptions: str | None = None  # 约束例外
+    measure: str | None = None  # 量化指标
+    command: str | None = None  # 指挥协同
     status: str | None = None  # 状态：auto/confirmed/edited/disabled
 
 
@@ -79,16 +89,29 @@ def list_statements(  # 按五槽与文档条件检索条目
     grade: str | None = None,  # 质量等级
     status: str | None = None,  # 复核状态
     instanceId: int | None = None,  # 关联知识实例反查
+    normativeStrength: str | None = None,  # 规范强度：mandatory/recommended/permissive/prohibitive
+    polarity: str | None = None,  # 极性：positive/negative
+    basis: str | None = None,  # 依据出处
+    timing: str | None = None,  # 时机阶段
+    location: str | None = None,  # 空间地域
+    target: str | None = None,  # 作用对象
+    means: str | None = None,  # 手段资源
+    exceptions: str | None = None,  # 约束例外
+    measure: str | None = None,  # 量化指标
+    command: str | None = None,  # 指挥协同
     page: int = Query(1, ge=1),  # 页码
     limit: int = Query(20, ge=1, le=100),  # 每页条数
     db: Session = Depends(get_db),  # 注入数据库会话
     user: CurrentUser = Depends(require_role_at_least("analyst")),  # 最低角色
 ):
+    ext = {"normative_strength": normativeStrength, "polarity": polarity,  # 强度与极性
+           "basis": basis, "timing": timing, "location": location, "target": target,  # 扩展维度
+           "means": means, "exceptions": exceptions, "measure": measure, "command": command}
     return ok(dss.query(db, subject=subject, task=task, rule=rule,  # 五槽
                         condition=condition, effect=effect, doc_no=docNo,  # 环境与文号
                         keyword=keyword, grade=grade, status=status,  # 关键词与分级
                         instance_id=instanceId, max_clearance=user.max_clearance,  # 实例与密级
-                        page=page, limit=limit))  # 分页
+                        page=page, limit=limit, **ext))  # 分页与扩展维度
 
 
 @router.get("/{statement_id}")  # 条目详情
@@ -107,8 +130,12 @@ def patch_statement(  # 修订五槽或状态
     db: Session = Depends(get_db),  # 注入数据库会话
     user: CurrentUser = Depends(require_role_at_least("analyst")),  # 分析角色
 ):
+    ext = {"normative_strength": body.normativeStrength, "polarity": body.polarity,  # 强度与极性
+           "basis": body.basis, "timing": body.timing, "location": body.location,  # 扩展维度
+           "target": body.target, "means": body.means, "exceptions": body.exceptions,
+           "measure": body.measure, "command": body.command}
     return ok(dss.update(db, statement_id=statement_id,  # 执行修订
                          user_id=user.id, user_name=user.username,  # 操作人
                          subject=body.subject, task=body.task, rule=body.rule,  # 五槽
                          condition=body.condition, effect=body.effect,  # 环境与效果
-                         status=body.status))  # 状态
+                         status=body.status, **ext))  # 状态与扩展维度

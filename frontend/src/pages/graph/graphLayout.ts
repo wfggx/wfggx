@@ -18,10 +18,10 @@ export type GraphData = {
   // 处理领域来源集合
   nodes: GNode[]; edges: GEdge[]; domains: string[];
   // 处理stats?: { ontologyNodes: number; domainTasks: number; instances:
-  stats?: { ontologyNodes: number; domainTasks: number; instances: number; terms: number; edges: number };
+  stats?: { ontologyNodes: number; domainTasks: number; instances: number; terms: number; edges: number; statements?: number; documents?: number };
   // 观察口径与裁剪前全量规模
   focus?: string;
-  fullStats?: { ontologyNodes: number; domainTasks: number; instances: number; terms: number; edges: number };
+  fullStats?: { ontologyNodes: number; domainTasks: number; instances: number; terms: number; edges: number; statements?: number; documents?: number };
   // 处理root?: string;
   root?: string;
   // 处理clipping?: Record<string, unknown>;
@@ -38,11 +38,16 @@ export const KIND_COLOR: Record<string, string> = {
   instance: 'var(--color-accent)',
   // 处理运行术语库
   term: 'var(--color-warn)',
+  // M42：规定级条令知识与来源条令文档
+  statement: 'var(--color-success)',
+  document: 'var(--color-meta)',
 }
 // 模块依赖：导出，供本文件使用
 export const KIND_LABEL: Record<string, string> = {
   // 处理知识实例、运行术语库、任务要素
   ontology: '基础本体', task: '领域任务', instance: '知识实例', term: '术语',
+  // M42：规定级条目与来源文档
+  statement: '条令规定', document: '条令来源',
 }
 // 模块依赖：导出，供本文件使用
 export const SKELETON_EDGES = new Set(['ontology', 'term_ontology'])

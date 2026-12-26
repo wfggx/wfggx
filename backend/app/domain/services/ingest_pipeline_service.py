@@ -27,7 +27,8 @@ from app.domain.services import (  # 复用既有领域服务，避免重复实�
     doctrine_statement_service,  # 规定级条令知识条目构建服务
     document_service,  # 文档与画像服务
     extraction_service,  # 基于领域本体的要素抽取服务
-    instance_relation_service,  # 真实实例关系服务
+    instance_anchor_service,  # M42：实例主类锚点治理（防止全部落入 Goals）
+    instance_relation_service,  # 真实实例关系服务（M42 证据门控）
     translation_service,  # 真实翻译通道服务（ollama/cloud/rule 三级降级）
     view_coverage_service,  # 视图真实关系挂接服务
 )
@@ -151,11 +152,12 @@ def run_for_document(db: Session, *, document_id: int, version_id: int | None = 
         user_id=user_id, user_name=user_name, max_clearance=max_clearance,  # 操作人与权限
     )  # 取得提升统计
     steps["instances"] = promoted  # 记录实例统计
+    steps["instanceAnchors"] = instance_anchor_service.ensure(db)  # 按真实侧面选定主类锚点
 
-    # 步骤6：重建真实实例关系，使 52 视图/语义网/问答即时反映新实例
+    # 步骤6：重建证据门控的真实实例关系，使 52 视图/语义网/问答即时反映新实例
     rels = instance_relation_service.rebuild(db)  # 重建实例关系
     steps["relations"] = rels  # 记录关系统计
-    steps["viewCoverage"] = view_coverage_service.ensure(db)  # 按真实关系补齐视图归属
+    steps["viewCoverage"] = view_coverage_service.rebuild_views(db)  # 按真实主类与证据关系重算视图归属
     steps["bilingualLabels"] = bilingual_label_service.ensure(db)  # 回填权威中文标准名
     # 步骤7：规定级条令知识条目自动构建（五槽 + 原文证据锚点 + 实例挂接）
     steps["statements"] = doctrine_statement_service.build_for_document(

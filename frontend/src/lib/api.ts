@@ -566,6 +566,10 @@ export const opsApi = {
   snapshots: () => api.get<Paged<Record<string, unknown>>>('/ops/metrics/snapshots'),
   // 调用后端接口：运行指标、后端接口客户端，获取或写入真实数据
   snapshot: () => api.post<Record<string, unknown>>('/ops/metrics/snapshot', {}),
+  // M42：读取真实知识模型健康诊断指标
+  knowledgeHealth: () => api.get<Record<string, any>>('/ops/knowledge-health'),
+  // M42：按真实证据一键重算锚点、关系、视图与规定条目关系
+  rebuildKnowledgeModel: () => api.post<Record<string, unknown>>('/ops/knowledge-model/rebuild', {}),
 }
 
 /** 对话助手（M19） */
@@ -682,7 +686,18 @@ export interface StatementItem {
   rule: string | null
   condition: string | null
   effect: string | null
+  normativeStrength: string | null
+  polarity: string | null
+  basis: string | null
+  timing: string | null
+  location: string | null
+  target: string | null
+  means: string | null
+  exceptions: string | null
+  measure: string | null
+  command: string | null
   slots: Record<string, StatementSlot>
+  extended: Record<string, StatementSlot>
   evidence: { paragraphId: number; pageNo: number; endParagraphId: number; endPageNo: number; quote: string }[]
   instanceIds: number[]
   ontologyNodeIds: number[]

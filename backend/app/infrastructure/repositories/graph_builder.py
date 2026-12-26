@@ -99,7 +99,7 @@ def add_instance_nodes(nodes: dict[str, dict], inst_rows: list, visible_inst: se
 
 def add_instance_edges(db: Session, edges: list[dict], nodes: dict[str, dict], # 调用 add_instance_edges：执行对应业务步骤
                        visible_inst: set[int], *, include_weak: bool = False,  # 是否展开全量真实关系
-                       max_instance_edges: int = 600) -> None:  # 默认按关系码轮转的边上限
+                       max_instance_edges: int = 20000) -> None:  # M42：证据门控后关系规模可控，默认全量呈现
     # 3) 实例 → 本体节点挂载边
     for r in db.execute(text("SELECT instance_id, ontology_node_id FROM instance_node_link")).all():
         iid, nid = r[0], r[1] # 传入 iid, nid 参数
@@ -175,6 +175,79 @@ def add_term_nodes(nodes: dict[str, dict], edges: list[dict], term_rows: list) -
                 "source": tkey, "target": f"o:{nid}", # 映射 source → tkey, "target": f"o:{nid}，用于筛选与中文展示
                 "relation": "realizes", "type": "term_ontology",  # 处理关系
             })
+
+
+# ---------------- M42 规定级知识节点与链路 ----------------
+
+def add_document_nodes(nodes: dict[str, dict], doc_rows: list) -> None:  # 文档来源节点
+    """把条令文档作为语义网来源节点，形成"条令→规定→实例→本体"完整链路。"""
+    for r in doc_rows:  # 遍历文档
+        key = f"d:{r['id']}"  # 文档节点键
+        nodes[key] = {  # 写入节点详情
+            "id": key, "kind": "document", "refId": int(r["id"]),  # 节点键与引用编号
+            "label": r.get("title") or r.get("doc_no") or "",  # 条令标题
+            "docNo": r.get("doc_no"),  # 条令文号
+        }  # 结束节点
+
+
+def statement_summary(row) -> str:  # 规定摘要标签
+    """生成图谱节点可读标签：优先主体+任务+规则，超长截断。"""
+    parts = [row.get("subject"), row.get("task"), row.get("rule")]  # 五槽核心
+    text = " · ".join(str(p).strip() for p in parts if p)  # 拼接非空槽位
+    return (text or str(row.get("statement_text") or ""))[:90]  # 超长截断
+
+
+def add_statement_nodes(nodes: dict[str, dict], edges: list[dict], rows: list,
+                        visible_inst: set[int] | None = None) -> None:  # 规定级条目节点
+    """加载规定级条令知识节点，并挂接其实例/本体/文档链路。"""
+    for r in rows:  # 遍历规定条目
+        d = dict(r)  # 字典化
+        sid = int(d["id"])  # 条目编号
+        key = f"s:{sid}"  # 节点键
+        try:  # 容错解析实例集合
+            iids = [int(x) for x in json.loads(d.get("instance_ids_json") or "[]")]  # 关联实例
+        except (TypeError, ValueError):  # 非法 JSON
+            iids = []  # 空集合兜底
+        try:  # 容错解析本体集合
+            oids = [int(x) for x in json.loads(d.get("ontology_node_ids_json") or "[]")]  # 关联本体
+        except (TypeError, ValueError):  # 非法 JSON
+            oids = []  # 空集合兜底
+        if visible_inst is not None:  # 按可见实例收敛
+            iids = [i for i in iids if i in visible_inst]  # 仅保留可见实例
+            if not iids:  # 无可见实例关联的规定不加入当前子图
+                continue  # 跳过
+        nodes[key] = {  # 写入规定节点
+            "id": key, "kind": "statement", "refId": sid,  # 节点键与引用编号
+            "label": statement_summary(d), "statementText": d.get("statement_text"),  # 摘要与原文
+            "subject": d.get("subject"), "task": d.get("task"), "rule": d.get("rule"),  # 五核心槽
+            "condition": d.get("condition"), "effect": d.get("effect"),  # 环境与效果
+            "normativeStrength": d.get("normative_strength"), "polarity": d.get("polarity"),  # 强度与极性
+            "grade": d.get("grade"), "confidence": d.get("confidence"),  # 分级与置信度
+            "docNo": d.get("doc_no"), "pageNo": d.get("page_no"),  # 出处与页码
+            "instanceIds": iids, "ontologyNodeIds": oids,  # 实例与本体挂接
+        }  # 结束节点
+        if d.get("document_id"):  # 文档节点存在
+            edges.append({"source": key, "target": f"d:{d['document_id']}",  # 规定出自条令
+                          "relation": "stated_in", "type": "statement_document"})  # 来源边
+        for iid in iids[:8]:  # 限制单条规定的图谱扇出，保持可读
+            edges.append({"source": key, "target": f"i:{iid}",  # 规定锚定知识实例
+                          "relation": "statement_anchor", "type": "statement_instance"})  # 实例链路
+        for oid in oids[:5]:  # 本体锚点
+            if f"o:{oid}" in nodes:  # 仅连接已加载本体节点
+                edges.append({"source": key, "target": f"o:{oid}",  # 规定锚定本体节点
+                              "relation": "statement_ontology", "type": "statement_ontology"})  # 本体链路
+
+
+def add_statement_relation_edges(edges: list[dict], rel_rows: list,
+                                 allowed: set[str] | None = None) -> None:  # 规定间语义链路
+    """在两端规定节点均可见时写入规定条目间真实关系。"""
+    for r in rel_rows:  # 遍历关系
+        src, tgt = f"s:{r['source_id']}", f"s:{r['target_id']}"  # 两端节点键
+        if allowed is not None and (src not in allowed or tgt not in allowed):  # 端点过滤
+            continue  # 跳过
+        edges.append({"source": src, "target": tgt,  # 规定 → 规定
+                      "relation": str(r["relation_code"]), "type": "statement_relation",  # 关系码
+                      "confidence": r.get("confidence"), "sourceRef": r.get("source_ref")})  # 依据
 
 
 def dedupe_edges(edges: list[dict]) -> list[dict]: # 调用 dedupe_edges：执行对应业务步骤
@@ -296,3 +369,34 @@ def ontology_neighbors(db: Session, ref_id: int, max_clearance: int, detail: dic
     ).all(): # 调用 all：执行对应业务步骤
         nids.append(f"t:{r[0]}") # 调用 append：追加条目到集合
     return list(dict.fromkeys(nids)) # 调用 fromkeys：执行对应业务步骤
+
+
+def statement_neighbors(db: Session, ref_id: int, max_clearance: int, detail: dict) -> list[str]:  # 规定级邻居
+    """单点规定条目详情 + 一跳邻居（实例/本体/文档/关联规定）。"""
+    row = db.execute(text(  # 读取规定条目与密级
+        "SELECT s.* FROM doctrine_statement s LEFT JOIN document d ON d.id=s.document_id "
+        "WHERE s.id=:id AND s.deleted_at IS NULL AND d.classification<=:mc"
+    ), {"id": ref_id, "mc": max_clearance}).mappings().first()  # 取得单行
+    if not row:  # 不可见
+        return []  # 空邻居
+    d = dict(row)  # 字典化
+    detail.update({  # 回填详情
+        "label": statement_summary(d), "statementText": d.get("statement_text"),  # 摘要与原文
+        "subject": d.get("subject"), "task": d.get("task"), "rule": d.get("rule"),  # 核心槽
+        "condition": d.get("condition"), "effect": d.get("effect"),  # 环境与效果
+        "normativeStrength": d.get("normative_strength"), "polarity": d.get("polarity"),  # 强度与极性
+        "grade": d.get("grade"), "docNo": d.get("doc_no"), "pageNo": d.get("page_no"),  # 出处与分级
+    })  # 结束回填
+    nids: list[str] = []  # 一跳邻居
+    if d.get("document_id"):  # 来源文档
+        nids.append(f"d:{d['document_id']}")  # 文档节点
+    for key in ("instance_ids_json", "ontology_node_ids_json"):  # 实例与本体挂接
+        for x in _json_loads(d.get(key), []):  # 解析编号
+            prefix = "i" if key.startswith("instance") else "o"  # 节点前缀
+            nids.append(f"{prefix}:{int(x)}")  # 追加邻居
+    for r in db.execute(text(  # 规定条目间关系两端
+        "SELECT source_id,target_id FROM statement_relation WHERE source_id=:id OR target_id=:id"
+    ), {"id": ref_id}).all():  # 取得关系
+        other = int(r[1] if r[0] == ref_id else r[0])  # 另一端编号
+        nids.append(f"s:{other}")  # 追加规定邻居
+    return list(dict.fromkeys(nids))  # 去重返回

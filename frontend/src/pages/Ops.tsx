@@ -12,7 +12,7 @@ import type { AuditItem } from '@/types/api'
 // 模块依赖：函数要素、导出，供本文件使用
 export default function Ops() {
   // 组件状态：审计，状态变化触发界面重绘
-  const [tab, setTab] = useState<'audit' | 'backups' | 'snapshots'>('audit')
+  const [tab, setTab] = useState<'audit' | 'backups' | 'snapshots' | 'health'>('audit')
   // 异步加载数据：异步数据加载、运行指标，依赖变化时重新请求后端
   const metrics = useAsync(() => opsApi.metrics(), [])
   // 异步加载数据：异步数据加载、审计、分页上限，依赖变化时重新请求后端
@@ -21,6 +21,8 @@ export default function Ops() {
   const backups = useAsync(() => opsApi.backups(), [])
   // 异步加载数据：异步数据加载，依赖变化时重新请求后端
   const snapshots = useAsync(() => opsApi.snapshots(), [])
+  // M42 知识模型健康诊断：维度覆盖、锚点均衡、证据门控与视图区分度
+  const health = useAsync(() => opsApi.knowledgeHealth(), [])
 
   // 定义处理逻辑：函数要素，封装可复用行为
   async function doBackup() {
@@ -31,6 +33,11 @@ export default function Ops() {
   async function doSnapshot() {
     // 调用后端接口：await opsApi.snapshot(); snapshots.reload()，获取或写入真实数据
     await opsApi.snapshot(); snapshots.reload()
+  }
+  // M42：按真实证据一键重算知识模型并刷新诊断
+  async function doRebuildModel() {
+    // 调用后端重建接口，再刷新健康诊断
+    await opsApi.rebuildKnowledgeModel(); health.reload()
   }
 
   // 声明 m：运行指标
@@ -78,6 +85,8 @@ export default function Ops() {
           <div className={`tab ${tab === 'backups' ? 'active' : ''}`} onClick={() => setTab('backups')}><Database size={13} /> 备份</div>
           {/* 界面元素 div：承载页面结构与交互控件 */}
           <div className={`tab ${tab === 'snapshots' ? 'active' : ''}`} onClick={() => setTab('snapshots')}><History size={13} /> 指标快照</div>
+          {/* M42：知识模型健康诊断页签 */}
+          <div className={`tab ${tab === 'health' ? 'active' : ''}`} onClick={() => setTab('health')}><ListFilter size={13} /> 知识模型</div>
         {/* 界面元素 div：承载页面结构与交互控件 */}
         </div>
 
@@ -141,6 +150,39 @@ export default function Ops() {
               // 界面元素 div：承载页面结构与交互控件
               <div style={{ padding: 8 }}><DataView data={snapshots.data} /></div>
             )
+        )}
+
+        {/* M42：知识模型健康诊断与一键重建 */}
+        {tab === 'health' && (
+          // 处理加载与错误态
+          health.loading ? <Loading /> : health.error ? <ErrorBox message={health.error} onRetry={health.reload} /> : (
+            // 界面元素 div：健康诊断内容
+            <div className="stack" style={{ padding: 8 }}>
+              {/* 判定结论与重建入口 */}
+              <div className="spread">  {/* 健康结论与操作 */}
+                <div className="row gap-2">  {/* 结论徽章与题名 */}
+                  <span className={`badge ${health.data?.healthy ? 'badge-ok' : 'badge-danger'}`}>
+                    {health.data?.healthy ? '健康' : '需修复'}
+                  </span>  {/* 综合健康结论 */}
+                  <span className="text-base">维度、锚点、证据、视图与规定级链路</span>  {/* 核验范围 */}
+                </div>  {/* 结束结论区 */}
+                <AsyncButton className="btn btn-sm" busyText="重算中…" onRun={doRebuildModel}>重建知识模型</AsyncButton>  {/* 一键重算 */}
+              </div>  {/* 结束结论行 */}
+              {/* 五项硬指标：每项给出真实数值与判定 */}
+              <table className="data-table">  {/* 核验明细表 */}
+                <thead><tr><th>核验项</th><th>结果</th><th>真实指标</th></tr></thead>  {/* 表头 */}
+                <tbody>  {/* 表体 */}
+                  {Object.entries((health.data?.checks || {}) as Record<string, any>).map(([k, v]) => (  // 逐项渲染判定
+                    <tr key={k}>  {/* 单项核验 */}
+                      <td>{k}</td>  {/* 核验项名称 */}
+                      <td><span className={`badge ${v.ok ? 'badge-ok' : 'badge-danger'}`}>{v.ok ? '通过' : '未通过'}</span></td>  {/* 判定徽章 */}
+                      <td className="mono text-sm">{v.detail || JSON.stringify(v)}</td>  {/* 真实指标 */}
+                    </tr>  // 结束单项核验
+                  ))}  {/* 结束核验遍历 */}
+                </tbody>  {/* 结束表体 */}
+              </table>  {/* 结束核验明细表 */}
+            </div>
+          )
         )}
       {/* 界面元素 div：承载页面结构与交互控件 */}
       </div>

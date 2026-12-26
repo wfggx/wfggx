@@ -61,6 +61,31 @@ def rebuild_instance_relations(db: Session = Depends(get_db),  # 依赖注入
     return ok(instance_relation_service.rebuild(db))  # 返回关系构建统计
 
 
+@router.get("/knowledge-health")  # M42：知识模型健康诊断（维度/锚点/证据/视图/规定级链路）
+def knowledge_health(db: Session = Depends(get_db),  # 注入数据库会话
+                     _: CurrentUser = Depends(require_role_at_least("analyst"))):  # 分析角色及以上
+    """返回真实知识模型诊断指标，供持续核验维度与语义网合理性。"""
+    from app.domain.services import knowledge_health_service  # 局部导入避免循环
+    return ok(knowledge_health_service.diagnose(db))  # 返回诊断结果
+
+
+@router.post("/knowledge-model/rebuild")  # M42：按真实证据一键重算知识模型
+def rebuild_knowledge_model(db: Session = Depends(get_db),  # 注入数据库会话
+                            _: CurrentUser = Depends(require_role_at_least("engineer"))):  # 工程师及以上
+    """重选实例主类、重建证据门控关系、重算视图归属与规定条目间关系。"""
+    from app.domain.services import (  # 局部导入避免循环
+        doctrine_statement_service, instance_anchor_service,
+        instance_relation_service, view_coverage_service,
+    )
+    anchors = instance_anchor_service.reanchor(db)  # 主类锚点治理
+    relations = instance_relation_service.rebuild(db)  # 证据门控关系
+    views = view_coverage_service.rebuild_views(db)  # 视图语义重算
+    stmt_rels = doctrine_statement_service.build_statement_relations(db)  # 规定条目间关系
+    db.commit()  # 原子提交
+    return ok({"anchors": anchors, "relations": relations,  # 返回真实统计
+               "viewLinks": views["totalLinks"], "statementRelations": stmt_rels})  # 视图与规定关系
+
+
 @router.post("/backup")  # 声明装饰器 @router.post：路由、备份
 def backup_now(db: Session = Depends(get_db),  # 定义 backup_now：依赖注入
                _: CurrentUser = Depends(require_role_at_least("admin"))):  # 设定 _: CurrentUser：依赖注入

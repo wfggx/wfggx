@@ -33,7 +33,7 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
   const [searchParams] = useSearchParams()
   const queryInstance = searchParams.get('instance')
   // 观察口径：默认实例聚焦，避免全量 9000+ 节点一次加载导致无法阅读
-  const [focus, setFocus] = useState<'instance' | 'ontology' | 'term' | 'full'>('instance')
+  const [focus, setFocus] = useState<'instance' | 'ontology' | 'term' | 'statement' | 'full'>('instance')
   // 组件状态：领域来源，状态变化触发界面重绘
   const [domain, setDomain] = useState('')
   // 组件状态：本体层级，状态变化触发界面重绘
@@ -635,7 +635,7 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
         {/* 观察口径：先按实例/本体/术语分层阅读，必要时再切全量语义网 */}
         <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
           <span className="text-sm text-muted">观察口径：</span>
-          {([['instance', '实例聚焦'], ['ontology', '本体骨架'], ['term', '术语锚点'], ['full', '全量语义网']] as const).map(([k, label]) => (
+          {([['instance', '实例聚焦'], ['statement', '规定级'], ['ontology', '本体骨架'], ['term', '术语锚点'], ['full', '全量语义网']] as const).map(([k, label]) => (
             <button key={k} className={`btn btn-sm ${focus === k ? 'btn-primary' : ''}`} onClick={() => { setFocus(k); setSubgraph(null) }}>
               {label}
             </button>
@@ -645,7 +645,9 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
               当前显示 {data.data.nodes?.length || 0} 节点 / 全量 {(data.data.fullStats as Record<string, number>).ontologyNodes +
                 (data.data.fullStats as Record<string, number>).domainTasks +
                 (data.data.fullStats as Record<string, number>).instances +
-                (data.data.fullStats as Record<string, number>).terms} 节点
+                (data.data.fullStats as Record<string, number>).terms +
+                (data.data.fullStats as Record<string, number>).statements +
+                (data.data.fullStats as Record<string, number>).documents} 节点
             </span>
           )}
         </div>

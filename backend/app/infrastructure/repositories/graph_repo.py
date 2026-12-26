@@ -4,7 +4,8 @@
 """
 from __future__ import annotations  # 引入 __future__：提供本模块所需的基础能力
 
-from collections import defaultdict, deque  # 邻接索引与子图遍历，O(N+E) 裁剪支撑大规模实例
+import json  # 解析规定条目关联实例与本体编号
+from collections import Counter, defaultdict, deque  # 邻接索引与子图遍历，O(N+E) 裁剪支撑大规模实例
 from typing import Any  # 引入 typing：提供本模块所需的基础能力
 
 from sqlalchemy import text  # 引入 sqlalchemy：提供本模块所需的基础能力
@@ -58,16 +59,110 @@ def _apply_focus(nodes: dict[str, dict], edges: list[dict], focus: str,  # 按�
         term_keys = [k for k, n in nodes.items()  # 术语节点
                      if n.get("kind") == "term" and (adj.get(k, set()) & onode_set)]  # 集合交集判定邻域
         keep.update(sorted(term_keys)[:max_terms])  # 术语节点限流
+    # M42：保留与可见实例直接相连的规定级条目及其来源文档节点
+    if focus == "instance":  # 仅实例聚焦口径联动规定
+        for k, n in nodes.items():  # 遍历节点
+            if n.get("kind") == "statement" and any(f"i:{iid}" in keep for iid in n.get("instanceIds", [])):
+                keep.add(k)  # 保留规定节点
+        for k, n in nodes.items():  # 遍历文档节点
+            if n.get("kind") == "document" and any(  # 被保留规定引用
+                e.get("source", "").startswith("s:") and e.get("target") == k and e["source"] in keep
+                for e in edges
+            ):
+                keep.add(k)  # 保留来源文档节点
     kept_edges = [e for e in edges if e.get("source") in keep and e.get("target") in keep]  # 只保留两端可见的真实边
     return {k: v for k, v in nodes.items() if k in keep}, kept_edges  # 返回聚焦后的子图
+
+
+def _statement_graph_data(db: Session, *, max_clearance: int,  # 规定级知识网络
+                          document_id: int | None, keyword: str | None,
+                          grade: str | None, limit: int) -> dict:
+    """构建"条令→规定→实例→本体"规定级语义子图，全部节点与边来自真实库。"""
+    lim = max(1, min(int(limit), 2000))  # 限制单次展示规模
+    where = ["s.deleted_at IS NULL", "d.classification<=:mc"]  # 密级与软删过滤
+    params: dict[str, Any] = {"mc": max_clearance, "lim": lim}  # 查询参数
+    if document_id:  # 文档范围
+        where.append("s.document_id=:did"); params["did"] = document_id  # 绑定文档
+    if keyword:  # 关键词检索规定原文与五槽
+        where.append("(LOWER(s.statement_text) LIKE :kw OR LOWER(COALESCE(s.rule,'')) LIKE :kw "
+                     "OR LOWER(COALESCE(s.subject,'')) LIKE :kw OR LOWER(COALESCE(s.task,'')) LIKE :kw)")
+        params["kw"] = f"%{keyword.strip().lower()}%"  # 绑定关键词
+    if grade:  # 分级筛选
+        where.append("s.grade=:gr"); params["gr"] = str(grade).strip().upper()  # 绑定分级
+    st_rows = db.execute(text(  # 查询真实规定条目
+        "SELECT s.* FROM doctrine_statement s LEFT JOIN document d ON d.id=s.document_id "
+        f"WHERE {' AND '.join(where)} ORDER BY CASE s.grade WHEN 'A' THEN 0 WHEN 'B' THEN 1 ELSE 2 END, "
+        "s.document_id, s.page_no, s.id LIMIT :lim"
+    ), params).mappings().all()  # 取得规定条目
+    allowed = {f"s:{r['id']}" for r in st_rows}  # 已载入规定节点键
+    st_ids = {int(r["id"]) for r in st_rows}  # 已载入规定编号
+    rel_rows = []  # 规定间关系
+    if st_ids:  # 存在规定
+        marks = ",".join(f":r{i}" for i in range(len(st_ids)))  # 参数占位
+        rparams = {f"r{i}": x for i, x in enumerate(st_ids)}  # 绑定参数
+        rel_rows = db.execute(text(  # 只取两端均已载入的关系
+            f"SELECT source_id,target_id,relation_code,confidence,source_ref FROM statement_relation "
+            f"WHERE source_id IN ({marks}) AND target_id IN ({marks})"
+        ), rparams).mappings().all()  # 取得关系
+    inst_ids: set[int] = set()  # 关联实例编号
+    onto_ids: set[int] = set()  # 关联本体编号
+    doc_ids: set[int] = set()  # 关联文档编号
+    for r in st_rows:  # 汇总关联编号
+        if r["document_id"]:  # 文档
+            doc_ids.add(int(r["document_id"]))  # 收录
+        for key, target in (("instance_ids_json", inst_ids), ("ontology_node_ids_json", onto_ids)):  # 两类锚点
+            try:  # 容错解析
+                for x in json.loads(r[key] or "[]"):  # 逐编号
+                    target.add(int(x))  # 收录
+            except (TypeError, ValueError):  # 非法 JSON
+                continue  # 跳过
+    nodes: dict[str, dict] = {}  # 节点集合
+    edges: list[dict] = []  # 边集合
+    if doc_ids:  # 加载文档节点
+        dmarks = ",".join(f":d{i}" for i in range(len(doc_ids)))  # 占位符
+        drows = db.execute(text(f"SELECT id,title,doc_no FROM document WHERE id IN ({dmarks})"),  # 查询文档
+                           {f"d{i}": x for i, x in enumerate(doc_ids)}).mappings().all()  # 取得文档
+        gb.add_document_nodes(nodes, drows)  # 装配文档节点
+    if onto_ids:  # 加载本体节点
+        omarks = ",".join(f":o{i}" for i in range(len(onto_ids)))  # 占位符
+        orows = db.execute(text(f"SELECT * FROM ontology_node WHERE id IN ({omarks})"),  # 查询本体
+                           {f"o{i}": x for i, x in enumerate(onto_ids)}).mappings().all()  # 取得本体
+        gb.add_ontology_nodes(nodes, orows)  # 装配本体节点
+    if inst_ids:  # 加载关联实例节点
+        imarks = ",".join(f":i{i}" for i in range(len(inst_ids)))  # 占位符
+        irows = db.execute(text(  # 查询实例与文档归属
+            f"SELECT i.*, ond.data_group AS data_group, ond.semantic_role AS semantic_role "
+            f"FROM instance i LEFT JOIN ontology_node ond ON ond.id=i.ontology_node_id "
+            f"WHERE i.id IN ({imarks}) AND i.deleted_at IS NULL AND i.classification<=:mc"
+        ), {**{f"i{i}": x for i, x in enumerate(inst_ids)}, "mc": max_clearance}).mappings().all()  # 取得实例
+        gb.add_instance_nodes(nodes, irows, inst_ids)  # 装配实例节点
+    gb.add_statement_nodes(nodes, edges, [dict(r) for r in st_rows], visible_inst=inst_ids)  # 装配规定节点
+    gb.add_statement_relation_edges(edges, [dict(r) for r in rel_rows], allowed)  # 装配规定间关系
+    uniq = gb.dedupe_edges(edges)  # 去重边
+    counts = Counter(n["kind"] for n in nodes.values())  # 分类统计
+    return {"nodes": list(nodes.values()), "edges": uniq,  # 返回子图
+            "domains": [], "focus": "statement",  # 观察口径
+            "fullStats": {"statements": counts.get("statement", 0), "instances": counts.get("instance", 0),  # 全量规模
+                          "ontologyNodes": counts.get("ontology", 0), "documents": counts.get("document", 0),
+                          "terms": 0, "domainTasks": 0, "edges": len(uniq)},  # 边数
+            "stats": {"statements": counts.get("statement", 0), "instances": counts.get("instance", 0),  # 当前规模
+                      "ontologyNodes": counts.get("ontology", 0), "documents": counts.get("document", 0),
+                      "terms": 0, "domainTasks": 0, "edges": len(uniq)},  # 边数
+            "clipping": {"documentId": document_id, "keyword": keyword, "grade": grade, "focus": "statement"}}  # 裁剪口径
 
 
 def graph_data(db: Session, *, max_clearance: int, domain: str | None, view_code: str | None,  # 定义 graph_data：最高密级权限、DoDAF 视图码、领域来源
                layer: str | None, keyword: str | None, max_nodes: int,  # 处理本体层级
                task_code: str | None = None, max_tasks: int = 120,  # 设定 ART 任务码：ART 任务码
                include_weak: bool = False, document_id: int | None = None,  # 文档范围过滤
-               focus: str = "instance") -> dict: # 观察口径：instance/ontology/term/full
-    """返回全要素语义网：基础本体 + 任务领域本体 + 知识实例 + 术语，按业务领域边界裁剪。"""
+               focus: str = "instance", statement_limit: int = 400) -> dict: # 观察口径：instance/ontology/term/statement/full
+    """返回全要素语义网：本体 + 任务 + 实例 + 术语 + 规定级条目，按业务领域边界裁剪。"""
+    # M42 规定级口径：只加载真实规定条目及其挂接的实例/本体/文档/条目间关系，
+    # 避免把 6600 个词汇级实例与 1488 条规定混在一张图里导致不可读。
+    if focus == "statement":  # 规定级知识网络
+        return _statement_graph_data(db, max_clearance=max_clearance,  # 委托规定级子图构建
+                                     document_id=document_id, keyword=keyword,  # 文档与关键词过滤
+                                     grade=layer, limit=statement_limit)  # 分级过滤与上限
     domain_ids = _build_domain_set(db, domain)  # 设定 domain_ids：领域来源
     nodes: dict[str, dict] = {} # 接口入参 nodes，由调用方按契约传入
     edges: list[dict] = [] # 接口入参 edges，由调用方按契约传入
@@ -162,12 +257,34 @@ def graph_data(db: Session, *, max_clearance: int, domain: str | None, view_code
              "ORDER BY domain_group") # 按业务契约完成当前步骤处理
     ).all()] # 调用 all：执行对应业务步骤
 
+    # 4.3) 规定级条目节点：把真实条令规定挂接到当前可见实例，形成"规定→实例→本体"链路
+    if visible_inst and focus in ("instance", "full"):  # 实例口径下联动规定级知识
+        imarks = ",".join(f":vi{n}" for n, _ in enumerate(visible_inst))  # 可见实例占位
+        vparams = {f"vi{n}": iid for n, iid in enumerate(visible_inst)}  # 绑定可见实例
+        vparams["st_lim"] = max(1, min(int(statement_limit), 1000))  # 语义网默认规定展示上限
+        vparams["mc"] = max_clearance  # 密级过滤
+        st_rows = db.execute(text(  # 仅取关联当前可见实例的真实规定条目
+            "SELECT s.* FROM doctrine_statement s LEFT JOIN document d ON d.id=s.document_id "
+            "WHERE s.deleted_at IS NULL AND d.classification<=:mc AND EXISTS ("
+            f"SELECT 1 FROM json_each(s.instance_ids_json) WHERE value IN ({imarks})) "
+            "ORDER BY CASE s.grade WHEN 'A' THEN 0 WHEN 'B' THEN 1 ELSE 2 END, s.id LIMIT :st_lim"
+        ), vparams).mappings().all()  # 取得规定条目
+        doc_ids = {int(r["document_id"]) for r in st_rows if r["document_id"]}  # 关联文档编号
+        if doc_ids:  # 加载文档节点
+            dmarks = ",".join(f":sd{n}" for n in range(len(doc_ids)))  # 占位符
+            drows = db.execute(text(f"SELECT id,title,doc_no FROM document WHERE id IN ({dmarks})"),  # 查询文档
+                               {f"sd{n}": x for n, x in enumerate(doc_ids)}).mappings().all()  # 取得文档
+            gb.add_document_nodes(nodes, drows)  # 装配文档节点
+        gb.add_statement_nodes(nodes, edges, [dict(r) for r in st_rows], visible_inst=visible_inst)  # 装配规定节点
+
     uniq = gb.dedupe_edges(edges) # 调用 dedupe_edges：执行对应业务步骤
     full_stats = {  # 裁剪前真实规模，供用户判断是否需要切换全量
         "ontologyNodes": sum(1 for n in nodes.values() if n["kind"] == "ontology"),  # 本体节点总数
         "domainTasks": sum(1 for n in nodes.values() if n["kind"] == "task"),  # 领域任务总数
         "instances": sum(1 for n in nodes.values() if n["kind"] == "instance"),  # 实例总数
         "terms": sum(1 for n in nodes.values() if n["kind"] == "term"),  # 术语总数
+        "statements": sum(1 for n in nodes.values() if n["kind"] == "statement"),  # 规定级条目数
+        "documents": sum(1 for n in nodes.values() if n["kind"] == "document"),  # 条令文档数
         "edges": len(uniq),  # 关系边总数
     }  # 结束统计
     if focus in ("instance", "ontology", "term"):  # 按口径做真实邻域裁剪
@@ -181,6 +298,8 @@ def graph_data(db: Session, *, max_clearance: int, domain: str | None, view_code
             "domainTasks": sum(1 for n in nodes.values() if n["kind"] == "task"), # 映射 domainTasks → sum(1 for n in nodes.values() if n["kind"] == "task")，用于筛选与中文展示
             "instances": sum(1 for n in nodes.values() if n["kind"] == "instance"), # 映射 instances → sum(1 for n in nodes.values() if n["kind"] == "instance")，用于筛选与中文展示
             "terms": sum(1 for n in nodes.values() if n["kind"] == "term"), # 映射 terms → sum(1 for n in nodes.values() if n["kind"] == "term")，用于筛选与中文展示
+            "statements": sum(1 for n in nodes.values() if n["kind"] == "statement"),  # 规定级条目数
+            "documents": sum(1 for n in nodes.values() if n["kind"] == "document"),  # 来源文档数
             "edges": len(uniq), # 映射 edges → len(uniq)，用于筛选与中文展示
         },
         "clipping": {"domain": domain, "viewCode": view_code, "layer": layer,  # 处理DoDAF 视图码、领域来源、本体层级
@@ -214,9 +333,10 @@ def graph_subgraph(db: Session, *, node_key: str, hops: int, # 调用 graph_subg
                    relations: list[str] | None, max_clearance: int,  # 处理最高密级权限
                    max_nodes: int = 600, max_tasks: int = 500) -> dict: # 接口入参 max_nodes，由调用方按契约传入
     """按起点、跳数和链路类型裁剪子图，用于图谱多样式展示。"""
+    # M42：N 跳链路基于全量真实图构建，避免内部 max_nodes=600 把远端节点提前裁掉
     data = graph_data(db, max_clearance=max_clearance, domain=None, view_code=None,  # 设定 data：最高密级权限、DoDAF 视图码、领域来源
-                      layer=None, keyword=None, max_nodes=max_nodes,  # 设定 本体层级：本体层级
-                      task_code=None, max_tasks=max_tasks)  # 设定 ART 任务码：ART 任务码
+                      layer=None, keyword=None, max_nodes=max(max_nodes, 10000),  # 全量实例参与链路裁剪
+                      task_code=None, max_tasks=max_tasks, focus="full")  # 设定 ART 任务码：ART 任务码
     nodes = {n["id"]: n for n in data["nodes"]} # 设定 nodes：保存当前步骤处理结果
     if node_key not in nodes:  # 条件判定：node_key not in nodes:，命中后进入对应处理分支
         return {"nodes": [], "edges": [], "root": node_key, "hops": hops, # 返回当前计算或渲染结果
@@ -256,7 +376,8 @@ def graph_subgraph(db: Session, *, node_key: str, hops: int, # 调用 graph_subg
 
 def graph_neighbor(db: Session, kind: str, ref_id: int, max_clearance: int) -> dict:  # 定义 graph_neighbor：最高密级权限
     """单点邻居：返回节点详情 + 一跳邻居 + 证据链。"""
-    prefixes = {"ontology": "o", "instance": "i", "term": "t", "task": "task"}  # 设定 prefixes：知识实例、运行术语库、任务要素
+    prefixes = {"ontology": "o", "instance": "i", "term": "t", "task": "task",  # 设定 prefixes：知识实例、运行术语库、任务要素
+                "statement": "s", "document": "d"}  # M42：规定级条目与来源文档节点
     p = prefixes.get(kind, kind[0]) # 调用 get：按键读取字段值
     node_key = f"{p}:{ref_id}" # 设定 node_key：保存当前步骤处理结果
     detail: dict = {"kind": kind, "refId": ref_id} # 接口入参 detail，由调用方按契约传入
@@ -267,6 +388,8 @@ def graph_neighbor(db: Session, kind: str, ref_id: int, max_clearance: int) -> d
         neighbor_ids = gb.instance_neighbors(db, ref_id, max_clearance, detail)  # 设定 neighbor_ids：最高密级权限
     elif kind == "term":  # 条件判定：运行术语库，命中后进入对应处理分支
         neighbor_ids = gb.term_neighbors(db, ref_id, detail) # 调用 term_neighbors：执行对应业务步骤
+    elif kind == "statement":  # M42：规定级条目邻居
+        neighbor_ids = gb.statement_neighbors(db, ref_id, max_clearance, detail)  # 规定详情与一跳邻居
     else:  # 兜底分支：上述条件均未命中时执行
         neighbor_ids = gb.ontology_neighbors(db, ref_id, max_clearance, detail)  # 设定 neighbor_ids：最高密级权限
 

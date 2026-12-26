@@ -1887,3 +1887,56 @@ table.data-table { width: 100%; border-collapse: collapse; font-size: var(--text
 .ontograph-detail-grid > div span:first-child { color: var(--color-meta); min-width: 68px; }
 /* 样式属性 .ontograph-detail-grid > div span：定义组件外观与布局表现 */
 .ontograph-detail-grid > div span:last-child { color: var(--color-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ===== M42 清爽界面：字号可读 + 菜单去说明 + 版面留白 ===== */
+.sidebar { width: 216px; }
+.brand { padding: 22px 18px; }
+.brand-title { font-size: var(--text-lg); letter-spacing: .04em; }
+.brand-sub { display: none; }  /* 菜单不展示英文副标题 */
+.nav { padding: var(--space-3) var(--space-2); }
+.nav-group-label { display: none; }  /* 菜单不展示分组解释文字 */
+.nav-divider { height: 1px; margin: 12px 10px; background: var(--color-border); }
+.nav-item {
+  font-size: var(--text-base);  /* 16px 中文菜单 */
+  min-height: 44px;
+  padding: 10px 14px;
+  gap: 14px;
+  margin: 2px 0;
+}
+.nav-item svg { width: 20px; height: 20px; }
+.content { padding: var(--space-6) var(--space-8); }
+.card { padding: var(--space-6); }
+.card-title { font-size: var(--text-md); letter-spacing: .02em; text-transform: none; }
+.btn-sm { font-size: var(--text-sm); padding: 7px 12px; }
+.input, .select { font-size: var(--text-base); }
+.stat-label { font-size: var(--text-sm); }
+.stat-hint { font-size: var(--text-sm); color: var(--color-muted); }
+.page-desc { display: none; }  /* 页面标题下不展示解释性小字 */
+
+/* 知识大脑：去掉英文装饰小字与空态提示，统一放大字号 */
+.sit-hud-title { font-size: var(--text-xl); letter-spacing: .04em; }
+.sit-hud-title span, .sit-hud-sub, .sit-panel-title span,
+.sit-en, .sit-detail-note, .sit-empty-hint, .sit-stage-hint { display: none; }
+.sit-hud-stats span, .sit-hud-counter-label, .sit-section-label,
+.sit-panel-title, .sit-legend span, .sit-meta span, .sit-gauge-label,
+.sit-bar-row, .sit-stage-foot, .sit-empty { font-size: var(--text-sm); }
+.sit-hud-stats b { font-size: var(--text-2xl); }
+.sit-panel-title { font-size: var(--text-base); }
+.sit-tag { font-size: var(--text-sm); padding: 9px 12px; }
+.sit-tag small { font-size: var(--text-sm); }
+.sit-domain { font-size: var(--text-sm); padding: 7px 12px; }
+.sit-cloud-item { font-size: var(--text-sm); }
+.sit-search input { font-size: var(--text-base); }
+.sit-search button { font-size: var(--text-sm); padding: 7px 14px; }
+.sit-profile-head h3 { font-size: var(--text-lg); }
+.sit-kind-badge { font-size: var(--text-xs); }
+.sit-meta b, .sit-neighbor { font-size: var(--text-sm); }
+.sit-neighbor small { font-size: var(--text-xs); }
+.sit-bar-row { grid-template-columns: 78px 1fr 32px; }
+.sit-body { grid-template-columns: 248px minmax(0, 1fr) 300px; gap: 16px; }
+.sit-section-label small { font-size: var(--text-sm); }
+.sit-stage-idx { display: none; }  /* 去掉 01 / TERRAIN 装饰编号 */
+.sit-stage-title { font-size: var(--text-base); }
+.sit-stage-title b { font-size: var(--text-md); }
+.sit-hud-counter-label { font-size: var(--text-sm); }
+.sit-edit-hint { font-size: var(--text-sm); }

@@ -38,7 +38,9 @@ def main() -> int:  # 验收主入口
         check("实例挂接率", st["instanceAligned"] >= st["total"] * 0.9,  # 与知识实例互链
               f"aligned={st['instanceAligned']}/{st['total']}")  # 明细
 
-        # 逐字证据锚定抽检：槽位必须来自原文，段落必须真实存在
+        # 逐字证据锚定抽检（M42 口径）：原文段落只做确定性 PDF 断词修复后与规定句逐字比对，
+        # 段落原文与证据锚点 paragraphId 均未改写，修复仅合并行内断词（如 'penetratio n' → 'penetration'）
+        vocab = dss._known_words(db)  # 与构建链路共用同一真实词表
         rows = db.execute(text(  # 抽样 100 条
             "SELECT id,statement_text,subject,task,rule,condition,effect,paragraph_id,evidence_json "
             "FROM doctrine_statement WHERE deleted_at IS NULL LIMIT 100"
@@ -54,7 +56,12 @@ def main() -> int:  # 验收主入口
                 seq = db.execute(text(  # 读取证据覆盖的连续段落
                     "SELECT text FROM paragraph WHERE id BETWEEN :a AND :b ORDER BY para_index"),
                     {"a": start_id, "b": end_id}).scalars().all()  # 取得原文
-                para_cache[start_id] = " ".join(seq)  # 拼接为重组语段
+                buf = ""  # 按构建链路重组语段
+                for raw in seq:  # 逐行处理
+                    s = dss.BULLET.sub("", (raw or "").strip())  # 清除项目符号
+                    s = dss._repair_inline_splits(s, vocab)  # 修复行内断词
+                    buf = dss._join_lines(buf, s, vocab)  # 拼接行末断词
+                para_cache[start_id] = buf  # 缓存确定性规范化后的重组语段
             stext = re.sub(r"\s+", " ", r["statement_text"] or "")  # 归一化规定句
             ptext = re.sub(r"\s+", " ", para_cache[start_id])  # 归一化重组语段
             if stext and stext in ptext:  # 规定句逐字来自真实段落重组

@@ -247,13 +247,17 @@ def query_statements(db: Session, message: str, mc: int,  # M41：规定级条�
         page = s.get("pageNo")  # 页码
         head = f"{doc} P{page}" if page else str(doc)  # 出处标签
         slots = [f"{k}={s[k]}" for k in ("subject", "task", "rule", "condition", "effect") if s.get(k)]  # 非空槽位
-        text = "；".join(f"{dss.SLOT_LABELS[k]}：{s[k]}" for k in ("subject", "task", "rule", "condition", "effect") if s.get(k))  # 五槽中文表述
+        text = "；".join(f"{dss.SLOT_LABELS[k]}：{s[k]}" for k in ("subject", "task", "rule", "condition", "effect") if s.get(k))  # 五核心槽中文表述
+        ext = "；".join(f"{dss.EXTENDED_LABELS[k]}：{s[k]}" for k in dss.EXTENDED_LABELS if s.get(k))  # M42 扩展维度
+        if ext:  # 存在扩展维度时并入确定性回显
+            text = f"{text}；{ext}"  # 拼接扩展维度
+        strength = dss.STRENGTH_LABELS.get(s.get("normative_strength"))  # 规范强度中文标签
         items.append({"id": s["id"], "label": head, "text": text,  # 事实项
                       "meta": {"doc": head, "page": page, "label": head},  # 出处元数据
                       "statement": s})  # 完整条目 DTO
         citations.append(_cite("statement", s["id"], f"{head} 条令规定", "/statements"))  # 可跳转引用
         lines.append(f"· {head}：{text}（原文：{s['statementText'][:120]}）")  # 确定性回显
-    prefix = "【条令规定】按五槽解析，逐条列出真实条令规定："  # 前缀
+    prefix = "【条令规定】按五核心槽与八扩展维度解析，逐条列出真实条令规定："  # 前缀
     if not items:  # 空态诚实告知
         prefix = "【条令规定】未在真实条令条目中检索到匹配的规定，可以换用装备、任务或文号再查。"  # 明确空态
     return {"type": "statement", "title": "条令规定", "items": items,  # 统一工具结构

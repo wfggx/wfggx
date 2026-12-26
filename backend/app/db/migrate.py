@@ -62,6 +62,19 @@ def applied_versions(engine: Engine) -> set[str]: # 调用 applied_versions：�
     return set(rows) # 调用 set：设定字段值
 
 
+_ADD_COLUMN = re.compile(r"ALTER\s+TABLE\s+[\"`\[]?(\w+)[\"`\]]?\s+ADD\s+COLUMN\s+[\"`\[]?(\w+)", re.I)  # 识别幂等加列语句
+
+
+def _skip_existing_column(conn, stmt: str) -> bool:  # 已存在列跳过重复加列
+    """SQLite 无 ADD COLUMN IF NOT EXISTS；已存在同名列时跳过，保证迁移部分失败后可安全重跑。"""
+    m = _ADD_COLUMN.search(stmt)  # 解析表名与列名
+    if not m:  # 非加列语句
+        return False  # 不跳过
+    table, column = m.group(1), m.group(2)  # 表名与列名
+    rows = conn.execute(text(f"PRAGMA table_info({table})")).mappings().all()  # 读取现有列
+    return column.lower() in {str(r["name"]).lower() for r in rows}  # 已存在则跳过
+
+
 def migrate(engine: Engine) -> list[str]: # 调用 migrate：执行对应业务步骤
     """执行所有未应用的迁移，返回本次应用的版本列表。"""
     from datetime import datetime, timezone  # 引入 datetime：提供本模块所需的基础能力
@@ -78,6 +91,8 @@ def migrate(engine: Engine) -> list[str]: # 调用 migrate：执行对应业务�
         logger.info("执行迁移 %s（%d 条语句）", version, len(statements))  # 执行调用：版本
         with engine.begin() as conn:  # 上下文管理：自动获取并释放资源
             for stmt in statements:  # 遍历处理：stmt in statements:，逐项执行下方逻辑
+                if _skip_existing_column(conn, stmt):  # 已存在列安全跳过，保证迁移可重跑
+                    continue  # 下一条语句
                 conn.execute(text(stmt)) # 调用 text：执行对应业务步骤
             conn.execute( # 调用 execute：执行数据库语句
                 text("INSERT INTO schema_migrations(version, applied_at) VALUES (:v, :t)"),  # 处理版本

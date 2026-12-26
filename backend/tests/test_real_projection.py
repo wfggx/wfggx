@@ -54,7 +54,7 @@ def _db():  # 构造最小内存库
         conn.execute(text(  # 插入两个本体节点
             "INSERT INTO ontology_node VALUES(1,'C1','目标','Goal','L0','Goals','SR-01','d','r',1),"
             "(2,'C2','能力','Capability','L0','Capability','SR-02','d','r',1)"))  # 完成插入
-        conn.execute(text("INSERT INTO ontology_edge VALUES(10,1,2,'R01','implemented','DM2契约')"))  # 本体边
+        conn.execute(text("INSERT INTO ontology_edge VALUES(10,1,2,'R11','implemented','DM2契约')"))  # 本体边：执行
         conn.execute(text(  # 插入两个真实实例
             "INSERT INTO instance VALUES(101,'机动','Maneuver',1,'L1',0,'approved',0.9,'rule',NULL,'entity'),"
             "(102,'部署','Deployment',2,'L1',0,'approved',0.9,'rule',NULL,'action')"))  # 完成插入
@@ -74,7 +74,20 @@ def test_rebuild_creates_traceable_relations():  # 关系可追溯性
     rows = db.execute(text("SELECT relation_code,source_ref FROM instance_relation ORDER BY relation_code")).all()  # 读取关系
     assert stats["total"] >= 2  # 至少两条关系
     assert any(r[0] == "CO_OCCUR" and r[1] == "evidence:paragraph:9" for r in rows)  # 证据共现可追溯
-    assert any(r[0] == "R01" and r[1] == "ontology_edge:10" for r in rows)  # 本体边可追溯
+    assert any(r[0] == "R11" and "ontology_edge:10" in r[1] and "evidence:paragraph:9" in r[1]
+               for r in rows)  # 证据门控本体派生关系可追溯
+    db.close()  # 关闭会话
+
+
+def test_meta_relation_not_expanded_to_instance_pairs():  # 类级元关系不得展开为实例关系
+    db = _db()  # 构造测试库
+    db.execute(text("INSERT INTO ontology_edge VALUES(11,1,2,'R01','implemented','DM2契约')"))  # 类级实例化边
+    db.commit()  # 提交本体边
+    stats = rel_svc.rebuild(db)  # 构建真实关系
+    rows = db.execute(text("SELECT relation_code,source_ref FROM instance_relation")).all()  # 读取关系
+    assert stats["evidenceGated"] is True  # 全部关系有证据门控
+    assert not any(r[0] == "R01" for r in rows)  # 元关系不展开
+    assert all(str(r[1]).startswith("evidence:") for r in rows)  # 全部关系有段落证据
     db.close()  # 关闭会话
 
 
