@@ -60,6 +60,9 @@ def promote(db: Session, *, ontology_node_id: int, label: str, label_en: str | N
             text("INSERT OR IGNORE INTO instance_task(instance_id,task_code) VALUES(:i,:t)"),  # 处理ART 任务码
             {"i": iid, "t": t}, # 按业务契约完成当前步骤处理
         )
+    # M44：确定性补齐领域维与任务维，保证新文档入库后四维归属完整
+    from app.domain.services import dimension_backfill_service as dbs  # 延迟导入避免循环依赖
+    dbs.backfill_single(db, int(iid))  # 基于本体节点与证据段落回填
     return int(iid) # 调用 int：转换为整数
 
 

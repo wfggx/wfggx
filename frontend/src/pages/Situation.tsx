@@ -9,7 +9,7 @@ import { Link } from 'react-router-dom'
 // 模块依赖：异步数据加载、消息提示、页面标题栏、错误提示框、加载占位，供本文件使用
 import { PageHead, Loading, ErrorBox, useAsync, useToast } from '@/components/ui'
 // 模块依赖：后端接口客户端，供本文件使用
-import { graphApi, opsApi, domainOntologyApi, acceptanceApi, reviewApi } from '@/lib/api'
+import { graphApi, opsApi, domainOntologyApi, acceptanceApi, reviewApi, standardTermApi } from '@/lib/api'
 // 模块依赖：图谱，供本文件使用
 import { KIND_LABEL, type GNode, type GEdge, type GraphData } from './graph/graphLayout'
 // M43：入口关系图统一中英双语标签
@@ -33,7 +33,7 @@ const HUD: Record<string, string> = {
   statement: '#34D399', document: '#94A3B8',
 }
 // 声明 KINDS：知识实例、运行术语库、任务要素
-const KINDS = ['ontology', 'task', 'instance', 'term', 'statement', 'document']
+const KINDS = ['ontology', 'task', 'instance', 'statement', 'document']
 // 声明 W：保存当前计算或界面状态
 const W = 1000, H = 660
 
@@ -76,7 +76,7 @@ export default function Situation() {
   // 声明 轻提示：消息提示、轻提示
   const toast = useToast()
   // 组件状态：知识实例、组件状态、运行术语库、任务要素，状态变化触发界面重绘
-  const [kinds, setKinds] = useState<Record<string, boolean>>({ ontology: true, task: true, instance: true, term: true, statement: true, document: true })
+  const [kinds, setKinds] = useState<Record<string, boolean>>({ ontology: true, task: true, instance: true, statement: true, document: true })
   // 组件状态：领域来源，状态变化触发界面重绘
   const [domain, setDomain] = useState('')
   // 组件状态：状态变化触发界面重绘
@@ -131,6 +131,8 @@ export default function Situation() {
   const report = useAsync(() => acceptanceApi.report(), [])
   // 异步加载数据：异步数据加载、复核，依赖变化时重新请求后端
   const review = useAsync(() => reviewApi.queue('pending', 1, 1), [])
+  // M44：标准术语真实统计，替换图谱中恒为 0 的术语节点口径
+  const stdStats = useAsync(() => standardTermApi.stats(), [])
 
   // 声明 g：图谱
   const g = graph.data
@@ -493,7 +495,7 @@ export default function Situation() {
   // 定义处理逻辑：函数要素，封装可复用行为
   function resetAll() {
     // 处理知识实例、运行术语库、任务要素
-    setKinds({ ontology: true, task: true, instance: true, term: true })
+    setKinds({ ontology: true, task: true, instance: true, statement: true, document: true })
     // 处理setDomain(''); setDocId(''); setKeyword(''); setAppliedKeyword('
     setDomain(''); setDocId(''); setKeyword(''); setAppliedKeyword(''); setSelected(null)
     // 处理setFocusHops(0); setLabelDensity('key'); resetView()
@@ -567,7 +569,7 @@ export default function Situation() {
           {/* 界面元素 div：字符串工具、标题 */}
           <div title="实例关系数（不含本体语义边）"><span>语义关系</span><b>{String(relationTotal).padStart(4, '0')}</b></div>
           {/* 界面元素 div：字符串工具 */}
-          <div><span>术语节点</span><b>{String(g?.stats?.terms ?? 0).padStart(3, '0')}</b></div>
+          <div title="标准术语集权威条目数（含 DoD 官方术语）"><span>标准术语</span><b>{String(stdStats.data?.total ?? 0).padStart(3, '0')}</b></div>
         {/* 界面元素 div：承载页面结构与交互控件 */}
         </div>
         {/* 界面元素 div：承载页面结构与交互控件 */}

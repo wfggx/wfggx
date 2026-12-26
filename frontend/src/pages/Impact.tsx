@@ -5,9 +5,9 @@ import { Search, Eye, Network, GitBranch, Package } from 'lucide-react'
 // 模块依赖：异步提交按钮、异步数据加载、页面标题栏、指标卡片、加载占位，供本文件使用
 import { PageHead, KpiCard, Loading, Empty, useAsync, AsyncButton } from '@/components/ui'
 // 模块依赖：后端接口客户端，供本文件使用
-import { impactApi, instancesApi } from '@/lib/api'
+import { impactApi, instancesApi, graphApi } from '@/lib/api'
 // 模块依赖：中文字段标签映射，供本文件使用
-import { label } from '@/lib/labels'
+import { label, instanceDisplay } from '@/lib/labels'
 // 模块依赖：import SubsetPanel from '@/components/SubsetPanel'，供本文件使用
 import SubsetPanel from '@/components/SubsetPanel'
 
@@ -44,6 +44,8 @@ export default function Impact() {
     () => instancesApi.list({ limit: 200 }),
     []
   )
+  // M44：影响分析目标下拉统一中英双语口径
+  const dict = useAsync(() => graphApi.dictionary(), [])
 
   // 定义处理逻辑：函数要素，封装可复用行为
   async function analyze() {
@@ -125,9 +127,9 @@ export default function Impact() {
                   {/* 界面元素 option：承载页面结构与交互控件 */}
                   <option value="">— 请选择知识实例 —</option>
                   {/* 遍历处理：数据条目、中文字段标签映射，逐项生成或校验结果 */}
-                  {(instances.data?.items || []).map((it: { id: number; label: string }) => (
-                    // 界面元素 option：中文字段标签映射
-                    <option key={it.id} value={it.id}>#{it.id} {it.label?.slice(0, 40)}</option>
+                  {(instances.data?.items || []).map(it => (
+                    // 界面元素 option：中文字段标签映射（M44 双语）
+                    <option key={it.id} value={it.id}>#{it.id} {instanceDisplay(it.label, it.labelEn, it.domain, dict.data).slice(0, 60)}</option>
                   ))}
                 {/* 界面元素 select：承载页面结构与交互控件 */}
                 </select>

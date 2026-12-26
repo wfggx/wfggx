@@ -60,6 +60,14 @@ export const LABELS: Record<string, Record<string, string>> = {
     Services: '服务', ResourceFlows: '资源流', InformationAndData: '信息与数据',  // M43：双语字典口径
     Project: '项目', TrainingSkillEducation: '训练技能教育', Rules: '规则',  // M43：双语字典口径
     Measures: '度量', Locations: '位置', Task: '领域任务',  // M43：双语字典口径
+    Organization: '组织',  // M44：L1 组织维度
+    // M44：L1 单数别名归一到 DM2 权威数据组，消除重复筛选按钮
+    Activity: '活动', Rule: '规则', Location: '位置', Measure: '度量', ResourceFlow: '资源流',
+  },
+  // M44：L1 单数别名 → DM2 权威数据组码
+  groupAlias: {
+    Activity: 'Activities', Rule: 'Rules', Location: 'Locations',
+    Measure: 'Measures', ResourceFlow: 'ResourceFlows',
   },
   // M43：规范强度与极性
   normativeStrength: {
@@ -91,11 +99,28 @@ export function label(category: string, value: unknown): string {
 
 /** M43：数据组中英并列显示，优先采用后端权威字典。 */
 export function dataGroupDisplay(code: unknown, dict?: Record<string, { zh: string; en: string }>): string {
-  const key = String(code || '')  // M43：双语字典口径
-  if (!key) return '未分组'  // M43：双语字典口径
+  const raw = String(code || '')  // M43：双语字典口径
+  if (!raw) return '未分组'  // M43：双语字典口径
+  const key = LABELS.groupAlias[raw] || raw  // M44：归一 L1 单数别名
   const item = dict?.[key]  // M43：双语字典口径
   const zh = item?.zh || LABELS.dataGroup[key] || ''  // M43：双语字典口径
-  return zh ? `${zh}（${item?.en || key}）` : key  // M43：双语字典口径
+  return zh ? `${zh}（${item?.en || key}）` : raw  // M43：双语字典口径
+}
+
+/** M44：实例/下拉标签统一中英口径：权威中文（English）→ 中文数据组 · English 原文。 */
+export function instanceDisplay(label: unknown, labelEn: unknown, group: unknown,
+  dict?: { instanceZh?: Record<string, string>; dataGroups?: Record<string, { zh: string; en: string }> } | null): string {
+  const zh = String(label || '').trim()  // 中文主名（可能已权威回填）
+  const en = String(labelEn || '').trim() || (!/[\u3400-\u9fff]/.test(zh) ? zh : '')  // 英文原文
+  let key = en.toLowerCase().replace(/\s+/g, ' ')  // 归一词典 key（与后端 _norm 对齐）
+  if (key.length > 5 && key.endsWith('ies')) key = key.slice(0, -3) + 'y'
+  else if (key.length > 5 && key.endsWith('es')) key = key.slice(0, -2)
+  else if (key.length > 5 && key.endsWith('s') && !key.endsWith('ss')) key = key.slice(0, -1)
+  const canon = dict?.instanceZh?.[key] || dict?.instanceZh?.[en]  // 权威英→中译名
+  const groupZh = dataGroupDisplay(group, dict?.dataGroups).split('（')[0]  // 中文结构组
+  if (canon) return en && !canon.toLowerCase().includes(key) ? `${canon}（${en}）` : canon  // 权威译名并列
+  if (/[\u3400-\u9fff]/.test(zh)) return en && zh !== en ? `${zh}（${en}）` : zh  // 已有中文主名
+  return groupZh && groupZh !== '未分组' && en ? `${groupZh} · ${en}` : (en || zh || '未命名')  // 兜底不臆造
 }
 
 /** M43：关系码中英并列显示，R01~R37 由后端关系契约下发中文名。 */

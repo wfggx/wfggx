@@ -5,6 +5,7 @@
 """
 from __future__ import annotations  # 引入 __future__：提供本模块所需的基础能力
 
+from sqlalchemy import text  # 执行受控 SQL（批量读取领域归属）
 from sqlalchemy.orm import Session  # 引入 sqlalchemy.orm：提供本模块所需的基础能力
 
 from app.core.errors import ForbiddenError, NotFoundError  # 引入 app.core.errors：提供本模块所需的基础能力
@@ -52,9 +53,19 @@ def search(db: Session, *, max_clearance: int, view_code: str | None,  # 定义 
         document_id=document_id, version_id=version_id,  # 设定 文档归属：文档归属、版本归属
         limit=limit, offset=max(0, (page - 1) * limit),  # 设定 分页上限：偏移量、分页上限、页码
     )
+    # M44：批量读取领域维，供列表页按「中文数据组 · English 原文」兜底展示
+    ids = [int(r["id"]) for r in rows]  # 当前页实例 ID
+    dom_map: dict[int, str] = {}  # 实例 ID → 首个领域组
+    if ids:  # 有数据时批量查询
+        marks = ",".join(f":d{i}" for i in range(len(ids)))  # 参数占位
+        for iid, dg in db.execute(text(  # 批量读取领域归属
+            f"SELECT instance_id, domain_group FROM instance_domain WHERE instance_id IN ({marks})"
+        ), {f"d{i}": v for i, v in enumerate(ids)}).all():  # 逐行
+            dom_map.setdefault(int(iid), str(dg))  # 取首个领域组
     return { # 返回当前计算或渲染结果
         "items": [{  # 处理数据条目
             "id": r["id"], "label": r["label"], "labelEn": r.get("label_en"),  # 处理英文标签、中文字段标签映射
+            "domain": dom_map.get(int(r["id"])),  # M44：权威数据组，供双语兜底
             "ontologyNodeId": r["ontology_node_id"], "layer": r["layer"],  # 处理本体节点锚点、本体层级
             "sourceChannel": r["source_channel"], "confidence": r["confidence"],  # 处理抽取通道、置信度
             "reviewStatus": r["review_status"], "classification": r["classification"],  # 处理密级、复核状态

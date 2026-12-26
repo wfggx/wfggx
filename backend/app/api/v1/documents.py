@@ -179,7 +179,7 @@ def delete_document( # 调用 delete_document：执行对应业务步骤
     db: Session = Depends(get_db),  # 设定 db: Session：依赖注入
     user: CurrentUser = Depends(require_role_at_least("engineer")), # 接口入参 user，由调用方按契约传入
 ):
-    """软删文档：保留版本/段落/已沉淀实例，仅从列表隐藏并写审计。"""
+    """软删文档：同步标删该版本下的实例与规定，保留版本/段落/证据原文供审计追溯。"""
     doc = document_repo.get_document(db, document_id, user.max_clearance)  # 设定 doc：最高密级权限、文档仓储、文档归属
     if not doc:  # 条件判定：not doc:，命中后进入对应处理分支
         raise NotFoundError("文档不存在")  # 抛出异常：NotFoundError("文档不存在")，中止当前流程并向上层传播

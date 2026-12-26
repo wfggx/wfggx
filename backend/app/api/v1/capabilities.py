@@ -484,6 +484,14 @@ def reset_graph_edits( # 调用 reset_graph_edits：执行对应业务步骤
     return ok({"nodes": [], "edges": []}) # 调用 ok：执行对应业务步骤
 
 
+@router.get("/graph/dictionary")  # M44：全系统统一双语字典（含权威英→中内容译名）
+def graph_dictionary(db: Session = Depends(get_db),  # 注入数据库会话
+                     _: CurrentUser = Depends(get_current_user)):  # 已登录用户
+    """供列表页、下拉框与详情卡复用权威中英字典，口径与图谱完全一致。"""
+    from app.domain.services import bilingual_dict_service as bds  # 延迟导入避免循环依赖
+    return ok(bds.dictionary(db))  # 返回全量双语字典
+
+
 @router.get("/graph")  # 声明装饰器 @router.get：路由、图谱
 def graph_data( # 调用 graph_data：执行对应业务步骤
     domain: str | None = None,  # 设定 领域来源：领域来源

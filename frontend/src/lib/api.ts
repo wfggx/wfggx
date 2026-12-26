@@ -503,6 +503,8 @@ export const domainOntologyApi = {
 
 /** 全要素语义网（知识图谱） */
 export const graphApi = {
+  // M44：统一中英双语字典（含权威内容译名），供非图谱页面共用
+  dictionary: () => api.get<{ instanceZh?: Record<string, string> }>('/graph/dictionary'),
   // 处理请求参数
   data: (params?: Record<string, string | number | boolean>) =>
     // 调用后端接口：请求参数、图谱、后端接口客户端，获取或写入真实数据

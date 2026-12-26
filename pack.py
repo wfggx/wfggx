@@ -15,7 +15,7 @@ from pathlib import Path  # 引入 pathlib：提供本模块所需的基础能�
 
 ROOT = Path(__file__).resolve().parent  # 定义模块级常量 ROOT，约束处理边界
 OUT_DIR = ROOT / "dist-package"  # 定义模块级常量 OUT_DIR，约束处理边界
-VERSION = "v1.0.0-M43"  # 定义模块级常量 VERSION，约束处理边界
+VERSION = "v1.0.0-M44"  # 定义模块级常量 VERSION，约束处理边界
 STAMP = datetime.now(timezone.utc).strftime("%Y%m%d")  # 定义模块级常量 STAMP，约束处理边界
 
 # 顶部包含的文件

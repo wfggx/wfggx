@@ -253,11 +253,11 @@ def graph_data(db: Session, *, max_clearance: int, domain: str | None, view_code
     ).all()  # 执行调用：).all()
     gb.add_term_nodes(nodes, edges, term_rows) # 调用 add_term_nodes：执行对应业务步骤
 
-    # 领域视图清单（供裁剪）
-    domains = [r[0] for r in db.execute(
+    # 领域视图清单（供裁剪）：M44 归一 L1 单数别名并去重，避免重复英文按钮
+    domains = sorted({bds.canonical_group(r[0]) for r in db.execute(
         text("SELECT DISTINCT domain_group FROM instance_domain WHERE domain_group IS NOT NULL " # 调用 text：执行对应业务步骤
              "ORDER BY domain_group") # 按业务契约完成当前步骤处理
-    ).all()] # 调用 all：执行对应业务步骤
+    ).all() if r[0]}) # 调用 all：执行对应业务步骤
 
     # 4.3) 规定级条目节点：把真实条令规定挂接到当前可见实例，形成"规定→实例→本体"链路
     if visible_inst and focus in ("instance", "full"):  # 实例口径下联动规定级知识

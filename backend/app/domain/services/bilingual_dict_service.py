@@ -25,7 +25,20 @@ DATA_GROUP_ZH: dict[str, str] = {
     "Services": "服务", "ResourceFlows": "资源流", "InformationAndData": "信息与数据",  # 服务/资源流/信息与数据
     "Project": "项目", "TrainingSkillEducation": "训练技能教育", "Rules": "规则",  # 项目/训练技能教育/规则
     "Measures": "度量", "Locations": "位置", "Task": "领域任务",  # 度量/位置/领域任务
+    "Organization": "组织",  # L1 领域本体中的组织维度（与 DM2 Performer 区分展示）
 }
+
+# M44：L1 单数标签 → DM2 权威数据组归一化别名，消除领域筛选重复按钮
+DATA_GROUP_ALIAS: dict[str, str] = {
+    "Activity": "Activities", "Rule": "Rules", "Location": "Locations",  # 单数 → 复数权威名
+    "Measure": "Measures", "ResourceFlow": "ResourceFlows",  # 单数 → 复数权威名
+}
+
+
+def canonical_group(code: str | None) -> str:  # 归一数据组别名
+    """把 L1 单数标签归一到 DM2 12 类权威数据组，未知码原样返回。"""
+    key = str(code or "").strip()  # 去空白
+    return DATA_GROUP_ALIAS.get(key, key)  # 命中别名则归一
 
 # 非 R 码的工程关系中文名（本体边、实例挂接与规定级链路）
 ENGINEERING_RELATION_ZH: dict[str, str] = {
@@ -149,7 +162,7 @@ def relation_label(code: str | None, dic: dict) -> dict[str, str]:  # 关系码�
 
 def data_group_label(code: str | None, dic: dict) -> dict[str, str]:  # 数据组中英标签
     """返回 DM2 数据组的中文名、英文名与并列显示文本。"""
-    key = str(code or "")  # 数据组码
+    key = canonical_group(code)  # M44：先归一 L1 单数别名
     item = dic.get("dataGroups", {}).get(key)  # 命中字典
     if item:  # 已知分组
         return {"zh": item["zh"], "en": item["en"],  # 中英名称
@@ -181,7 +194,8 @@ def bilingual_node_label(label: str | None, label_en: str | None,
 def decorate_graph(graph: dict, dic: dict) -> dict:  # 为图谱节点与边补齐双语展示字段
     """原地补齐节点 displayLabel/labelZh/dataGroupZh 与边 relationZh/relationEn。"""
     for n in graph.get("nodes", []):  # 遍历节点
-        group = n.get("dataGroup")  # 数据组
+        group = canonical_group(n.get("dataGroup"))  # M44：归一权威数据组
+        n["dataGroup"] = group  # 统一筛选口径
         dg = data_group_label(group, dic)  # 数据组双语
         n["dataGroupZh"] = dg["zh"]  # 中文数据组
         n["dataGroupEn"] = dg["en"]  # 英文数据组

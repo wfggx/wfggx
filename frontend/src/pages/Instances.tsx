@@ -5,9 +5,9 @@ import { Boxes, FileSearch, Rocket, X, Pencil, Save, Layers3, Grid3x3, Network, 
 // 模块依赖：防抖输入、异步提交按钮、分页控件、异步数据加载、消息提示，供本文件使用
 import { PageHead, Loading, ErrorBox, Empty, AsyncButton, Pagination, useAsync, useToast, useDebounced } from '@/components/ui'
 // 模块依赖：后端接口客户端，供本文件使用
-import { documentsApi, instancesApi } from '@/lib/api'
+import { documentsApi, instancesApi, graphApi } from '@/lib/api'
 // 模块依赖：中文字段标签映射，供本文件使用
-import { label, clearanceClass } from '@/lib/labels'
+import { label, clearanceClass, instanceDisplay } from '@/lib/labels'
 // 模块依赖：九维来源面板，供本文件使用
 import SourcePanel from '@/components/SourcePanel'
 // 模块依赖：import Views from './Views'，供本文件使用
@@ -84,6 +84,8 @@ export default function Instances() {
     // 处理[detail?.id]
     [detail?.id]
   )
+  // M44：统一双语字典，供实例列表与详情卡中英并列展示
+  const dict = useAsync(() => graphApi.dictionary(), [])
   // 异步加载数据：证据锚点、异步数据加载，依赖变化时重新请求后端
   const evidence = useAsync(
     // 处理证据锚点、异步承诺、数据条目
@@ -325,7 +327,7 @@ export default function Instances() {
                         // 界面元素 tr：承载页面结构与交互控件
                         <tr key={inst.id} className={detail?.id === inst.id ? 'active' : ''}>
                           {/* 界面元素 td：中文字段标签映射 */}
-                          <td><a onClick={() => setDetail(inst)} style={{ cursor: 'pointer' }}>{inst.label}</a></td>
+                          <td><a onClick={() => setDetail(inst)} style={{ cursor: 'pointer' }}>{instanceDisplay(inst.label, inst.labelEn, inst.domain, dict.data)}</a></td>
                           {/* 界面元素 td：字符串工具 */}
                           <td>{inst.documentTitle ? String(inst.documentTitle) : '—'}</td>
                           {/* 界面元素 td：本体层级、中文字段标签映射 */}
@@ -379,7 +381,7 @@ export default function Instances() {
             {/* 界面元素 div：承载页面结构与交互控件 */}
             <div className="stack">
               {/* 界面元素 div：中文字段标签映射 */}
-              <div className="spread text-sm"><span className="text-muted">中文主名称</span><span>{detail.label}</span></div>
+              <div className="spread text-sm"><span className="text-muted">中文主名称</span><span>{instanceDisplay(detail.label, detail.labelEn, detail.domain, dict.data)}</span></div>
               {/* 界面元素 div：英文标签 */}
               <div className="spread text-sm"><span className="text-muted">英文名（详情）</span><span>{detail.labelEn || fullDetail.data?.labelEn || '—'}</span></div>
               {/* 界面元素 div：复核状态、中文字段标签映射 */}

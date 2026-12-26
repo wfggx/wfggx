@@ -77,7 +77,7 @@ def export() -> dict:  # 导出真实快照
                 rows.append(d)  # 追加
         data[table] = rows  # 写入快照
     conn.close()  # 关闭连接
-    payload = {"version": "M43-real-snapshot", "tables": data}  # 封装版本信息
+    payload = {"version": "M44-real-snapshot", "tables": data}  # 封装版本信息
     OUT_JSON.parent.mkdir(parents=True, exist_ok=True)  # 确保目录存在
     OUT_JSON.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")  # 落盘
     return {k: len(v) for k, v in data.items()}  # 返回表行数统计

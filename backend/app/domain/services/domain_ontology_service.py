@@ -230,16 +230,21 @@ def rebuild(db: Session, *, user_id: int, user_name: str) -> dict:  # 定义 reb
              "AND source_id NOT IN (SELECT id FROM ontology_node WHERE iri LIKE 'kg:art:%')")  # 执行调用：本体节点表、关系起点、ART 任务清单
     )
     backfill = backfill_instances(db, node_ids) # 调用 backfill_instances：执行对应业务步骤
+    # M44：按领域本体节点与真实证据确定性补齐全部有效实例的领域维与任务维
+    from app.domain.services import dimension_backfill_service as dbs  # 延迟导入避免循环依赖
+    dim_backfill = dbs.backfill_all(db)  # 存量四维归属回填
     db.commit()  # 提交事务，使本次变更与审计记录原子落库
     audit_service.record(db, user_id, user_name, "domain_ontology_rebuild", "ontology",  # 记录审计：审计服务、操作人名称、操作人标识
                          resource_id="ADRP-1-03", after={ # 设定 resource_id：保存当前步骤处理结果
                              "tasks": len(node_ids), "hierarchyEdges": hierarchy_edges, # 映射 tasks → len(node_ids), "hierarchyEdges": hierarchy_edges，用于筛选与中文展示
                              "foundationEdges": foundation_edges, "elementRows": role_rows, # 映射 foundationEdges → foundation_edges, "elementRows": role_rows，用于筛选与中文展示
+                             "dimensionRate": dim_backfill["rate"], # M44：四维归属完整率
                          })
     db.commit()  # 提交事务，使本次变更与审计记录原子落库
     return {"tasks": len(node_ids), "hierarchyEdges": hierarchy_edges, # 调用 len：获取集合长度
             "foundationEdges": foundation_edges, "elementRows": role_rows, # 映射 foundationEdges → foundation_edges, "elementRows": role_rows，用于筛选与中文展示
-            "instancesBackfilled": backfill["instances"]} # 映射 instancesBackfilled → backfill["instances"]，用于筛选与中文展示
+            "instancesBackfilled": backfill["instances"],  # 回填 ART 标签实例数
+            "dimensionBackfill": dim_backfill}  # M44：四维归属回填统计
 
 
 def ensure_built(db: Session, *, user_id: int = 1, user_name: str = "system") -> dict:  # 定义 ensure_built：操作人名称、操作人标识

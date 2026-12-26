@@ -83,10 +83,11 @@ def _instances_for_view(db: Session, code: str, max_clearance: int, cap: int,  #
 
 def facets(db: Session, max_clearance: int) -> dict:  # 定义 facets：最高密级权限
     """视图选择维度：领域 / 类型 / 链路。"""
-    domains = [r[0] for r in db.execute(text(  # 设定 领域来源集合：领域来源集合
+    from app.domain.services import bilingual_dict_service as bds  # M44：延迟导入归一别名
+    domains = sorted({bds.canonical_group(r[0]) for r in db.execute(text(  # 设定 领域来源集合：领域来源集合
         "SELECT DISTINCT d.domain_group FROM instance_domain d " # 按业务契约完成当前步骤处理
         "JOIN instance i ON i.id=d.instance_id WHERE i.classification<=:mc "  # 设定 知识实例：密级
-        "AND d.domain_group IS NOT NULL ORDER BY d.domain_group"), {"mc": max_clearance}).all()]  # 处理最高密级权限
+        "AND d.domain_group IS NOT NULL ORDER BY d.domain_group"), {"mc": max_clearance}).all() if r[0]})  # 处理最高密级权限
     types = [r[0] for r in db.execute(text( # 调用 text：执行对应业务步骤
         "SELECT DISTINCT ond.semantic_role FROM instance i "  # 处理语义角色码、知识实例
         "JOIN ontology_node ond ON ond.id=i.ontology_node_id "  # 设定 本体节点表：本体节点锚点

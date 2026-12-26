@@ -44,7 +44,8 @@ def evidence_traceability(db: Session) -> dict: # 调用 evidence_traceability�
     rows = db.execute( # 调用 execute：执行数据库语句
         text(  # 处理text(
             "SELECT e.quote, p.text AS para_text, e.char_start, e.char_end "  # 处理字符起始偏移、字符结束偏移
-            "FROM evidence e JOIN paragraph p ON p.id=e.paragraph_id"  # 设定 证据锚点：证据锚点
+            "FROM evidence e JOIN paragraph p ON p.id=e.paragraph_id "  # 设定 证据锚点：证据锚点
+            "JOIN document d ON d.id=p.document_id AND d.deleted_at IS NULL"  # M44：仅统计有效文档的证据
         )
     ).mappings().all() # 调用 all：执行对应业务步骤
     if not rows:  # 条件判定：not rows:，命中后进入对应处理分支

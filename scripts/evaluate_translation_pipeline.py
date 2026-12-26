@@ -68,9 +68,19 @@ def main() -> None:  # 先译后抽真实验收入口
     """执行全部验收项。"""
     ap = argparse.ArgumentParser()  # 参数解析器
     ap.add_argument("--base", default="http://127.0.0.1:8765")  # 服务地址
-    ap.add_argument("--password", required=True)  # 管理员口令
+    ap.add_argument("--password", default=None)  # 管理员口令（缺省从 .env 读取）
     args = ap.parse_args()  # 解析参数
-    c = Client(args.base, args.password)  # 建立客户端
+    password = args.password  # 显式口令优先
+    if not password:  # 未传参时自动读取本机 .env
+        from pathlib import Path  # 定位项目根 .env
+        env_path = Path(__file__).resolve().parent.parent / ".env"  # 配置文件
+        for line in env_path.read_text(encoding="utf-8").splitlines():  # 逐行解析
+            if line.startswith("DEFAULT_ADMIN_PASSWORD="):  # 命中管理员口令
+                password = line.split("=", 1)[1].strip()  # 取值
+                break  # 结束查找
+    if not password:  # 仍无口令则明确报错
+        raise SystemExit("未找到管理员口令：请传入 --password 或在 .env 设置 DEFAULT_ADMIN_PASSWORD")
+    c = Client(args.base, password)  # 建立客户端
 
     candidates = c.call("GET", "/api/v1/standard-terminology/translation-candidates?status=draft&limit=100")["data"]  # 查询候选
     check("候选译名队列已随真实快照自举", candidates["total"] >= 20,
@@ -134,6 +144,12 @@ def main() -> None:  # 先译后抽真实验收入口
     check("知识实例与真实关系已形成", (steps.get("instances") or {}).get("promoted", 0) > 0
           and (steps.get("relations") or {}).get("total", 0) > 0,
           f"instances={steps.get('instances')} relations={steps.get('relations')}")  # 断言数据闭环
+
+    # M44：验收结束后清理探针文档（级联标删其实例与规定），保持真实库整洁
+    docs = (c.call("GET", "/api/v1/documents?limit=100").get("data") or {}).get("items") or []  # 查询在用文档
+    for d in docs:  # 遍历文档
+        if d.get("title") == "M39 先译后抽验证":  # 命中本次探针
+            c.call("DELETE", f"/api/v1/documents/{d['id']}")  # 软删并级联清理
 
     print(f"\nSUMMARY: PASS={PASS} FAIL={FAIL}")  # 输出汇总
     if FAIL:  # 存在失败项

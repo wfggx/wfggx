@@ -6,6 +6,8 @@ import { Table2, Grid3x3, Filter } from 'lucide-react'
 import { PageHead, Loading, ErrorBox, Empty, useAsync } from '@/components/ui'
 // 模块依赖：后端接口客户端，供本文件使用
 import { viewsApi } from '@/lib/api'
+// M44：领域筛选统一中英双语口径
+import { dataGroupDisplay } from '@/lib/labels'
 // 模块依赖：后端接口客户端，供本文件使用
 import type { Viewpoint, DoDAFView } from '@/types/api'
 // 模块依赖：import { MODE_LABEL, PRESENTATION, type Projection } from '.，供本文件使用
@@ -116,7 +118,7 @@ export default function Views({ embedded = false }: { embedded?: boolean }) {
               {/* 界面元素 option：承载页面结构与交互控件 */}
               <option value="">全部领域</option>
               {/* 遍历处理：领域来源集合，逐项生成或校验结果 */}
-              {(facets.data?.domains || []).map(x => <option key={x} value={x}>{x}</option>)}
+              {(facets.data?.domains || []).map(x => <option key={x} value={x}>{dataGroupDisplay(x)}</option>)}
             {/* 界面元素 select：承载页面结构与交互控件 */}
             </select>
           {/* 界面元素 div：承载页面结构与交互控件 */}

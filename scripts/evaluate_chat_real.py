@@ -32,7 +32,7 @@ def build_cases(db) -> list[tuple[str, str, list[str]]]:  # 按当前真实库�
         ("OV-5b 视图有多少真实投影实例和关系？", "view", ["OV-5b", "投影实例", "真实关系"]),  # 视图真实反馈
         ("AV-2 视图展示了什么数据？", "view", ["AV-2", "投影实例", "集成字典"]),  # 集成字典
         ("CV-4 视图有多少数据？", "view", ["CV-4", "投影实例", "真实关系", "真实库"]),  # 非空真实反馈
-        ("force projection 有哪些关系？", "link", ["—R01→", "ontology_edge:"]),  # 关系三元组+出处
+        ("force projection 有哪些关系？", "link", ["—R03→", "ontology_edge:"]),  # 关系三元组+出处（按真实 R 码）
         ("术语 movement and maneuver 的定义是什么？", "term", ["机动支援"]),  # 术语定义
         ("不存在的条令 JP 9-99 有多少实例？", "document", ["未找到文号", "JP 9-99"]),  # 明确拒答
     ]

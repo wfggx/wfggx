@@ -127,7 +127,11 @@ def get_version(db: Session, version_id: int) -> dict | None:  # 定义 get_vers
 
 
 def soft_delete(db: Session, doc_id: int) -> bool: # 调用 soft_delete：执行对应业务步骤
-    """软删文档：写 deleted_at。关联的版本/段落/画像保留，便于审计追溯。"""
+    """软删文档：写 deleted_at，并同步标删该版本下的实例与规定。
+
+    版本/段落/证据原文保留以便审计追溯，但所有知识资产视图统一按
+    deleted_at IS NULL 过滤，避免用户看到「已删除条令」的孤儿实例。
+    """
     now = _now() # 调用 _now：执行对应业务步骤
     r = db.execute( # 调用 execute：执行数据库语句
         text("UPDATE document SET deleted_at=:now, updated_at=:now "  # 设定 软删除时间、浏览器文档对象：更新时间
@@ -138,6 +142,14 @@ def soft_delete(db: Session, doc_id: int) -> bool: # 调用 soft_delete：执行
         db.execute(text(  # 执行数据库：按业务条件操作真实数据
             "UPDATE document_relation SET deleted_at=:now WHERE deleted_at IS NULL "  # 设定 文档关系表、软删除时间：软删除时间
             "AND (source_id=:id OR target_id=:id)"), {"id": doc_id, "now": now})  # 设定 关系起点：关系终点
+        # M44：级联标删知识实例与规定级条目，保证图谱/视图/统计/验收口径一致（软删可恢复）
+        db.execute(text(
+            "UPDATE instance SET deleted_at=:now, updated_at=:now "
+            "WHERE deleted_at IS NULL AND version_id IN "
+            "(SELECT id FROM document_version WHERE document_id=:id)"), {"id": doc_id, "now": now})
+        db.execute(text(
+            "UPDATE doctrine_statement SET deleted_at=:now, updated_at=:now "
+            "WHERE deleted_at IS NULL AND document_id=:id"), {"id": doc_id, "now": now})
     return r.rowcount > 0 # 返回当前计算或渲染结果
 
 
