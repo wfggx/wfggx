@@ -81,7 +81,8 @@ DOC_RE = re.compile(r'^\s*(?:u?r?|f?)("""|\'\'\')') # 定义模块级常量 DOC_
 
 def tracked_files(scope: str = "all") -> list[Path]: # 调用 tracked_files：执行对应业务步骤
     """返回 Git 跟踪的源码文件列表；core 范围剔除测试与一次性走查脚本。"""
-    out = subprocess.check_output(["git", "ls-files"], cwd=ROOT, text=True) # 调用 check_output：执行对应业务步骤
+    # M43 修复：同时纳入未跟踪的自研源码，避免提交前门禁漏检新增文件（如 021 迁移与新服务）
+    out = subprocess.check_output(["git", "ls-files", "--cached", "--others", "--exclude-standard"], cwd=ROOT, text=True)  # 统计已跟踪与未忽略的新增源文件
     # 让文件集合与仓库提交保持一致，统计结果可复现。
     files: list[Path] = []
     # 收集满足扩展名与范围条件的相对路径。

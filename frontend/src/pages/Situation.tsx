@@ -12,6 +12,8 @@ import { PageHead, Loading, ErrorBox, useAsync, useToast } from '@/components/ui
 import { graphApi, opsApi, domainOntologyApi, acceptanceApi, reviewApi } from '@/lib/api'
 // 模块依赖：图谱，供本文件使用
 import { KIND_LABEL, type GNode, type GEdge, type GraphData } from './graph/graphLayout'
+// M43：入口关系图统一中英双语标签
+import { relationDisplay, dataGroupDisplay } from '@/lib/labels'
 // 模块依赖：图谱，供本文件使用
 import { layoutMode, MODE_OPTIONS, type ModeKey, type ModePos } from './graph/graphModes'
 // 模块依赖：import { useGraphEdits, type BaseNode } from '@/components/g，供本文件使用
@@ -27,9 +29,11 @@ const HUD: Record<string, string> = {
   ontology: '#38BDF8', task: '#F5B642', instance: '#22D3EE', term: '#A78BFA',
   // 处理manual: '#F472B6',
   manual: '#F472B6',
+  // M43：规定级条目与来源文档节点配色
+  statement: '#34D399', document: '#94A3B8',
 }
 // 声明 KINDS：知识实例、运行术语库、任务要素
-const KINDS = ['ontology', 'task', 'instance', 'term']
+const KINDS = ['ontology', 'task', 'instance', 'term', 'statement', 'document']
 // 声明 W：保存当前计算或界面状态
 const W = 1000, H = 660
 
@@ -72,7 +76,7 @@ export default function Situation() {
   // 声明 轻提示：消息提示、轻提示
   const toast = useToast()
   // 组件状态：知识实例、组件状态、运行术语库、任务要素，状态变化触发界面重绘
-  const [kinds, setKinds] = useState<Record<string, boolean>>({ ontology: true, task: true, instance: true, term: true })
+  const [kinds, setKinds] = useState<Record<string, boolean>>({ ontology: true, task: true, instance: true, term: true, statement: true, document: true })
   // 组件状态：领域来源，状态变化触发界面重绘
   const [domain, setDomain] = useState('')
   // 组件状态：状态变化触发界面重绘
@@ -172,7 +176,9 @@ export default function Situation() {
   // 声明 baseNodes：记忆化计算
   const baseNodes = useMemo<BaseNode[]>(() => (filtered?.nodes || []).map(n => ({
     // 处理领域来源、中文字段标签映射
-    id: n.id, label: n.label, kind: n.kind, group: n.domain,
+    id: n.id, label: n.displayLabel || n.label, displayLabel: n.displayLabel || n.label,
+    labelEn: n.labelEn, labelZh: n.labelZh,
+    kind: n.kind, group: n.dataGroupZh || n.domain, dataGroup: n.dataGroup, dataGroupZh: n.dataGroupZh,
     // 处理文档标识
     refId: n.refId, documentId: n.documentId, documentTitle: n.documentTitle, versionNo: n.versionNo,
   // 处理})), [filtered])
@@ -255,11 +261,11 @@ export default function Situation() {
     // 声明 refId：数值工具
     const refId = Number((filtered?.nodes.find(x => x.id === selected) as GNode | undefined)?.refId || 0)
     // 条件分支：中文字段标签映射，按判定结果选择执行路径
-    if (!refId) { setDetail({ label: n.label, kind, manual: true }); return }
+    if (!refId) { setDetail({ label: n.displayLabel || n.label, kind, manual: true }); return }
     // 定义处理逻辑：节点，封装可复用行为
     graphApi.node(kind, refId).then(d => { if (alive) setDetail(d as Record<string, unknown>) })
       // 定义处理逻辑：中文字段标签映射，封装可复用行为
-      .catch(() => { if (alive) setDetail({ label: n.label, kind }) })
+      .catch(() => { if (alive) setDetail({ label: n.displayLabel || n.label, kind }) })
     // 定义处理逻辑：return () => { alive = false }，封装可复用行为
     return () => { alive = false }
   // 处理}, [selected, nodeById, filtered])
@@ -278,7 +284,8 @@ export default function Situation() {
       // 条件分支：if (e.source !== selected && e.target !== selected) return，按判定结果选择执行路径
       if (e.source !== selected && e.target !== selected) return
       // 声明 t：关系
-      const t = (e as GEdge).type || e.relation || '关系'
+      // M43：关系统计与邻居链路显示中英并列关系名
+      const t = relationDisplay((e as GEdge).relation || (e as GEdge).type, g?.dictionary?.relations)
       // 处理byType[t] = (byType[t] || 0) + 1
       byType[t] = (byType[t] || 0) + 1
       // 声明 otherId：保存当前计算或界面状态
@@ -333,15 +340,16 @@ export default function Situation() {
     // 条件分支：if (!filtered) return []，按判定结果选择执行路径
     if (!filtered) return []
     // 返回return [...filtered.nodes]，交付给调用方或渲染层
+    const seen = new Set<string>()  // 按节点 id 去重，避免同词在词云重复出现
     return [...filtered.nodes]
       // 处理知识实例、中文字段标签映射
-      .filter(n => n.label.length <= 12 && n.kind === 'instance')
+      .filter(n => n.label.length <= 12 && n.kind === 'instance' && !seen.has(n.id) && seen.add(n.id))
       // 处理排序
       .sort((a, b) => (degMap[b.id] ?? 0) - (degMap[a.id] ?? 0))
       // 处理.slice(0, 16)
       .slice(0, 16)
       // 遍历处理：中文字段标签映射，逐项生成或校验结果
-      .map(n => ({ ...n, label: edits.labels[n.id] ?? n.label }))
+      .map(n => ({ ...n, label: edits.labels[n.id] ?? n.displayLabel ?? n.label }))
   // 处理}, [filtered, degMap, edits.labels])
   }, [filtered, degMap, edits.labels])
 
@@ -604,7 +612,7 @@ export default function Situation() {
             {/* 遍历处理：领域来源集合，逐项生成或校验结果 */}
             {(g?.domains || []).map(d => (
               // 定义处理逻辑：领域来源，封装可复用行为
-              <button key={d} className={`sit-domain ${domain === d ? 'on' : ''}`} onClick={() => { setDomain(d); setSelected(null) }}>{d}</button>
+              <button key={d} className={`sit-domain ${domain === d ? 'on' : ''}`} onClick={() => { setDomain(d); setSelected(null) }}>{dataGroupDisplay(d)}</button>
             ))}
           {/* 界面元素 div：承载页面结构与交互控件 */}
           </div>
@@ -644,6 +652,12 @@ export default function Situation() {
             {/* 遍历处理：｛KINDS.map(k => <span key=｛k｝><i style=｛｛ background: HUD[k]，逐项生成或校验结果 */}
             {KINDS.map(k => <span key={k}><i style={{ background: HUD[k] }} />{KIND_LABEL[k]}</span>)}
           {/* 界面元素 div：承载页面结构与交互控件 */}
+          </div>
+          {/* M43：入口即中英双语口径说明与快捷入口 */}
+          <div className="sit-legend" style={{ gap: 12 }}>
+            <span>中英双语口径 · Bilingual View：中文优先、英文原文保留；关系与分区中英对照；无权威译名按「中文数据组 · 英文原文」展示</span>
+            <Link to="/statements" style={{ color: 'var(--color-accent)' }}>条令规定（Statements）</Link>
+            <Link to="/graph" style={{ color: 'var(--color-accent)' }}>语义网（Semantic Graph）</Link>
           </div>
         {/* 界面元素 aside：承载页面结构与交互控件 */}
         </aside>
@@ -792,7 +806,7 @@ export default function Situation() {
               // 条件分支：if (!p) return null，按判定结果选择执行路径
               if (!p) return null
               // 声明 中文字段标签映射：中文字段标签映射
-              const label = edits.labels[n.id] ?? n.label
+              const label = edits.labels[n.id] ?? n.displayLabel ?? n.label
               // 声明 isSel：保存当前计算或界面状态
               const isSel = n.id === selected
               // 声明 sizeOverride：保存当前计算或界面状态
@@ -966,7 +980,7 @@ export default function Situation() {
         <div className="sit-edit-wrap">
           {/* 界面元素 NodeEditPanel：承载页面结构与交互控件 */}
           <NodeEditPanel
-            nodes={nodes.map(n => ({ id: n.id, label: edits.labels[n.id] ?? n.label, kind: n.kind,
+            nodes={nodes.map(n => ({ id: n.id, label: edits.labels[n.id] ?? n.displayLabel ?? n.label, kind: n.kind,
               manual: !!(n as { manual?: boolean }).manual, size: edits.sizes[n.id], color: edits.colors[n.id] }))}
             selected={selected}
             labels={edits.labels} sizes={edits.sizes} colors={edits.colors}
@@ -1025,7 +1039,7 @@ export default function Situation() {
               {/* 表达式/配置：｛report.data && <span className=｛`badge $｛report.data.goNoGo，绑定数据与事件 */}
               {report.data && <span className={`badge ${report.data.goNoGo === 'GO' ? 'badge-ok' : 'badge-warn'}`} style={{ float: 'right' }}>
                 {/* 表达式/配置：字符串工具、总条数，绑定数据与事件 */}
-                {String(report.data.goNoGo)} {report.data.passed}/{report.data.total}</span>}
+                {report.data.goNoGo === 'GO' ? '通过（GO）' : '未通过'} {report.data.passed}/{report.data.total}</span>}
             {/* 界面元素 div：承载页面结构与交互控件 */}
             </div>
             {/* 遍历处理：｛(report.data?.checks || []).slice(0, 6).map((c, i) => (，逐项生成或校验结果 */}

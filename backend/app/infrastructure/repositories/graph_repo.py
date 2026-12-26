@@ -11,6 +11,7 @@ from typing import Any  # 引入 typing：提供本模块所需的基础能力
 from sqlalchemy import text  # 引入 sqlalchemy：提供本模块所需的基础能力
 from sqlalchemy.orm import Session  # 引入 sqlalchemy.orm：提供本模块所需的基础能力
 
+from app.domain.services import bilingual_dict_service as bds  # M43：全系统中英双语字典与图谱标签
 from app.infrastructure.repositories import graph_builder as gb  # 引入 app.infrastructure.repositories：提供本模块所需的基础能力
 
 
@@ -140,7 +141,7 @@ def _statement_graph_data(db: Session, *, max_clearance: int,  # 规定级知识
     gb.add_statement_relation_edges(edges, [dict(r) for r in rel_rows], allowed)  # 装配规定间关系
     uniq = gb.dedupe_edges(edges)  # 去重边
     counts = Counter(n["kind"] for n in nodes.values())  # 分类统计
-    return {"nodes": list(nodes.values()), "edges": uniq,  # 返回子图
+    payload = {"nodes": list(nodes.values()), "edges": uniq,  # 返回子图
             "domains": [], "focus": "statement",  # 观察口径
             "fullStats": {"statements": counts.get("statement", 0), "instances": counts.get("instance", 0),  # 全量规模
                           "ontologyNodes": counts.get("ontology", 0), "documents": counts.get("document", 0),
@@ -149,6 +150,7 @@ def _statement_graph_data(db: Session, *, max_clearance: int,  # 规定级知识
                       "ontologyNodes": counts.get("ontology", 0), "documents": counts.get("document", 0),
                       "terms": 0, "domainTasks": 0, "edges": len(uniq)},  # 边数
             "clipping": {"documentId": document_id, "keyword": keyword, "grade": grade, "focus": "statement"}}  # 裁剪口径
+    return bds.decorate_graph(payload, bds.dictionary(db))  # M43：补齐节点与边的中英双语字段
 
 
 def graph_data(db: Session, *, max_clearance: int, domain: str | None, view_code: str | None,  # 定义 graph_data：最高密级权限、DoDAF 视图码、领域来源
@@ -289,7 +291,7 @@ def graph_data(db: Session, *, max_clearance: int, domain: str | None, view_code
     }  # 结束统计
     if focus in ("instance", "ontology", "term"):  # 按口径做真实邻域裁剪
         nodes, uniq = _apply_focus(nodes, uniq, focus)  # 返回可读聚焦子图
-    return { # 返回当前计算或渲染结果
+    payload = { # 返回当前计算或渲染结果
         "nodes": list(nodes.values()), "edges": uniq, "domains": domains,  # 处理领域来源集合
         "focus": focus,  # 当前观察口径
         "fullStats": full_stats,  # 裁剪前全量规模
@@ -305,6 +307,7 @@ def graph_data(db: Session, *, max_clearance: int, domain: str | None, view_code
         "clipping": {"domain": domain, "viewCode": view_code, "layer": layer,  # 处理DoDAF 视图码、领域来源、本体层级
                      "keyword": keyword, "taskCode": task_code, "focus": focus},  # 处理ART 任务码与观察口径
     }
+    return bds.decorate_graph(payload, bds.dictionary(db))  # M43：补齐节点与边的中英双语字段
 
 
 def graph_documents(db: Session, *, max_clearance: int) -> list[dict]:  # 定义 graph_documents：最高密级权限
@@ -340,7 +343,8 @@ def graph_subgraph(db: Session, *, node_key: str, hops: int, # 调用 graph_subg
     nodes = {n["id"]: n for n in data["nodes"]} # 设定 nodes：保存当前步骤处理结果
     if node_key not in nodes:  # 条件判定：node_key not in nodes:，命中后进入对应处理分支
         return {"nodes": [], "edges": [], "root": node_key, "hops": hops, # 返回当前计算或渲染结果
-                "relations": relations or [], "stats": {"nodes": 0, "edges": 0}} # 映射 relations → relations or [], "stats": {"nodes": 0, "edges": 0}，用于筛选与中文展示
+                "relations": relations or [], "stats": {"nodes": 0, "edges": 0},  # 空子图统计
+                "dictionary": data.get("dictionary", {})}  # M43：空态仍保留双语字典
     allowed = set(relations or []) # 调用 set：设定字段值
     adj: dict[str, list[tuple[str, dict]]] = {} # 接口入参 adj，由调用方按契约传入
     for e in data["edges"]:  # 遍历处理：e in data["edges"]:，逐项执行下方逻辑
@@ -371,6 +375,7 @@ def graph_subgraph(db: Session, *, node_key: str, hops: int, # 调用 graph_subg
                   if (e["source"], e["target"], e["relation"], e["type"]) in seen_edges],  # 条件判定：关系，命中后进入对应处理分支
         "root": node_key, "hops": hops, "relations": relations or [], # 映射 root → node_key, "hops": hops, "relations": relations or []，用于筛选与中文展示
         "stats": {"nodes": len(seen_nodes), "edges": len(seen_edges)}, # 映射 stats → {"nodes": len(seen_nodes), "edges": len(seen_edges)}，用于筛选与中文展示
+        "dictionary": data.get("dictionary", {}),  # M43：沿用双语字典供前端渲染
     }
 
 
@@ -395,4 +400,9 @@ def graph_neighbor(db: Session, kind: str, ref_id: int, max_clearance: int) -> d
 
     detail["neighborIds"] = neighbor_ids # 传入或设定 对应字段：按业务契约赋值
     detail["nodeKey"] = node_key # 传入或设定 对应字段：按业务契约赋值
+    dic = bds.dictionary(db)  # M43：双语字典
+    detail["displayLabel"] = bds.bilingual_node_label(  # 中英并列节点标签
+        detail.get("label"), detail.get("labelEn"), detail.get("dataGroup"), dic)  # 标签与分组
+    detail["dataGroupZh"] = bds.data_group_label(detail.get("dataGroup"), dic)["zh"]  # 中文数据组
+    detail["kindZh"] = bds.KIND_ZH.get(kind, kind)  # 中文节点类型
     return detail # 返回当前计算或渲染结果

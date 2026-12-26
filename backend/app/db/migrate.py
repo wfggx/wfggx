@@ -19,11 +19,33 @@ logger = get_logger(__name__) # 初始化模块日志器，用于运行留痕与
 _MIGRATIONS_DIR = Path(__file__).resolve().parents[2] / "db" / "migrations"
 
 
+def _strip_inline_comment(line: str) -> str:  # 剥离 SQL 行尾注释
+    """忽略字符串字面量内的双连字符，只切除真正的 -- 行尾注释。"""
+    quote: str | None = None  # 当前字符串定界符
+    i = 0  # 扫描下标
+    while i < len(line) - 1:  # 逐字符扫描至倒数第二位
+        ch = line[i]  # 当前字符
+        if quote:  # 位于字符串字面量内部
+            if ch == quote:  # 遇到配对引号
+                quote = None  # 结束字符串
+            i += 1  # 前进
+            continue  # 跳过字符串内容
+        if ch in ("'", '"'):  # 开启字符串字面量
+            quote = ch  # 记录定界符
+            i += 1  # 前进
+            continue  # 跳过引号本身
+        if ch == "-" and line[i + 1] == "-":  # SQL 行注释起点
+            return line[:i].rstrip()  # 返回注释前的可执行片段
+        i += 1  # 前进
+    return line  # 无行尾注释时原样返回
+
+
 def _split_statements(sql: str) -> list[str]: # 调用 _split_statements：执行对应业务步骤
-    """按分号拆分语句，忽略简单注释行；SQLite 触发器体含分号，使用行尾分号智能切分。"""
-    # 去掉整行注释，但保留 DDL 中的 -- 行内说明之外的可执行语句
+    """按分号拆分语句，忽略整行与行尾注释；SQLite 触发器体含分号，使用行尾分号智能切分。"""
+    # 先剥离行尾注释，保证以分号结尾的 DDL 仍能被按行尾分号正确切分
     lines = []
-    for line in sql.splitlines():  # 遍历处理：line in sql.splitlines():，逐项执行下方逻辑
+    for raw in sql.splitlines():  # 遍历处理：line in sql.splitlines():，逐项执行下方逻辑
+        line = _strip_inline_comment(raw)  # 去掉行尾 -- 注释（保留字符串内的 --）
         stripped = line.strip() # 调用 strip：执行对应业务步骤
         if stripped.startswith("--"):  # 条件判定：stripped.startswith("--"):，命中后进入对应处理分支
             continue # 按业务契约完成当前步骤处理

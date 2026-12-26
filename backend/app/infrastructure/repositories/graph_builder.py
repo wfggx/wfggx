@@ -88,6 +88,7 @@ def add_instance_nodes(nodes: dict[str, dict], inst_rows: list, visible_inst: se
         key = f"i:{d['id']}" # 设定 key：保存当前步骤处理结果
         nodes[key] = { # 传入 nodes[key] 参数
             "id": key, "kind": "instance", "refId": d["id"], "label": d["label"],  # 处理知识实例、中文字段标签映射
+            "labelEn": d.get("label_en"),  # M43：保留英文原名，与中文主名并列展示
             "layer": d.get("layer"), "sourceChannel": d["source_channel"],  # 处理抽取通道、本体层级
             "dataGroup": d.get("data_group"), "semanticRole": d.get("semantic_role"),  # 真实 DM2 数据组与七要素语义角色
             "confidence": d.get("confidence"), "lifecycleState": d.get("lifecycle_state"),  # 处理置信度
@@ -218,7 +219,8 @@ def add_statement_nodes(nodes: dict[str, dict], edges: list[dict], rows: list,
                 continue  # 跳过
         nodes[key] = {  # 写入规定节点
             "id": key, "kind": "statement", "refId": sid,  # 节点键与引用编号
-            "label": statement_summary(d), "statementText": d.get("statement_text"),  # 摘要与原文
+            "label": statement_summary(d), "labelEn": d.get("statement_text"),  # M43：摘要与英文原文并列
+            "statementText": d.get("statement_text"),  # 原文证据
             "subject": d.get("subject"), "task": d.get("task"), "rule": d.get("rule"),  # 五核心槽
             "condition": d.get("condition"), "effect": d.get("effect"),  # 环境与效果
             "normativeStrength": d.get("normative_strength"), "polarity": d.get("polarity"),  # 强度与极性
@@ -305,14 +307,17 @@ def task_neighbors(db: Session, ref_id: int, detail: dict) -> list[str]: # 调�
 
 def instance_neighbors(db: Session, ref_id: int, max_clearance: int, detail: dict) -> list[str]:  # 定义 instance_neighbors：最高密级权限
     row = db.execute( # 调用 execute：执行数据库语句
-        text("SELECT * FROM instance WHERE id=:id AND classification <= :mc"),  # 设定 知识实例：密级
+        text("SELECT i.*, ond.data_group AS data_group FROM instance i "
+             "LEFT JOIN ontology_node ond ON ond.id=i.ontology_node_id "
+             "WHERE i.id=:id AND i.classification <= :mc"),  # 设定 知识实例：密级与数据组
         {"id": ref_id, "mc": max_clearance},  # 处理最高密级权限
     ).mappings().first() # 调用 first：执行对应业务步骤
     if not row:  # 条件判定：not row:，命中后进入对应处理分支
         return [] # 返回当前计算或渲染结果
     d = dict(row) # 调用 dict：执行对应业务步骤
     detail.update({ # 调用 update：更新已有记录
-        "label": d["label"], "layer": d.get("layer"),  # 处理本体层级、中文字段标签映射
+        "label": d["label"], "labelEn": d.get("label_en"),  # M43：中英双语标签
+        "dataGroup": d.get("data_group"), "layer": d.get("layer"),  # 处理本体层级、中文字段标签映射
         "sourceChannel": d["source_channel"], "confidence": d.get("confidence"),  # 处理抽取通道、置信度
         "lifecycleState": d.get("lifecycle_state"), # 映射 lifecycleState → d.get("lifecycle_state")，用于筛选与中文展示
     })

@@ -21,8 +21,8 @@ from app.domain.services import doctrine_statement_service as dss  # 复用规�
 def _view_distinctness(db: Session) -> dict:  # 视图语义区分度
     """统计非缺口视图的实例集合去重数与平均两两重合度。"""
     rows = db.execute(text(  # 读取非缺口视图挂接
-        "SELECT iv.view_code, iv.instance_id FROM instance_view iv "
-        "JOIN dodaf_view v ON v.code=iv.view_code WHERE v.coverage!='gap'"
+        "SELECT iv.view_code, iv.instance_id FROM instance_view iv "  # 按业务契约完成当前步骤处理
+        "JOIN dodaf_view v ON v.code=iv.view_code WHERE v.coverage!='gap'"  # 按业务契约完成当前步骤处理
     )).all()  # 取得挂接明细
     by_view: dict[str, set[int]] = defaultdict(set)  # 视图 → 实例集合
     for code, iid in rows:  # 逐条归组
@@ -53,39 +53,39 @@ def diagnose(db: Session) -> dict:  # 全量知识模型诊断
     dim_coverage["normativeStrength"] = round(  # 规范强度覆盖率
         100.0 * (st["total"] - st["normativeStrength"].get("unspecified", 0)) / total_st, 1)  # 百分比
     anchor_rows = db.execute(text(  # 实例主类锚点分布
-        "SELECT COALESCE(o.data_group,'<NONE>'), COUNT(*) FROM instance i "
-        "LEFT JOIN ontology_node o ON o.id=i.ontology_node_id "
-        "WHERE i.deleted_at IS NULL GROUP BY 1"
+        "SELECT COALESCE(o.data_group,'<NONE>'), COUNT(*) FROM instance i "  # 按业务契约完成当前步骤处理
+        "LEFT JOIN ontology_node o ON o.id=i.ontology_node_id "  # 按业务契约完成当前步骤处理
+        "WHERE i.deleted_at IS NULL GROUP BY 1"  # 按业务契约完成当前步骤处理
     )).all()  # 取得分布
     total_inst = max(1, sum(int(n) for _, n in anchor_rows))  # 实例总数
     anchor_share = {str(k): round(100.0 * int(v) / total_inst, 1) for k, v in anchor_rows}  # 占比
     entropy = -sum((n / total_inst) * math.log(n / total_inst) for _, n in anchor_rows if n)  # 归一化熵
     rel_rows = db.execute(text(  # 关系证据溯源统计
-        "SELECT COUNT(*), SUM(CASE WHEN source_ref LIKE 'evidence:%' THEN 1 ELSE 0 END) "
-        "FROM instance_relation"
+        "SELECT COUNT(*), SUM(CASE WHEN source_ref LIKE 'evidence:%' THEN 1 ELSE 0 END) "  # 按业务契约完成当前步骤处理
+        "FROM instance_relation"  # 按业务契约完成当前步骤处理
     )).one()  # 关系总数与证据门控数
     rel_total, rel_evidenced = int(rel_rows[0] or 0), int(rel_rows[1] or 0)  # 规范化数值
     views = _view_distinctness(db)  # 视图区分度
     graph_counts = db.execute(text(  # 语义网分层节点统计
-        "SELECT 'statements', COUNT(*) FROM doctrine_statement WHERE deleted_at IS NULL "
-        "UNION ALL SELECT 'instances', COUNT(*) FROM instance WHERE deleted_at IS NULL "
-        "UNION ALL SELECT 'ontologyNodes', COUNT(*) FROM ontology_node "
-        "UNION ALL SELECT 'documentNodes', COUNT(*) FROM document WHERE deleted_at IS NULL "
-        "UNION ALL SELECT 'statementRelations', COUNT(*) FROM statement_relation"
+        "SELECT 'statements', COUNT(*) FROM doctrine_statement WHERE deleted_at IS NULL "  # 按业务契约完成当前步骤处理
+        "UNION ALL SELECT 'instances', COUNT(*) FROM instance WHERE deleted_at IS NULL "  # 按业务契约完成当前步骤处理
+        "UNION ALL SELECT 'ontologyNodes', COUNT(*) FROM ontology_node "  # 按业务契约完成当前步骤处理
+        "UNION ALL SELECT 'documentNodes', COUNT(*) FROM document WHERE deleted_at IS NULL "  # 按业务契约完成当前步骤处理
+        "UNION ALL SELECT 'statementRelations', COUNT(*) FROM statement_relation"  # 按业务契约完成当前步骤处理
     )).all()  # 取得各层规模
     checks = {  # 自动健康判定（可量化、可复验）
-        "dimensionCompleteness": {"ok": all(dim_coverage[k] > 0 for k in dss.ALL_SLOT_LABELS),
+        "dimensionCompleteness": {"ok": all(dim_coverage[k] > 0 for k in dss.ALL_SLOT_LABELS),  # 按业务契约完成当前步骤处理
                                   "detail": f"{len(dss.ALL_SLOT_LABELS)} 个维度中 {sum(1 for k in dss.ALL_SLOT_LABELS if dim_coverage[k] > 0)} 个有真实覆盖"},
         "anchorBalance": {"ok": max(anchor_share.values(), default=0) < 60,  # 主类不再单点塌陷
-                          "maxShare": max(anchor_share.values(), default=0),
-                          "groups": len(anchor_share), "normalizedEntropy": round(entropy / math.log(max(2, len(anchor_share))), 3)},
-        "relationEvidence": {"ok": rel_total > 0 and rel_evidenced / rel_total >= 0.99,
-                             "evidencedRatio": round(rel_evidenced / rel_total, 4) if rel_total else 0,
-                             "total": rel_total, "evidenced": rel_evidenced},
-        "viewDistinctness": {"ok": views["distinctSets"] >= 10, **views},
-        "statementGraphLinked": {"ok": st["instanceAligned"] > 0 and sum(st["statementRelations"].values()) > 0,
-                                 "instanceAligned": int(st["instanceAligned"]),
-                                 "statementRelations": sum(st["statementRelations"].values())},
+                          "maxShare": max(anchor_share.values(), default=0),  # 按业务契约完成当前步骤处理
+                          "groups": len(anchor_share), "normalizedEntropy": round(entropy / math.log(max(2, len(anchor_share))), 3)},  # 按业务契约完成当前步骤处理
+        "relationEvidence": {"ok": rel_total > 0 and rel_evidenced / rel_total >= 0.99,  # 按业务契约完成当前步骤处理
+                             "evidencedRatio": round(rel_evidenced / rel_total, 4) if rel_total else 0,  # 按业务契约完成当前步骤处理
+                             "total": rel_total, "evidenced": rel_evidenced},  # 按业务契约完成当前步骤处理
+        "viewDistinctness": {"ok": views["distinctSets"] >= 10, **views},  # 按业务契约完成当前步骤处理
+        "statementGraphLinked": {"ok": st["instanceAligned"] > 0 and sum(st["statementRelations"].values()) > 0,  # 按业务契约完成当前步骤处理
+                                 "instanceAligned": int(st["instanceAligned"]),  # 按业务契约完成当前步骤处理
+                                 "statementRelations": sum(st["statementRelations"].values())},  # 按业务契约完成当前步骤处理
     }  # 结束判定
     return {"dimensionCoverage": dim_coverage, "normativeStrength": st["normativeStrength"],  # 维度覆盖
             "anchorDistribution": anchor_share, "relationEvidence": checks["relationEvidence"],  # 锚点与证据

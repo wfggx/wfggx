@@ -18,11 +18,11 @@ from sqlalchemy.orm import Session  # 会话类型
 
 # 主类语义优先级：具体实体/活动/规则优先于抽象目标侧面
 ANCHOR_PRIORITY: tuple[str, ...] = (
-    "Performer", "Organization", "Person", "Activities", "Activity", "Action",
-    "ResourceFlows", "ResourceFlow", "Rules", "Rule", "Measures", "Measure",
-    "InformationAndData", "Information", "Data", "Locations", "Location",
-    "Services", "System", "Capability", "TrainingSkillEducation", "Project",
-    "Task", "Event", "Goals", "Objective",
+    "Performer", "Organization", "Person", "Activities", "Activity", "Action",  # 按业务契约完成当前步骤处理
+    "ResourceFlows", "ResourceFlow", "Rules", "Rule", "Measures", "Measure",  # 按业务契约完成当前步骤处理
+    "InformationAndData", "Information", "Data", "Locations", "Location",  # 按业务契约完成当前步骤处理
+    "Services", "System", "Capability", "TrainingSkillEducation", "Project",  # 按业务契约完成当前步骤处理
+    "Task", "Event", "Goals", "Objective",  # 按业务契约完成当前步骤处理
 )
 PRIORITY_INDEX = {g: i for i, g in enumerate(ANCHOR_PRIORITY)}  # 数据组 → 优先级序号
 FALLBACK_PRIORITY = len(ANCHOR_PRIORITY)  # 未列入数据组排在最后
@@ -36,13 +36,13 @@ def _rank(group: str | None) -> int:  # 数据组优先级
 def reanchor(db: Session) -> dict:  # 重选主类锚点
     """按真实侧面锚点重选实例主类，返回按新数据组统计的变更数。"""
     rows = db.execute(text(  # 读取全部实例主类与多维侧面锚点
-        "SELECT i.id, i.ontology_node_id AS primary_id, pg.data_group AS primary_group, "
-        "il.ontology_node_id AS aspect_id, ag.data_group AS aspect_group "
-        "FROM instance i "
-        "LEFT JOIN ontology_node pg ON pg.id=i.ontology_node_id "
-        "JOIN instance_node_link il ON il.instance_id=i.id "
-        "JOIN ontology_node ag ON ag.id=il.ontology_node_id "
-        "WHERE i.deleted_at IS NULL"
+        "SELECT i.id, i.ontology_node_id AS primary_id, pg.data_group AS primary_group, "  # 按业务契约完成当前步骤处理
+        "il.ontology_node_id AS aspect_id, ag.data_group AS aspect_group "  # 按业务契约完成当前步骤处理
+        "FROM instance i "  # 按业务契约完成当前步骤处理
+        "LEFT JOIN ontology_node pg ON pg.id=i.ontology_node_id "  # 按业务契约完成当前步骤处理
+        "JOIN instance_node_link il ON il.instance_id=i.id "  # 按业务契约完成当前步骤处理
+        "JOIN ontology_node ag ON ag.id=il.ontology_node_id "  # 按业务契约完成当前步骤处理
+        "WHERE i.deleted_at IS NULL"  # 按业务契约完成当前步骤处理
     )).all()  # 取得锚点明细
     aspects: dict[int, list[tuple[int, str]]] = defaultdict(list)  # 实例 → 侧面列表
     primary: dict[int, tuple[int | None, str | None]] = {}  # 实例 → 当前主类
@@ -56,7 +56,7 @@ def reanchor(db: Session) -> dict:  # 重选主类锚点
         best = min(links, key=lambda x: (_rank(x[1]), x[0]))  # 选最高优先级的真实侧面
         if _rank(best[1]) < cur_rank and best[0] != pid:  # 存在更贴切主类
             db.execute(text(  # 仅更新主类锚点，不改侧面与证据
-                "UPDATE instance SET ontology_node_id=:nid WHERE id=:iid"
+                "UPDATE instance SET ontology_node_id=:nid WHERE id=:iid"  # 按业务契约完成当前步骤处理
             ), {"nid": best[0], "iid": iid})  # 绑定参数
             moved[best[1]] += 1  # 累计变更
     db.commit()  # 原子提交

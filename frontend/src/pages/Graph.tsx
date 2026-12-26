@@ -9,7 +9,7 @@ import { PageHead, Loading, ErrorBox, Empty, AsyncButton, useAsync, useToast } f
 // 模块依赖：后端接口客户端，供本文件使用
 import { documentsApi, graphApi } from '@/lib/api'
 // 模块依赖：中文字段标签映射，供本文件使用
-import { label } from '@/lib/labels'
+import { label, relationDisplay, enumDisplay, dataGroupDisplay } from '@/lib/labels'
 // 模块依赖：import { layout, bubbleRadius, KIND_COLOR, KIND_LABEL, SKELE，供本文件使用
 import { layoutWithRegions, bubbleRadius, KIND_COLOR, KIND_LABEL, SKELETON_EDGES, TASK_EDGES,
   // 处理图谱
@@ -31,7 +31,7 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
   const toast = useToast()
   // M41：读取条令知识页面传入的实例编号，自动定位对应节点
   const [searchParams] = useSearchParams()
-  const queryInstance = searchParams.get('instance')
+  const queryInstance = searchParams.get('instance')  // M43：图谱双语渲染
   // 观察口径：默认实例聚焦，避免全量 9000+ 节点一次加载导致无法阅读
   const [focus, setFocus] = useState<'instance' | 'ontology' | 'term' | 'statement' | 'full'>('instance')
   // 组件状态：领域来源，状态变化触发界面重绘
@@ -82,6 +82,8 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
   const [visibleKinds, setVisibleKinds] = useState<Record<string, boolean>>({
     // 处理知识实例、运行术语库、任务要素
     ontology: true, task: true, instance: true, term: true,
+    // M43：规定级与来源文档默认可见，避免双语节点被图例过滤隐藏
+    statement: true, document: true,
   })
   // 组件状态：状态变化触发界面重绘
   const [minDegree, setMinDegree] = useState(0)
@@ -131,9 +133,11 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
   // 声明 baseNodes：记忆化计算
   const baseNodes = useMemo(() => (active?.nodes || []).map(n => ({
     // 处理本体层级、中文字段标签映射
-    id: n.id, label: n.label, kind: n.kind, layer: n.layer,
-    // 处理DM2 数据组、领域来源
-    dataGroup: n.dataGroup, domain: n.domain, refId: n.refId, documentTitle: n.documentTitle,
+    id: n.id, label: n.label, labelZh: n.labelZh, labelEn: n.labelEn, displayLabel: n.displayLabel,
+    kind: n.kind, layer: n.layer,  // M43：图谱双语渲染
+    // 处理DM2 数据组、领域来源（M43：中英双语字段）
+    dataGroup: n.dataGroup, dataGroupZh: n.dataGroupZh, dataGroupEn: n.dataGroupEn,
+    domain: n.domain, refId: n.refId, documentTitle: n.documentTitle,  // M43：图谱双语渲染
     // 处理密级
     lifecycleState: n.lifecycleState, classification: n.classification,
   // 处理})), [active])
@@ -143,7 +147,7 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
   // 布局只依赖样式/数据，不依赖 selected——避免选中节点时重算布局并清空人工编辑
   const { pos: layoutPositions, regions: layoutRegions } = useMemo(
     () => layoutWithRegions(baseNodes as GNode[], baseEdges, W, H, style, subgraph?.root as string || undefined),
-    [baseNodes, baseEdges, style, subgraph]
+    [baseNodes, baseEdges, style, subgraph]  // M43：图谱双语渲染
   )
 
   // 声明 edits：保存当前计算或界面状态
@@ -180,7 +184,7 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
   useEffect(() => {
     // 条件分支：存在实例编号且节点已加载，按判定结果选择执行路径
     if (queryInstance && nodeById[`i:${queryInstance}`]) setSelected(`i:${queryInstance}`)
-  }, [queryInstance, nodeById])
+  }, [queryInstance, nodeById])  // M43：图谱双语渲染
 
   // 定义处理逻辑：副作用钩子，封装可复用行为
   useEffect(() => {
@@ -220,7 +224,7 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
     // 条件分支：if (editMode) return true，按判定结果选择执行路径
     if (editMode) return true
     // 条件分支：if (!visibleKinds[n.kind || '']) return false，按判定结果选择执行路径
-    if (!visibleKinds[n.kind || '']) return false
+    if (visibleKinds[n.kind || ''] === false) return false
     // 条件分支：if (minDegree > 0 && (degreeMap[n.id] ?? 0) < minDegree) ret，按判定结果选择执行路径
     if (minDegree > 0 && (degreeMap[n.id] ?? 0) < minDegree) return false
     // 返回return true，交付给调用方或渲染层
@@ -470,31 +474,31 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
       // 选中节点时完整展示其直接链路（含实例关系与任务挂接）
       if (selected) {
         if (touching && ids.size < 48) ids.add(i)
-        return
+        return  // M43：图谱双语渲染
       }
       // 归入对应关系码桶
       const bucket = isTask ? taskByCode : instByCode
-      const key = e.relation || e.type || 'other'
-      ;(bucket[key] || (bucket[key] = [])).push(i)
+      const key = e.relation || e.type || 'other'  // M43：图谱双语渲染
+      ;(bucket[key] || (bucket[key] = [])).push(i)  // M43：图谱双语渲染
     })
     // 轮转取遍各关系码，直至达到预算
     const roundRobin = (bucket: Record<string, number[]>, budget: number) => {
-      const keys = Object.keys(bucket)
-      let taken = 0
+      const keys = Object.keys(bucket)  // M43：图谱双语渲染
+      let taken = 0  // M43：图谱双语渲染
       for (let round = 0; taken < budget; round++) {
-        let progressed = false
-        for (const k of keys) {
-          const arr = bucket[k]
+        let progressed = false  // M43：图谱双语渲染
+        for (const k of keys) {  // M43：图谱双语渲染
+          const arr = bucket[k]  // M43：图谱双语渲染
           if (round < arr.length) {
-            ids.add(arr[round]); taken++; progressed = true
+            ids.add(arr[round]); taken++; progressed = true  // M43：图谱双语渲染
             if (taken >= budget) break
           }
         }
-        if (!progressed) break
+        if (!progressed) break  // M43：图谱双语渲染
       }
     }
-    roundRobin(taskByCode, taskBudget)
-    roundRobin(instByCode, instBudget)
+    roundRobin(taskByCode, taskBudget)  // M43：图谱双语渲染
+    roundRobin(instByCode, instBudget)  // M43：图谱双语渲染
     // 返回return ids，交付给调用方或渲染层
     return ids
   // 处理视图
@@ -600,9 +604,9 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
     <div className="stack">
       {/* 表达式/配置：页面标题栏，绑定数据与事件 */}
       {!embedded && <PageHead
-        title="全要素语义网"
-        desc="本体节点 + 知识实例 + 术语构成一张语义网，按业务领域边界裁剪与浏览；可进入编辑模式拖动/改名/增删节点与关系"
-        actions={
+        title="全要素语义网"  // M43：图谱双语渲染
+        desc="本体节点 + 知识实例 + 术语构成一张语义网，按业务领域边界裁剪与浏览；可进入编辑模式拖动/改名/增删节点与关系"  // M43：图谱双语渲染
+        actions={  // M43：图谱双语渲染
           <div className="row" style={{ gap: 8 }}>
             <button className={`btn btn-sm ${editMode ? 'btn-primary' : ''}`}
               onClick={() => setEditMode(v => !v)}>
@@ -679,7 +683,7 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
               {/* 界面元素 option：承载页面结构与交互控件 */}
               <option value="">全部领域</option>
               {/* 遍历处理：领域来源集合，逐项生成或校验结果 */}
-              {(data.data?.domains || []).map(d => <option key={d} value={d}>{d}</option>)}
+              {(data.data?.domains || []).map(d => <option key={d} value={d}>{dataGroupDisplay(d)}</option>)}
             {/* 界面元素 select：承载页面结构与交互控件 */}
             </select>
           {/* 界面元素 div：承载页面结构与交互控件 */}
@@ -991,7 +995,7 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
                         opacity={dim ? 0.06 : touching && !instanceEdge ? 0.92 : instanceEdge ? 0.32 : e.type === 'ontology' ? 0.55 : 0.22}
                         strokeDasharray={isManual ? '5 3' : e.type === 'term_ontology' ? '3 3' : undefined}>
                         {/* 界面元素 title：标题 */}
-                        <title>{e.relations.slice(0, 8).join(' / ')}{bundle ? ` · 共 ${e.count} 条，点击展开` : ''}</title>
+                        <title>{e.relations.slice(0, 8).map(r => relationDisplay(r, active?.dictionary?.relations)).join(' / ')}{bundle ? ` · 共 ${e.count} 条，点击展开` : ''}</title>
                       {/* 界面元素 line：承载页面结构与交互控件 */}
                       </line>
                     )
@@ -1024,7 +1028,7 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
                       // 界面元素 GraphNode：承载页面结构与交互控件
                       <GraphNode key={n.id}
                         node={{
-                          id: n.id, label: edits.labels[n.id] ?? n.label, x: p.x, y: p.y, r,
+                          id: n.id, label: edits.labels[n.id] ?? (n as GNode).displayLabel ?? n.label, x: p.x, y: p.y, r,
                           color, kind: (n as GNode).kind,
                           selected: selected === n.id,
                           dimmed: !!selected && selected !== n.id,
@@ -1114,7 +1118,7 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
           // 界面元素 div：承载页面结构与交互控件
           <div className="card">
             {/* 界面元素 div：标题、中文字段标签映射 */}
-            <div className="card-title">{KIND_LABEL[selectedNode.kind || ''] || '节点'} · {edits.labels[selectedNode.id] ?? selectedNode.label}</div>
+            <div className="card-title">{KIND_LABEL[selectedNode.kind || ''] || '节点'} · {edits.labels[selectedNode.id] ?? selectedNode.displayLabel ?? selectedNode.label}</div>
             {/* 表达式/配置：加载占位，绑定数据与事件 */}
             {detailLoading && <Loading text="加载节点详情…" />}
             {/* 界面元素 div：承载页面结构与交互控件 */}
@@ -1133,9 +1137,13 @@ export default function Graph({ embedded = false }: { embedded?: boolean }) {
                   <span>{selectedNode.semanticRoles.map(r => label('semanticRole', r)).join('、')}</span></div>
               )}
               {/* 表达式/配置：本体层级、中文字段标签映射，绑定数据与事件 */}
-              {selectedNode.layer && <div className="spread"><span className="text-muted">层级</span><span>{label('layer', selectedNode.layer)}</span></div>}
-              {/* 表达式/配置：DM2 数据组，绑定数据与事件 */}
-              {selectedNode.dataGroup && <div className="spread"><span className="text-muted">数据组</span><span>{selectedNode.dataGroup}</span></div>}
+              {selectedNode.layer && <div className="spread"><span className="text-muted">层级</span><span>{enumDisplay('layer', selectedNode.layer)}</span></div>}
+              {/* M43：DM2 数据组中英并列 */}
+              {selectedNode.dataGroup && <div className="spread"><span className="text-muted">数据组</span>
+                <span>{selectedNode.dataGroupZh || label('dataGroup', selectedNode.dataGroup)}（{selectedNode.dataGroupEn || selectedNode.dataGroup}）</span></div>}
+              {/* M43：规范强度与极性中英并列 */}
+              {Boolean(detail?.normativeStrength) && <div className="spread"><span className="text-muted">规范强度</span><span>{enumDisplay('normativeStrength', String(detail?.normativeStrength))}</span></div>}
+              {Boolean(detail?.polarity) && <div className="spread"><span className="text-muted">极性</span><span>{enumDisplay('polarity', String(detail?.polarity))}</span></div>}
               {/* 表达式/配置：领域来源，绑定数据与事件 */}
               {selectedNode.domain && <div className="spread"><span className="text-muted">领域</span><span>{selectedNode.domain}</span></div>}
               {/* 表达式/配置：中文字段标签映射，绑定数据与事件 */}

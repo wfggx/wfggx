@@ -50,10 +50,15 @@ export default function Dashboard() {
   // 声明 pendingCount：复核、总条数
   const pendingCount = review.data?.total ?? 0
 
+  // M43：入口质量指标统一中文名，禁止英文键直接暴露给用户
+  const QUALITY_LABEL: Record<string, string> = {
+    evidenceAnchorRate: '证据锚定率', gatePassRate: '门禁通过率', dimensionCompleteRate: '维度完整率',
+  }
+
   // 声明 actions：保存当前计算或界面状态
   const actions = [
     // 表达式/配置：中文字段标签映射，绑定数据与事件
-    { to: '/documents', icon: FileText, label: '导入条令文档', hint: '开始 processing 第一步', show: (scale.documents ?? 0) === 0 },
+    { to: '/documents', icon: FileText, label: '导入条令文档', hint: '第一步：导入条令原文', show: (scale.documents ?? 0) === 0 },
     // 表达式/配置：复核、中文字段标签映射，绑定数据与事件
     { to: '/review', icon: ClipboardCheck, label: `复核候选（${pendingCount} 条待处理）`, hint: '采纳后沉淀为知识实例', show: pendingCount > 0 },
     // 表达式/配置：要素抽取、中文字段标签映射，绑定数据与事件
@@ -70,7 +75,7 @@ export default function Dashboard() {
         title="概览工作台"
         desc={`系统状态：${health.data?.status === 'healthy' ? '运行正常' : health.data?.status || '检测中'} · 数据库：${health.data?.db || '—'}`}
         actions={r ? <span className={`badge ${isGO ? 'badge-ok' : 'badge-warn'}`}>
-          {isGO ? <CheckCircle2 size={12} /> : <XCircle size={12} />} 上线验收 {r.goNoGo} {r.passed}/{r.total}
+          {isGO ? <CheckCircle2 size={12} /> : <XCircle size={12} />} 上线验收 {isGO ? '通过' : '未通过'} {r.passed}/{r.total}
         </span> : null}
       />
 
@@ -118,6 +123,19 @@ export default function Dashboard() {
       {/* 界面元素 div：承载页面结构与交互控件 */}
       </div>
 
+      {/* M43：入口即中英双语口径，用户无需先了解英文术语即可进入关系图 */}
+      <div className="card">
+        <div className="card-title">中英双语口径 · Bilingual View</div>
+        <div className="stack text-sm">
+          <div className="text-muted">中文优先、英文原文并列：分区与关系（R01~R37）100% 中英对照；条令规定与证据逐字保留英文原文，可追溯；暂无权威中文译名的实例按「中文数据组 · 英文原文」展示，可在译名复核补充。</div>
+          <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+            <Link to="/statements" className="btn btn-sm">条令规定（Statements）</Link>
+            <Link to="/graph" className="btn btn-sm">语义网（Semantic Graph）</Link>
+            <Link to="/terms" className="btn btn-sm">译名复核（Term Review）</Link>
+          </div>
+        </div>
+      </div>
+
       {/* 界面元素 div：承载页面结构与交互控件 */}
       <div className="grid grid-2">
         {/* 界面元素 Section：运行指标、中文字段标签映射 */}
@@ -133,7 +151,7 @@ export default function Dashboard() {
                 // 界面元素 div：承载页面结构与交互控件
                 <div key={k} className="spread">
                   {/* 界面元素 span：承载页面结构与交互控件 */}
-                  <span className="text-sm text-muted">{k}</span>
+                  <span className="text-sm text-muted">{QUALITY_LABEL[k] || k}</span>
                   {/* 界面元素 span：承载页面结构与交互控件 */}
                   <span className="mono">{typeof v === 'number' ? (v <= 1 ? `${(v * 100).toFixed(1)}%` : v) : v}</span>
                 {/* 界面元素 div：承载页面结构与交互控件 */}

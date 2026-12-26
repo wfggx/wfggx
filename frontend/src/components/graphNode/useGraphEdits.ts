@@ -13,6 +13,8 @@ export type BaseNode = {
   id: string
   // 处理中文字段标签映射
   label: string
+  // M43：中英双语展示字段
+  displayLabel?: string; labelEn?: string; labelZh?: string; dataGroup?: string; dataGroupZh?: string
   // 处理kind?: string
   kind?: string
   // 处理group?: string

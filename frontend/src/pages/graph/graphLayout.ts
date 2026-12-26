@@ -1,9 +1,11 @@
 /** 语义网布局算法与类型常量（纯函数，无 React 依赖）。 */
+import { LABELS } from '@/lib/labels'
 export type GNode = {
   // 处理知识实例、运行术语库、任务要素
-  id: string; kind: 'ontology' | 'task' | 'instance' | 'term'; refId: number;
+  id: string; kind: 'ontology' | 'task' | 'instance' | 'term' | 'statement' | 'document'; refId: number;
   // 处理密级、DM2 数据组、英文标签、本体层级、中文字段标签映射
-  label: string; labelEn?: string; layer?: string; dataGroup?: string; classification?: number;
+  label: string; labelEn?: string; labelZh?: string; displayLabel?: string;
+  layer?: string; dataGroup?: string; dataGroupZh?: string; dataGroupEn?: string; classification?: number;
   // 处理领域来源
   lifecycleState?: string; domain?: string;
   // 处理taskCode?: string; parentCode?: string; semanticRoles?: string[]
@@ -12,7 +14,8 @@ export type GNode = {
   documentId?: number | null; documentTitle?: string; versionNo?: number;
 }
 // 模块依赖：关系、导出，供本文件使用
-export type GEdge = { source: string; target: string; relation: string; type: string; implStatus?: string }
+export type GEdge = { source: string; target: string; relation: string; type: string; implStatus?: string;
+  relationZh?: string; relationEn?: string; relationDisplay?: string }
 // 模块依赖：导出，供本文件使用
 export type GraphData = {
   // 处理领域来源集合
@@ -26,6 +29,7 @@ export type GraphData = {
   root?: string;
   // 处理clipping?: Record<string, unknown>;
   clipping?: Record<string, unknown>;
+  dictionary?: Record<string, Record<string, { zh: string; en: string }>>;
 }
 
 // 模块依赖：导出，供本文件使用
@@ -44,10 +48,10 @@ export const KIND_COLOR: Record<string, string> = {
 }
 // 模块依赖：导出，供本文件使用
 export const KIND_LABEL: Record<string, string> = {
-  // 处理知识实例、运行术语库、任务要素
-  ontology: '基础本体', task: '领域任务', instance: '知识实例', term: '术语',
-  // M42：规定级条目与来源文档
-  statement: '条令规定', document: '条令来源',
+  // M43：图例全部中英并列，用户从入口即可对照英文术语
+  ontology: '基础本体（Ontology）', task: '领域任务（Task）',
+  instance: '知识实例（Instance）', term: '术语（Term）',
+  statement: '条令规定（Statement）', document: '条令来源（Document）',
 }
 // 模块依赖：导出，供本文件使用
 export const SKELETON_EDGES = new Set(['ontology', 'term_ontology'])
@@ -59,6 +63,8 @@ export const RELATION_OPTIONS = [
   ['ontology', '本体关系'], ['task_hierarchy', '任务层级'], ['task_foundation', '任务映射'],
   // 处理['instance_ontology', '实例挂接'], ['instance_task', '实例→任务'], ['ter
   ['instance_ontology', '实例挂接'], ['instance_task', '实例→任务'], ['term_ontology', '术语实现'],
+  // M43：规定级链路同步纳入裁剪选项
+  ['statement_document', '规定出自条令'], ['statement_instance', '规定锚定实例'], ['statement_relation', '规定间关联'],
 ]
 // 模块依赖：导出，供本文件使用
 export const STYLE_OPTIONS = [
@@ -108,10 +114,16 @@ export function largeClusterLayout(nodes: GNode[], w: number, h: number): { pos:
     return clean.length > 20 ? clean.slice(0, 20) + '…' : clean
   }
   const groupOf = (n: GNode) => {
-    if (n.kind === 'ontology') return '基础本体'
-    if (n.kind === 'task') return '领域任务'
-    if (n.kind === 'term') return '术语锚点'
-    return `${n.dataGroup || '实例'} · ${shortDoc(n.documentTitle)}`
+    // M43：分区标题中英双语，禁止只给英文数据组名
+    if (n.kind === 'ontology') return '基础本体（Ontology）'
+    if (n.kind === 'task') return '领域任务（Task）'
+    if (n.kind === 'term') return '术语锚点（Term）'
+    if (n.kind === 'statement') return '条令规定（Statement）'
+    if (n.kind === 'document') return '条令来源（Document）'
+    const zh = n.dataGroupZh || LABELS.dataGroup[n.dataGroup || ''] || n.dataGroup || '实例'
+    const en = n.dataGroupEn || n.dataGroup || ''
+    const dg = en && en !== zh ? `${zh}（${en}）` : zh
+    return `${dg} · ${shortDoc(n.documentTitle)}`
   }
   const buckets: Record<string, GNode[]> = {}
   nodes.forEach(n => { (buckets[groupOf(n)] || (buckets[groupOf(n)] = [])).push(n) })

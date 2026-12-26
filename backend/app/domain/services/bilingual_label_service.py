@@ -44,26 +44,16 @@ def _zh_map(db: Session) -> dict[str, str]:
     return mapping  # 返回映射
 
 
+def _authoritative_map(db: Session) -> dict[str, str]:
+    """兼容入口：委托统一权威双语字典，供历史调用方复用。"""
+    from app.domain.services import bilingual_dict_service as bds  # M43：统一权威双语字典
+    return bds.authoritative_zh_map(db)  # 返回统一映射
+
+
 def backfill(db: Session) -> dict:
     """把有权威中文译名的实例回填中文 label，原文保留至 label_en。"""
-    zh_map = _zh_map(db)  # 加载权威译名
-    if not zh_map:  # 无可用译名
-        return {"updated": 0, "bilingualTerms": 0}  # 明确空结果
-    rows = db.execute(text(  # 读取有效实例
-        "SELECT id, label, label_en FROM instance WHERE deleted_at IS NULL"  # 实例标识与双语标签
-    )).all()  # 取得全部实例
-    updated = 0  # 回填计数
-    for iid, label, label_en in rows:  # 逐条匹配
-        original = str(label_en or label or "").strip()  # 保留英文原文
-        zh = zh_map.get(_norm(label)) or zh_map.get(_norm(label_en))  # 按主名或英文名匹配
-        if not zh or str(label or "").strip() == zh:  # 无权威译名或已是中文
-            continue  # 不臆造、不重复写
-        db.execute(text(  # 回填中文主名并保留英文原文
-            "UPDATE instance SET label=:zh, label_en=:en, updated_at=CURRENT_TIMESTAMP WHERE id=:i"
-        ), {"zh": zh, "en": original or str(label), "i": int(iid)})  # 绑定参数
-        updated += 1  # 累计回填
-    db.commit()  # 提交变更
-    return {"updated": updated, "bilingualTerms": len(zh_map)}  # 返回统计
+    from app.domain.services import bilingual_dict_service as bds  # M43：统一权威双语字典
+    return bds.backfill_instance_labels(db)  # 复用统一词典与回填口径
 
 
 def ensure(db: Session) -> dict:

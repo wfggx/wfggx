@@ -8,6 +8,8 @@ import { Play, Pause, RotateCcw } from 'lucide-react'
 import { Empty, useToast } from '@/components/ui'
 // 模块依赖：后端接口客户端，供本文件使用
 import { graphApi, viewsApi, type ViewEdits } from '@/lib/api'
+// M43：关系码与数据组统一中英并列
+import { relationDisplay, dataGroupDisplay, enumDisplay } from '@/lib/labels'
 // 模块依赖：import { useNodeDrag } from '@/components/graphNode/useNodeD，供本文件使用
 import { useNodeDrag } from '@/components/graphNode/useNodeDrag'
 // 模块依赖：import { useGraphEdits } from '@/components/graphNode/useGra，供本文件使用
@@ -108,7 +110,7 @@ export function GraphView({ data, code, mode, editable, edits, reload }: {
         // 更新全局最大行数
         maxRows = Math.max(maxRows, rows)
         // 记录分区标题与真实节点数
-        headers.push({ name: g, x: gx, y: 24, count: list.length })
+        headers.push({ name: dataGroupDisplay(g), x: gx, y: 24, count: list.length })
         // 网格坐标写入布局表
         list.forEach((n, i) => { pos[n.id] = { x: gx + (i % cols) * cell, y: headerH + 40 + Math.floor(i / cols) * cell } })
         // 推进到下一个分区起点
@@ -640,9 +642,9 @@ export function GraphView({ data, code, mode, editable, edits, reload }: {
             <div className="card-title">实体信息 · {node.label}</div>
             <div className="stack text-sm"> {/* 属性与链路列表 */}
               {/* 七要素分组 */}
-              <div className="spread"><span className="text-muted">分组</span><span>{node.group || '未分类'}</span></div>
-              {/* 本体层级（存在时显示） */}
-              {node.layer && <div className="spread"><span className="text-muted">本体层级</span><span>{node.layer}</span></div>}
+              <div className="spread"><span className="text-muted">分组</span><span>{dataGroupDisplay(node.group)}</span></div>
+              {/* 本体层级（存在时显示，M43 中英并列） */}
+              {node.layer && <div className="spread"><span className="text-muted">本体层级</span><span>{enumDisplay('layer', node.layer)}</span></div>}
               {/* 详情加载提示 */}
               {detailLoading && <span className="text-xs text-muted">正在加载实体详情…</span>}
               {/* 权威定义（字符串时显示） */}
@@ -672,8 +674,8 @@ export function GraphView({ data, code, mode, editable, edits, reload }: {
                   <div key={i} className="spread text-xs"> {/* 单条关系 */}
                     {/* 方向、对端标签与关系码 */}
                     <span>{l.source === selected ? '→' : '←'} {byId[l.source === selected ? l.target : l.source] || (l.source === selected ? l.target : l.source)}</span>
-                    {/* 真实关系码 */}
-                    <span className="code">{l.relation}</span>
+                    {/* M43：真实关系码中英并列 */}
+                    <span className="code">{relationDisplay(l.relation)}</span>
                   </div>
                 ))}
             </div>
